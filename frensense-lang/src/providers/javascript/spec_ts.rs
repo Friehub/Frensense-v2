@@ -25,9 +25,7 @@ use std::borrow::Cow;
 
 use crate::spec::TemplateBinding;
 
-use super::angular::{
-    blank_component_decorators, component_field_initializers, inline_bypass_spans,
-};
+use super::angular::{blank_component_decorators, component_field_values, inline_binding_spans};
 use super::family::{JsDialect, JsFamily};
 
 /// TypeScript (`ts`/`tsx`/`mts`/`cts`).
@@ -42,14 +40,14 @@ impl JsFamily for TypeScriptSpec {
     }
 
     fn template_expressions_source(&self, source: &str) -> Vec<(usize, usize)> {
-        // A sanitized binding is not a write; lowering it lets a
-        // `bypassSecurityTrust…` call inside it reach its sink.
-        inline_bypass_spans(source)
+        // A sanitized binding is not a write; lowering it lets a bypass inside
+        // it, or in a component getter it reads, reach its sink.
+        inline_binding_spans(source)
     }
 
     fn template_bindings_source(&self, source: &str) -> Vec<TemplateBinding> {
         // A template reads the component instance, not module bindings, so
         // expose the class's field initializers under their template names.
-        component_field_initializers(source, &Self::DIALECT.language())
+        component_field_values(source, &Self::DIALECT.language())
     }
 }

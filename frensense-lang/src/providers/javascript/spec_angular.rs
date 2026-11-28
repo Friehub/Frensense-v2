@@ -17,8 +17,9 @@
 //! interpolation is escaped. A tainted value in one of them is therefore
 //! **not** XSS, and reporting it would be a false positive. The unsafe case is
 //! `DomSanitizer.bypassSecurityTrustHtml(…)`, which marks a value as trusted;
-//! that call is a sink in `frensense-packgen`, so this spec reports a binding
-//! only when its expression contains such a call (see [`super::angular`]).
+//! that call is a sink in `frensense-packgen`. Every binding is therefore
+//! lowered as analysis-only (a binding may read a component field whose getter
+//! bypasses the sanitizer), but only the bypass call can produce a finding.
 //!
 //! Inline templates in `@Component({ template: … })` are covered by the
 //! TypeScript spec, which blanks the decorator and reports the same bypass
@@ -32,7 +33,7 @@
 
 use std::borrow::Cow;
 
-use super::angular::bypass_bindings;
+use super::angular::binding_spans;
 use super::family::{JsDialect, JsFamily};
 use super::sfc::{blank_outside, comment_ranges, complement, script_body_ranges};
 
@@ -56,7 +57,7 @@ impl JsFamily for AngularSpec {
         let scripts = script_body_ranges(bytes);
         let markup = complement(bytes.len(), &scripts);
         let comments = comment_ranges(bytes, &markup);
-        bypass_bindings(bytes, &markup, &scripts, &comments)
+        binding_spans(bytes, &markup, &scripts, &comments)
     }
 }
 
@@ -75,12 +76,12 @@ mod tests {
         assert_eq!(out.matches('\n').count(), TEMPLATE.matches('\n').count());
     }
 
-    /// Angular sanitizes these bindings; flagging them was the false
-    /// positive this spec now avoids.
+    /// Angular sanitizes these bindings, so none is a write. They are still
+    /// lowered: a binding can read a component field whose getter bypasses.
     #[test]
-    fn sanitized_bindings_are_not_writes() {
+    fn sanitized_bindings_are_lowered_as_analysis_only() {
         assert!(AngularSpec.template_writes(TEMPLATE).is_empty());
-        assert!(AngularSpec.template_expressions(TEMPLATE).is_empty());
+        assert_eq!(AngularSpec.template_expressions(TEMPLATE).len(), 3);
     }
 
     #[test]

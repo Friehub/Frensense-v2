@@ -96,11 +96,13 @@ pub(crate) fn lower_source_detailed(
     // write; they exist so a sink inside the expression (an Angular
     // `bypassSecurityTrust…`) is still analysed.
     let template_expressions = spec.template_expressions(original);
-    // Component fields an inline template may read; bound before lowering.
+    // Component fields a template may read; bound before lowering.
     let template_bindings = spec.template_bindings(original);
-    // An external Angular template's fields live in the companion component
-    // file; its lowering supplies them as assignments in the template scope.
-    let foreign = companion;
+    // A template's component fields live in this file (inline template) or in
+    // the companion component file. A `templateUrl` component's fields belong
+    // to the external template, so binding them here would report it twice.
+    let inline = !template_expressions.is_empty() && !template_bindings.is_empty();
+    let fields = companion.or_else(|| inline.then_some((original, template_bindings.as_slice())));
 
     let mut parser = tree_sitter::Parser::new();
     parser
@@ -233,8 +235,7 @@ pub(crate) fn lower_source_detailed(
         &crate::module_scope::TemplateSpans {
             writes: &template_writes,
             expressions: &template_expressions,
-            bindings: &template_bindings,
-            foreign,
+            fields,
         },
     ) {
         insert_ir(&mut irs, ir, tree.root_node().start_byte());

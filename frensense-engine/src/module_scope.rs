@@ -40,13 +40,16 @@ pub(crate) const MODULE_SCOPE_FN: &str = "<module>";
 pub(crate) struct TemplateSpans<'a> {
     pub(crate) writes: &'a [(usize, usize)],
     pub(crate) expressions: &'a [(usize, usize)],
-    /// Component fields the template may read: `(name, initializer span)`.
-    pub(crate) bindings: &'a [TemplateBinding],
-    /// A companion component source for an external template, and its field
-    /// initializers. Their expressions are lowered into this module so the
-    /// template's bindings link to the value the component class assigned.
-    pub(crate) foreign: Option<(&'a str, &'a [TemplateBinding])>,
+    /// The component fields the template may read, and the source their
+    /// values live in: the template itself (inline template) or a companion
+    /// component file. Their values are lowered into this module so the
+    /// template's bindings link to what the component class assigned.
+    pub(crate) fields: Option<(&'a str, &'a [TemplateBinding])>,
 }
+
+/// One appended component-field assignment: the field's name and the byte
+/// range of its `name = value;` line in the appended text.
+pub(crate) type FieldRegion = (String, (usize, usize));
 
 /// Lower the module-scope statements into one SSA'd, static-function IR.
 ///
@@ -69,8 +72,7 @@ pub(crate) fn lower_module_scope(
     let TemplateSpans {
         writes: template_writes,
         expressions: template_expressions,
-        bindings: template_bindings,
-        foreign,
+        fields,
     } = *templates;
     // The parsed tree is the blanked source; a template expression exists only
     // in the original bytes. Overlaying those bytes onto the blanked text
@@ -87,20 +89,24 @@ pub(crate) fn lower_module_scope(
     let writes = if available { template_writes } else { &[] };
     let expressions = if available { template_expressions } else { &[] };
     let base_text = overlay.as_deref().unwrap_or(source);
-    // An external template's fields live in another file. Append their
-    // initializers as assignments so the parser and lowering see one text; the
-    // appended region starts at `base_text.len()`.
-    let (text, foreign_start) = match foreign {
-        Some((companion, fields)) if !fields.is_empty() => {
-            let appended = foreign_assignments(companion, fields);
+    // Component field values come from this file (inline template) or a
+    // companion component file. Append them as assignments so the parser and
+    // lowering see one text; the appended region starts at `base_text.len()`.
+    let (text, appended_fields) = match fields {
+        Some((scope_source, values)) if !values.is_empty() => {
+            let (appended, regions) = field_assignments(scope_source, values);
             if appended.is_empty() {
                 (Cow::Borrowed(base_text), None)
             } else {
                 let start = base_text.len();
+                let regions: Vec<FieldRegion> = regions
+                    .into_iter()
+                    .map(|(name, (from, to))| (name, (start + from, start + to)))
+                    .collect();
                 let mut joined = String::with_capacity(start + appended.len());
                 joined.push_str(base_text);
                 joined.push_str(&appended);
-                (Cow::Owned(joined), Some(start))
+                (Cow::Owned(joined), Some((start, regions)))
             }
         }
         _ => (Cow::Borrowed(base_text), None),
@@ -118,11 +124,13 @@ pub(crate) fn lower_module_scope(
     }
     // A template reads the component instance, so its fields are bound as
     // module values before the expressions that reference them.
-    if !template_bindings.is_empty() {
-        bind_template_fields(&mut ctx, &text, template_bindings, spec);
-    }
-    if let Some(start) = foreign_start {
-        lower_foreign_bindings(&mut ctx, &text, start, spec);
+    if let Some((start, regions)) = &appended_fields {
+        lower_field_assignments(&mut ctx, &text, *start, spec);
+        // The appended expressions are copies: their offsets are not offsets
+        // in the template. Point each field's copy at the binding that reads
+        // it so a finding still names a real place, then drop the rest.
+        anchor_appended_spans(&mut ctx, base_text, regions, expressions);
+        forget_appended_spans(&mut ctx, *start);
     }
     // Template writes go last: the script statements that define their values
     // are lowered by now, so the sink reads the same variable the declaration
@@ -169,27 +177,58 @@ pub(crate) fn owns_declarations(
 /// its value. An **analysis-only** span is lowered and dropped: it is not a
 /// sink itself, but a sink inside it (Angular's `bypassSecurityTrust…`) must
 /// still reach the taint engine.
-/// `name = initializer;` lines for a companion component's fields.
-fn foreign_assignments(companion: &str, fields: &[TemplateBinding]) -> String {
+/// `name = value;` lines for the component's fields, and each line's span in
+/// the returned text.
+fn field_assignments(scope_source: &str, fields: &[TemplateBinding]) -> (String, Vec<FieldRegion>) {
     let mut appended = String::new();
+    let mut regions = Vec::new();
     for (name, (start, end)) in fields {
-        let Some(expr) = companion.get(*start..*end).map(str::trim) else {
+        let Some(value) = scope_source.get(*start..*end).map(str::trim) else {
             continue;
         };
-        if expr.is_empty() {
+        if value.is_empty() {
             continue;
         }
+        let region_start = appended.len();
         appended.push('\n');
         appended.push_str(name);
         appended.push_str(" = ");
-        appended.push_str(expr);
+        appended.push_str(&rewrite_this_fields(value, fields));
         appended.push(';');
+        regions.push((name.clone(), (region_start, appended.len())));
     }
-    appended
+    (appended, regions)
 }
 
-/// Lower the appended foreign field assignments into this module's scope.
-fn lower_foreign_bindings(
+/// Replace `this.<field>` with the field name the appended scope binds.
+///
+/// The appended text has no `this` receiver (it is lowered at module scope),
+/// so `this.raw` in a constructor assignment or getter would otherwise stay a
+/// member read on an unknown base and the field would never link.
+fn rewrite_this_fields(value: &str, fields: &[TemplateBinding]) -> String {
+    let mut out = String::with_capacity(value.len());
+    let mut rest = value;
+    while let Some(at) = rest.find("this.") {
+        out.push_str(&rest[..at]);
+        rest = &rest[at + "this.".len()..];
+        let len = rest
+            .find(|c: char| !(c.is_alphanumeric() || c == '_' || c == '$'))
+            .unwrap_or(rest.len());
+        let ident = &rest[..len];
+        if fields.iter().any(|(name, _)| name == ident) {
+            out.push_str(ident);
+        } else {
+            out.push_str("this.");
+            out.push_str(ident);
+        }
+        rest = &rest[len..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Lower the appended component-field assignments into this module's scope.
+fn lower_field_assignments(
     ctx: &mut LoweringContext<'_>,
     text: &str,
     start: usize,
@@ -213,32 +252,87 @@ fn lower_foreign_bindings(
     }
 }
 
-/// Bind each template-visible component field to its initializer's value.
-fn bind_template_fields(
+/// Point a field's appended spans at the template binding that reads it.
+///
+/// The appended assignment is how a field's value reaches the template, but
+/// its offsets are not offsets in the file. The binding that reads the field
+/// is a real place, and it is where the value is consumed, so reporting there
+/// keeps a finding located without inventing a line.
+fn anchor_appended_spans(
     ctx: &mut LoweringContext<'_>,
-    text: &str,
-    bindings: &[TemplateBinding],
-    spec: &'static dyn frensense_lang::spec::LanguageSpec,
+    template: &str,
+    regions: &[FieldRegion],
+    expressions: &[(usize, usize)],
 ) {
-    let mut parser = tree_sitter::Parser::new();
-    if parser.set_language(&spec.tree_sitter_language()).is_err() {
-        return;
+    for (field, (start, end)) in regions {
+        let anchor = expressions
+            .iter()
+            .find(|(from, to)| {
+                template
+                    .get(*from..*to)
+                    .is_some_and(|text| mentions_identifier(text, field))
+            })
+            .copied();
+        let Some(anchor) = anchor else {
+            continue;
+        };
+        for meta in ctx.ir.var_metadata.values_mut() {
+            if meta
+                .byte_range
+                .is_some_and(|(at, _)| at >= *start && at < *end)
+            {
+                meta.byte_range = Some(anchor);
+            }
+        }
+        for block in ctx.ir.blocks.values_mut() {
+            for instruction in &mut block.instructions {
+                if let Instruction::StoreField { span, .. } = instruction
+                    && span.is_some_and(|(at, _)| at >= *start && at < *end)
+                {
+                    *span = Some(anchor);
+                }
+            }
+        }
     }
-    let Some(tree) = parser.parse(text, None) else {
-        return;
-    };
-    for (name, (start, end)) in bindings {
-        let node = tree
-            .root_node()
-            .descendant_for_byte_range(*start, *end)
-            .filter(|n| n.start_byte() == *start && n.end_byte() == *end);
-        let Some(node) = node else {
-            continue;
-        };
-        let Some(value) = ctx.visit_node(node) else {
-            continue;
-        };
-        ctx.bind_instance_field(name, node, value);
+}
+
+/// Whether `name` appears in `text` as a whole identifier.
+fn mentions_identifier(text: &str, name: &str) -> bool {
+    let mut from = 0;
+    while let Some(rel) = text.get(from..).and_then(|rest| rest.find(name)) {
+        let at = from + rel;
+        let before = text.get(..at).and_then(|head| head.chars().next_back());
+        let after = text
+            .get(at + name.len()..)
+            .and_then(|tail| tail.chars().next());
+        let boundary = |c: Option<char>| c.is_none_or(|c| !is_ident_char(c));
+        if boundary(before) && boundary(after) {
+            return true;
+        }
+        from = at + name.len();
+    }
+    false
+}
+
+fn is_ident_char(c: char) -> bool {
+    c.is_alphanumeric() || c == '_' || c == '$'
+}
+
+/// Drop source ranges that belong to appended text, not to the template.
+fn forget_appended_spans(ctx: &mut LoweringContext<'_>, start: usize) {
+    for meta in ctx.ir.var_metadata.values_mut() {
+        if meta.byte_range.is_some_and(|(at, _)| at >= start) {
+            meta.byte_range = None;
+        }
+    }
+    for block in ctx.ir.blocks.values_mut() {
+        for instruction in &mut block.instructions {
+            if let Instruction::StoreField { span, .. } = instruction
+                && span.is_some_and(|(at, _)| at >= start)
+            {
+                *span = None;
+            }
+        }
     }
 }
 

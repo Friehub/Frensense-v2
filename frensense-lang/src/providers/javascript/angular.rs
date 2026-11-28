@@ -36,13 +36,12 @@
 
 use std::borrow::Cow;
 
+use tree_sitter::Node;
+
 use super::sfc::{blank_outside, comment_ranges, complement, find_bytes, in_ranges};
 
 /// Property bindings that Angular would write to the DOM as markup.
 const MARKUP_BINDINGS: &[&[u8]] = &[b"[innerHTML]", b"[outerHTML]", b"[srcdoc]"];
-
-/// Prefix of the DomSanitizer calls that disable Angular's sanitizer.
-const BYPASS: &[u8] = b"bypassSecurityTrust";
 
 /// Quoted markup bindings in `regions`, skipping `scripts` and `comments`.
 ///
@@ -103,28 +102,6 @@ pub(super) fn binding_spans(
         }
     }
     spans
-}
-
-/// The bindings whose expression itself disables Angular's sanitizer.
-///
-/// The returned spans are the expressions the engine lowers; the
-/// `bypassSecurityTrust…` call inside them is the XSS sink, so this is the
-/// only case where a template binding reaches one.
-#[must_use]
-pub(super) fn bypass_bindings(
-    bytes: &[u8],
-    regions: &[(usize, usize)],
-    scripts: &[(usize, usize)],
-    comments: &[(usize, usize)],
-) -> Vec<(usize, usize)> {
-    binding_spans(bytes, regions, scripts, comments)
-        .into_iter()
-        .filter(|&(start, end)| {
-            bytes
-                .get(start..end)
-                .is_some_and(|expr| find_bytes(expr, BYPASS).is_some())
-        })
-        .collect()
 }
 
 /// One `@Component({ template: \`…\` })` decorator.
@@ -189,30 +166,35 @@ fn component_decorators(bytes: &[u8]) -> Vec<(usize, usize)> {
     decorators
 }
 
-/// The `(start, end)` of each binding that must be lowered in an inline
-/// template, in source order.
+/// The `(start, end)` of each markup binding in an inline template, in source
+/// order.
+///
+/// Every binding is lowered even though most are sanitized: a binding that
+/// reads a component field must reach the field's value, and a getter there
+/// may be the call that bypasses the sanitizer. A binding with no bypass is
+/// just a read, so it produces no finding.
 #[must_use]
-pub(super) fn inline_bypass_spans(source: &str) -> Vec<(usize, usize)> {
+pub(super) fn inline_binding_spans(source: &str) -> Vec<(usize, usize)> {
     let bytes = source.as_bytes();
     let mut spans = Vec::new();
     for template in inline_templates(bytes) {
         let regions = [template.body];
         let comments = comment_ranges(bytes, &regions);
-        spans.extend(bypass_bindings(bytes, &regions, &[], &comments));
+        spans.extend(binding_spans(bytes, &regions, &[], &comments));
     }
     spans
 }
 
-/// The initializer of every field declared by a class that owns an inline
-/// template: `(field name, initializer span)`.
+/// The value of every field on a class that owns an `@Component` decorator:
+/// `(field name, value span)`.
 ///
 /// A template reads the component instance, not module scope, so a binding
 /// like `[innerHTML]="san.bypassSecurityTrustHtml(raw)"` cannot link `raw` to
-/// the class's `raw = …` without this. The engine binds each name before
-/// lowering the template expressions, which keeps the template scope faithful
-/// to what Angular evaluates.
+/// the class's value without this. A field's value is its initializer, a
+/// constructor assignment (`this.raw = …`) or a getter's returned expression;
+/// the last write in source order wins, as it does when the component runs.
 #[must_use]
-pub(super) fn component_field_initializers(
+pub(super) fn component_field_values(
     source: &str,
     language: &tree_sitter::Language,
 ) -> Vec<crate::spec::TemplateBinding> {
@@ -252,32 +234,115 @@ pub(super) fn component_field_initializers(
         };
         let mut cursor = body.walk();
         for member in body.named_children(&mut cursor) {
-            if !matches!(
-                member.kind(),
-                "public_field_definition" | "property_declaration"
-            ) {
-                continue;
-            }
-            let (Some(name), Some(value)) = (
-                member.child_by_field_name("name"),
-                member.child_by_field_name("value"),
-            ) else {
-                continue;
-            };
-            let field = source.get(name.start_byte()..name.end_byte());
-            if let Some(field) = field.filter(|field| !field.is_empty()) {
-                fields.push((field.to_string(), (value.start_byte(), value.end_byte())));
+            for (name, value) in member_field_values(member, source) {
+                // Last assignment wins, matching runtime order.
+                match fields.iter_mut().find(|(existing, _)| *existing == name) {
+                    Some((_, span)) => *span = value,
+                    None => fields.push((name, value)),
+                }
             }
         }
     }
     fields
 }
 
+/// The field values one class member assigns or returns.
+fn member_field_values(member: Node<'_>, source: &str) -> Vec<(String, (usize, usize))> {
+    match member.kind() {
+        "public_field_definition" | "property_declaration" => member
+            .child_by_field_name("value")
+            .zip(member.child_by_field_name("name"))
+            .and_then(|(value, name)| {
+                let name = source.get(name.start_byte()..name.end_byte())?;
+                Some(vec![(
+                    name.to_string(),
+                    (value.start_byte(), value.end_byte()),
+                )])
+            })
+            .unwrap_or_default(),
+        "method_definition" => {
+            let Some(name) = member.child_by_field_name("name") else {
+                return Vec::new();
+            };
+            let Some(field) = source.get(name.start_byte()..name.end_byte()) else {
+                return Vec::new();
+            };
+            let Some(body) = member.child_by_field_name("body") else {
+                return Vec::new();
+            };
+            if field == "constructor" {
+                return constructor_assignments(body, source);
+            }
+            let is_getter = source
+                .get(member.start_byte()..name.start_byte())
+                .is_some_and(|prefix| prefix.trim_end().ends_with("get"));
+            if is_getter {
+                return returned_value(body)
+                    .map(|value| vec![(field.to_string(), (value.start_byte(), value.end_byte()))])
+                    .unwrap_or_default();
+            }
+            Vec::new()
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// `this.field = value` assignments at the top level of a constructor body.
+fn constructor_assignments(body: Node<'_>, source: &str) -> Vec<(String, (usize, usize))> {
+    let mut values = Vec::new();
+    let mut cursor = body.walk();
+    for statement in body.named_children(&mut cursor) {
+        let expression = statement
+            .named_child(0)
+            .filter(|_| statement.kind() == "expression_statement");
+        let Some(assignment) = expression.filter(|node| node.kind() == "assignment_expression")
+        else {
+            continue;
+        };
+        let (Some(left), Some(right)) = (
+            assignment.child_by_field_name("left"),
+            assignment.child_by_field_name("right"),
+        ) else {
+            continue;
+        };
+        if left.kind() != "member_expression" {
+            continue;
+        }
+        let Some(object) = left.child_by_field_name("object") else {
+            continue;
+        };
+        if source.get(object.start_byte()..object.end_byte()) != Some("this") {
+            continue;
+        }
+        let Some(property) = left.child_by_field_name("property") else {
+            continue;
+        };
+        if let Some(field) = source.get(property.start_byte()..property.end_byte()) {
+            values.push((field.to_string(), (right.start_byte(), right.end_byte())));
+        }
+    }
+    values
+}
+
+/// The expression of the first `return` inside a getter body.
+fn returned_value(body: Node<'_>) -> Option<Node<'_>> {
+    let mut stack = vec![body];
+    while let Some(node) = stack.pop() {
+        if node.kind() == "return_statement" {
+            let mut cursor = node.walk();
+            return node.named_children(&mut cursor).next();
+        }
+        let mut cursor = node.walk();
+        stack.extend(node.named_children(&mut cursor));
+    }
+    None
+}
+
 /// Blank every inline-template decorator in `source`.
 ///
 /// The decorator call is executable only for its side effects on the class
 /// metadata; the class body, imports and every other decorator stay verbatim.
-/// Each binding that [`inline_bypass_spans`] reports gets a `;` at its end
+/// Each binding that [`inline_binding_spans`] reports gets a `;` at its end
 /// (inside the blanked decorator), so the overlaid expression becomes a
 /// standalone statement - `expr;` - instead of running into the next one.
 #[must_use]
@@ -289,7 +354,7 @@ pub(super) fn blank_component_decorators(source: &str) -> Cow<'_, str> {
     }
     let decorators: Vec<_> = templates.iter().map(|t| t.decorator).collect();
     let mut blanked = blank_outside(bytes, &complement(bytes.len(), &decorators)).into_bytes();
-    for (_, end) in inline_bypass_spans(source) {
+    for (_, end) in inline_binding_spans(source) {
         if let Some(byte) = blanked.get_mut(end) {
             *byte = b';';
         }
@@ -402,98 +467,5 @@ fn is_word_byte(byte: u8) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const INLINE: &str = "import { Component } from '@angular/core'\nconst san: any = {}\n@Component({\n  selector: 'app-hero',\n  template: `<div [innerHTML]=\"san.bypassSecurityTrustHtml(process.argv[2])\"></div>`,\n})\nexport class HeroComponent {}\n";
-
-    #[test]
-    fn inline_template_is_found_with_its_body() {
-        let templates = inline_templates(INLINE.as_bytes());
-        assert_eq!(templates.len(), 1, "{templates:?}");
-        let body = &INLINE[templates[0].body.0..templates[0].body.1];
-        assert!(body.contains("[innerHTML]"));
-        assert!(!body.contains("selector"));
-    }
-
-    #[test]
-    fn only_bypass_bindings_are_reported() {
-        let sanitized = "<div [innerHTML]=\"userInput\"></div>";
-        let src = format!("@Component({{ template: `{sanitized}` }})\nexport class A {{}}\n",);
-        assert!(inline_bypass_spans(&src).is_empty());
-    }
-
-    #[test]
-    fn bypass_binding_is_reported_at_its_expression() {
-        let spans = inline_bypass_spans(INLINE);
-        assert_eq!(spans.len(), 1, "{spans:?}");
-        assert_eq!(
-            &INLINE[spans[0].0..spans[0].1],
-            "san.bypassSecurityTrustHtml(process.argv[2])"
-        );
-    }
-
-    #[test]
-    fn blanking_keeps_offsets_and_removes_the_decorator() {
-        let out = blank_component_decorators(INLINE);
-        assert_eq!(out.len(), INLINE.len());
-        assert!(!out.contains("@Component"));
-        assert!(!out.contains("[innerHTML]"));
-        assert!(out.contains("export class HeroComponent {}"));
-        let spans = inline_bypass_spans(INLINE);
-        assert_eq!(out.as_bytes()[spans[0].1], b';');
-    }
-
-    #[test]
-    fn component_fields_bind_to_their_class_initializers() {
-        let src = concat!(
-            "import { Component } from '@angular/core'\n",
-            "@Component({ template: `<div [innerHTML]=\"san.bypassSecurityTrustHtml(raw)\"></div>` })\n",
-            "export class HeroComponent {\n",
-            "  raw = process.argv[2]\n",
-            "  title = 'hero'\n",
-            "}\n",
-            "@Component({ template: `<p></p>` })\n",
-            "export class OtherComponent {\n",
-            "  other = source\n",
-            "}\n",
-        );
-        let fields =
-            component_field_initializers(src, &tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into());
-        let names: Vec<&str> = fields.iter().map(|(name, _)| name.as_str()).collect();
-        assert_eq!(names, ["raw", "title", "other"], "{fields:?}");
-        assert_eq!(&src[fields[0].1 .0..fields[0].1 .1], "process.argv[2]");
-    }
-
-    #[test]
-    fn templateUrl_is_not_an_inline_template() {
-        let src =
-            "@Component({ selector: 'x', templateUrl: './x.component.html' })\nexport class A {}\n";
-        assert!(inline_templates(src.as_bytes()).is_empty());
-        assert!(matches!(blank_component_decorators(src), Cow::Borrowed(_)));
-    }
-
-    #[test]
-    fn templateUrl_component_fields_are_still_exposed() {
-        let src = concat!(
-            "@Component({ templateUrl: './hero.component.html' })\n",
-            "export class HeroComponent {\n",
-            "  raw = process.argv[2]\n",
-            "}\n",
-        );
-        let fields =
-            component_field_initializers(src, &tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into());
-        assert_eq!(fields.len(), 1, "{fields:?}");
-        assert_eq!(fields[0].0, "raw");
-        assert_eq!(&src[fields[0].1 .0..fields[0].1 .1], "process.argv[2]");
-    }
-
-    #[test]
-    fn escaped_backtick_does_not_end_the_template() {
-        let src = "@Component({ template: `<p>\\`x\\`</p><div [innerHTML]=\"san.bypassSecurityTrustHtml(v)\"></div>` })\nclass A {}\n";
-        let templates = inline_templates(src.as_bytes());
-        assert_eq!(templates.len(), 1);
-        let body = &src[templates[0].body.0..templates[0].body.1];
-        assert!(body.contains("bypassSecurityTrustHtml"));
-    }
-}
+#[path = "angular_tests.rs"]
+mod tests;

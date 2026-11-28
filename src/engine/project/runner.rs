@@ -184,6 +184,7 @@ impl Engine {
         );
         let mut result = scan::ScanResult::default();
         let observer = std::sync::Mutex::new(observer);
+        let sources: &[(String, String, String)] = &files;
         for group in groups.values() {
             // Built-in config + fact table from the language spec present.
             let (mut config, mut facts) = build_spec_tables(group);
@@ -234,18 +235,18 @@ impl Engine {
                         let started = std::time::Instant::now();
                         let mut builder = scan::ProgramBuilder::new();
                         let mut errors = read_failures_count;
-                        for (idx, (path, source, ext)) in group.iter().enumerate() {
+                        for (idx, file) in group.iter().enumerate() {
                             if let Ok(mut sink) = observer.lock() {
                                 sink.progress(
                                     "Lowering",
                                     group_offset + idx,
                                     group_total,
-                                    Some(path.as_str()),
+                                    Some(file.0.as_str()),
                                     errors,
                                 );
                             }
                             let report =
-                                angular_scope::add_file(&mut builder, path, source, ext, &facts);
+                                angular_scope::add_file(&mut builder, file, &facts, sources);
                             if report.error.is_some() {
                                 errors += 1;
                             }
