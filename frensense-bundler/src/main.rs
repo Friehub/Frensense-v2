@@ -14,6 +14,7 @@ const USAGE: &str = "\
 Usage: frensense-bundler [<corpus_dir>] [<output.frc>] [options]
        frensense-bundler lint <corpus_dir> [lint options]   (see `lint --help`)
        frensense-bundler verify <corpus_dir> <bundle.frc> [--strict]
+       frensense-bundler mine <leads.txt> [--out facts.txt] [--discover-sinks <bundle.frc>]
 
 Options:
   -c, --corpus <dir>   Corpus directory (default: <workspace>/corpus/targets)
@@ -128,6 +129,9 @@ fn main() {
     }
     if args.get(1).map(String::as_str) == Some("verify") {
         std::process::exit(frensense_bundler::verify::cli(&args[2..]));
+    }
+    if args.get(1).map(String::as_str) == Some("mine") {
+        std::process::exit(frensense_bundler::mine::cli(&args[2..]));
     }
     let (corpus_dir, output_path, trust, strict, no_lint) = match parse_args(
         &args,
