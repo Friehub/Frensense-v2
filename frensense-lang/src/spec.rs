@@ -471,8 +471,30 @@ impl ModuleItem {
 /// initializer in the file.
 pub type TemplateBinding = (String, (usize, usize));
 
+/// The fact languages a learned fact written under `language` also applies to.
+///
+/// A syntax family can carry more than one fact language because the pack keys
+/// its provider knowledge per dialect (JavaScript has its own section,
+/// TypeScript and the SFC dialects share another). A *learned* fact is a
+/// statement about the call shape of the shared syntax - `acme.rawQuery(x)` is
+/// the same call whether the file is `.js` or `.ts` - so a bundle taught from
+/// one member of the group must arm on the others. Without this, a `.js`-built
+/// bundle flagged `.js/.jsx/.mjs` and not `.ts/.tsx`, and a `.ts`-built bundle
+/// did the reverse: the same corpus, keyed by an accident of the fixture's
+/// extension.
+///
+/// Returns the group including `language` itself, or an empty slice when the
+/// language stands alone.
+#[must_use]
+pub fn fact_language_group(language: &str) -> &'static [&'static str] {
+    match language {
+        "javascript" | "typescript" => &["javascript", "typescript"],
+        _ => &[],
+    }
+}
+
 pub trait LanguageSpec: Send + Sync + 'static {
-    // ── Identity ─────────────────────────────────────────────────────────
+    // ── Identity ─────────────────────────────────────────────────────────────
 
     /// Canonical short name used in fingerprints and the FRC bundle.
     fn name(&self) -> &'static str;

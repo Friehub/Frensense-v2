@@ -391,6 +391,6 @@ pub use severity::{
     checker_rule_tier, Profile, RuleTier, SanitizerKind, Severity, SinkRole, SEVERITY_LABELS,
 };
 pub use spec::{
-    Import, JsxPart, JumpKind, LanguageSpec, LiteralShape, NodeRole, PackageCategory, TaintOrigin,
-    TemplateBinding,
+    fact_language_group, Import, JsxPart, JumpKind, LanguageSpec, LiteralShape, NodeRole,
+    PackageCategory, TaintOrigin, TemplateBinding,
 };

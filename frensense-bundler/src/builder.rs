@@ -49,7 +49,11 @@ pub fn build_facts_bundle_with_trust(
     let mut policy_meta: Vec<crate::format::PolicyMeta> = Vec::new();
     let (sanitizer_scopes, sanitizer_args) = sanitizer_tables(&published, &evidence);
     for f in &published {
-        entries.push(f.entry.clone());
+        // One entry per language in the fact's group: a `.js`-taught fact also
+        // arms on `.ts`/`.tsx`, and a `.ts`-taught fact on `.js`/`.jsx`, so the
+        // fixture's extension stops deciding which files the bundle covers.
+        entries
+            .extend(frensense_engine::analysis::taint::facts::distribute_fact_language(&f.entry));
         // A policy's tier/lifecycle are authored family metadata. They ride in
         // the payload's `policy_meta` table rather than in a wire variant, so
         // the engine's `PolicyFact` keeps its published shape.

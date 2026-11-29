@@ -98,7 +98,34 @@ fn format_structural_entry(entry: &LearnedFactEntry) -> String {
 fn print_published_facts(facts: &[LearnedFact]) {
     for f in facts {
         let call = format_entry_tag(&f.entry);
-        eprintln!("  [{}] {} <- {}", f.status, call, f.families.join(", "));
+        eprintln!(
+            "  [{}] {} <- {}  (applies to {})",
+            f.status,
+            call,
+            f.families.join(", "),
+            fact_languages(&f.entry)
+        );
+    }
+}
+
+/// Which languages a published fact arms on, for the build report.
+///
+/// A language-keyed fact ships once per member of its fact-language group, so
+/// the report names every key the bundle carries rather than the fixture's own
+/// extension - the surprise this fixes is a `.js` family whose fact looked
+/// JavaScript-only and armed on `.ts` too.
+fn fact_languages(entry: &LearnedFactEntry) -> String {
+    let langs: Vec<String> =
+        frensense_engine::analysis::taint::facts::distribute_fact_language(entry)
+            .iter()
+            .filter_map(|e| {
+                frensense_engine::analysis::taint::facts::entry_language(e).map(str::to_string)
+            })
+            .collect();
+    if langs.is_empty() {
+        "every language (unscoped fact)".to_string()
+    } else {
+        langs.join(", ")
     }
 }
 
