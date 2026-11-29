@@ -23,5 +23,6 @@ pub mod lint;
 mod parallel;
 pub mod pipeline;
 mod sanitizer_qualification;
+pub mod verify;
 
 pub use pipeline::{run_facts_pipeline, run_facts_pipeline_with_trust};

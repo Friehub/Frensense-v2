@@ -202,7 +202,8 @@ fn print_help() {
     println!();
     println!("Usage: frensense [path] [options]");
     println!(
-        "       frensense bundle [<corpus_dir>] [output.frc] [-c/-o]  Compile corpus pairs into a .frc bundle"
+        "       frensense bundle [<corpus_dir>] [output.frc] [-c/-o]  Compile corpus pairs into a .frc bundle\n\
+         frensense bundle verify <corpus> <file.frc>       Replay a built bundle through the consumer path"
     );
     println!(
         "       frensense bundle info <file.frc> [--json]    Inspect metadata and facts of a .frc bundle"
@@ -323,6 +324,7 @@ fn print_bundle_help() {
     println!();
     println!("Usage: frensense bundle [<corpus_dir>] [output.frc] [-c <dir>] [-o <file>]");
     println!("       frensense bundle info <file.frc>");
+    println!("       frensense bundle verify <corpus_dir> <file.frc> [--strict]");
     println!();
     println!("Arguments:");
     println!(
@@ -456,6 +458,12 @@ fn handle_bundle_command(args: &[String]) -> Result<bool> {
             std::process::exit(1);
         }
         return Ok(true);
+    }
+    if args.get(2).map(|s| s.as_str()) == Some("verify") {
+        // Post-build verification is the bundler's own pass: it reloads the
+        // `.frc` through the consumer loader and replays the corpus, so the
+        // root CLI only has to hand it the remaining arguments.
+        std::process::exit(frensense_bundler::verify::cli(&args[3..]));
     }
     match parse_bundle_args(args) {
         Ok(None) => {
