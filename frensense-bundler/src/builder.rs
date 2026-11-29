@@ -61,8 +61,29 @@ pub fn build_facts_bundle_with_trust(
         }
     }
 
+    // Declarative facts (`facts.txt`): each line names the family that has to
+    // justify it. They enter the gate as that family's candidate, so a
+    // declaration is verified exactly like a mined fact and a line nothing
+    // supports publishes nothing.
+    let declared = crate::extract::facts_file::load(corpus_dir)?;
+    if !declared.is_empty() {
+        eprintln!("[facts] {} declared fact(s) from facts.txt", declared.len());
+    }
+
     // The table is the gate's working set; the payload ships the entries.
-    let (_, published) = extract_facts(&families);
+    let (_, published) = if declared.is_empty() {
+        extract_facts(&families)
+    } else {
+        let pairs: Vec<(String, crate::extract::Candidate)> = declared
+            .into_iter()
+            .map(|d| (d.family, d.candidate))
+            .collect();
+        crate::extract::extract_facts_with_declared(
+            &families,
+            &crate::extract::family_tables,
+            &pairs,
+        )
+    };
     // Resolve every sanitizer's argument slots first: the canary below must
     // replay the exact qualification the payload ships.
     let evidence = sanitizer_arg_evidence(&families, &published);

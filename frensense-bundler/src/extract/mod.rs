@@ -19,6 +19,7 @@
 
 pub mod call_analysis;
 pub mod candidate;
+pub mod facts_file;
 pub mod family;
 pub mod gate;
 mod learn_report;
@@ -44,6 +45,7 @@ pub use call_analysis::{
     variant_has_range_check_on_call, CallShape,
 };
 pub use candidate::{apply_candidate, fact_key, Candidate};
+pub use facts_file::DeclaredFact;
 pub use family::{group_families, Family, FamilyMetadata, LearnedFact};
 pub use gate::{alerts, alerts_with_cwe, scan_variant, separates, PreparedFamily};
 pub use noise::{guard_priority, is_exception_name, looks_taint_relevant};
@@ -199,9 +201,62 @@ fn publish_fact(
     });
 }
 
+/// Identity of a candidate in the vote map: one fact, one vote, however many
+/// families proposed it.
+fn vote_key(c: &Candidate) -> String {
+    match c {
+        Candidate::Sink { call, package, .. } => match package {
+            Some(p) => format!("sink:{p}:{call}"),
+            None => format!("sink:{call}"),
+        },
+        Candidate::Source { pattern, package } => match package {
+            Some(p) => format!("source:{p}:{pattern}"),
+            None => format!("source:{pattern}"),
+        },
+        Candidate::Propagator { call, .. } => format!("propagator:{call}"),
+        Candidate::Sanitizer {
+            call,
+            package,
+            guard,
+            ..
+        } => match package {
+            Some(p) => format!("san:{p}:{call}:{guard}"),
+            None => format!("san:{call}:{guard}"),
+        },
+        Candidate::Check { rule, call, .. } => format!("check:{rule}:{call}"),
+        Candidate::Policy { rule, call, .. } => format!("policy:{rule}:{call}"),
+        Candidate::MemoryContract { name, .. } => format!("mem:{name}"),
+        Candidate::WeakCrypto { fact } => format!(
+            "weak_crypto:{}:{}:{:?}",
+            fact.rule_id, fact.call, fact.selector_slot
+        ),
+        Candidate::GuardBypass { fact } => format!(
+            "gb:{:?}:{:?}:{:?}",
+            fact.containment_callees, fact.credential_sinks, fact.credential_params
+        ),
+        Candidate::SchemaPolicy { fact } => format!(
+            "sp:{:?}:{:?}:{:?}",
+            fact.builders, fact.enforcers, fact.bound_keywords
+        ),
+        Candidate::IntegerOverflowRule { rule, .. } => format!("io_rule:{rule}"),
+    }
+}
+
 fn extract_facts_with(
     families: &[Family],
     tables_for: &dyn Fn(&Family) -> (TaintConfig, FactTable),
+) -> (FactTable, Vec<LearnedFact>) {
+    extract_facts_with_declared(families, tables_for, &[])
+}
+
+/// [`extract_facts_with`] plus author-declared facts (`facts.txt`): each line
+/// names the family that justifies the fact, and the fact enters the vote map
+/// as that family's candidate. Declaration is not publication - the replay gate
+/// still has to prove the family separates under it.
+pub fn extract_facts_with_declared(
+    families: &[Family],
+    tables_for: &dyn Fn(&Family) -> (TaintConfig, FactTable),
+    declared: &[(String, Candidate)],
 ) -> (FactTable, Vec<LearnedFact>) {
     // Each family's tables resolve once; the proposal pass, the baselines
     // and every gate trial all run under them.
@@ -257,37 +312,7 @@ fn extract_facts_with(
             continue;
         }
         for c in cands {
-            let key = match &c {
-                Candidate::Sink { call, package, .. } => match package {
-                    Some(p) => format!("sink:{p}:{call}"),
-                    None => format!("sink:{call}"),
-                },
-                Candidate::Sanitizer {
-                    call,
-                    package,
-                    guard,
-                    ..
-                } => match package {
-                    Some(p) => format!("san:{p}:{call}:{guard}"),
-                    None => format!("san:{call}:{guard}"),
-                },
-                Candidate::Check { rule, call, .. } => format!("check:{rule}:{call}"),
-                Candidate::Policy { rule, call, .. } => format!("policy:{rule}:{call}"),
-                Candidate::MemoryContract { name, .. } => format!("mem:{name}"),
-                Candidate::WeakCrypto { fact } => format!(
-                    "weak_crypto:{}:{}:{:?}",
-                    fact.rule_id, fact.call, fact.selector_slot
-                ),
-                Candidate::GuardBypass { fact } => format!(
-                    "gb:{:?}:{:?}:{:?}",
-                    fact.containment_callees, fact.credential_sinks, fact.credential_params
-                ),
-                Candidate::SchemaPolicy { fact } => format!(
-                    "sp:{:?}:{:?}:{:?}",
-                    fact.builders, fact.enforcers, fact.bound_keywords
-                ),
-                Candidate::IntegerOverflowRule { rule, .. } => format!("io_rule:{rule}"),
-            };
+            let key = vote_key(&c);
 
             // Collect the enforcement helpers for a possible guard union.
             if let Candidate::Check {
@@ -309,6 +334,59 @@ fn extract_facts_with(
             }
             entry.3.insert(cell.id.clone());
         }
+    }
+
+    // Declarative facts: a `facts.txt` line names the family that justifies
+    // it, and it enters the same vote map as a proposed candidate. It is
+    // still only a hypothesis - the replay gate below decides, exactly as it
+    // does for a fact the delta derived.
+    for (fam_id, cand) in declared {
+        let Some(family) = families.iter().find(|f| &f.id == fam_id) else {
+            eprintln!(
+                "[facts] declared fact for unknown family `{fam_id}`: {} ignored",
+                vote_key(cand)
+            );
+            continue;
+        };
+        // A declared sink states its slots; its role and label still come
+        // from the class the family declares, exactly as a mined sink does -
+        // the file says what the call is, the family says how it is reported.
+        let cand = match cand {
+            Candidate::Sink {
+                call,
+                package,
+                dangerous,
+                binding_args_safe,
+                ..
+            } => {
+                let (role, label) = sink_role_for_metadata(&family.metadata)
+                    .unwrap_or_else(|| ("other".to_string(), None));
+                Candidate::Sink {
+                    call: call.clone(),
+                    package: package.clone(),
+                    dangerous: dangerous.clone(),
+                    role,
+                    label,
+                    binding_args_safe: *binding_args_safe,
+                }
+            }
+            other => other.clone(),
+        };
+        let key = vote_key(&cand);
+        let cell = shape::family_cell(family);
+        let entry = votes.entry(key).or_insert_with(|| {
+            (
+                cand.clone(),
+                0,
+                Vec::new(),
+                std::collections::BTreeSet::new(),
+            )
+        });
+        entry.1 += 1;
+        if !entry.2.contains(fam_id) {
+            entry.2.push(fam_id.clone());
+        }
+        entry.3.insert(cell.id.clone());
     }
 
     // Guard-union consolidation: several families can propose the same
@@ -461,7 +539,7 @@ fn extract_facts_with(
         .collect();
     ordered_votes.sort_by(|a, b| {
         let tier = |key: &str| {
-            if key.starts_with("san:") {
+            if key.starts_with("san:") || key.starts_with("source:") {
                 0
             } else if key.starts_with("sink:") {
                 1
@@ -546,6 +624,8 @@ fn extract_facts_with(
         // so keep its baseline verdict without re-scanning.
         let cand_calls: Vec<&str> = match &cand {
             Candidate::Sink { call, .. } => vec![call.as_str()],
+            Candidate::Source { pattern, .. } => vec![pattern.as_str()],
+            Candidate::Propagator { call, .. } => vec![call.as_str()],
             Candidate::Sanitizer { call, .. } => vec![call.as_str()],
             Candidate::Check {
                 call, unless_guard, ..

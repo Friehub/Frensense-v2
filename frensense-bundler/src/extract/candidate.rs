@@ -38,6 +38,28 @@ pub enum Candidate {
         /// binding channel rather than merely ignored.
         binding_args_safe: bool,
     },
+    /// Call's result is attacker-controlled: a framework source the built-in
+    /// vocabulary does not know.
+    ///
+    /// Sources are the one fact shape a family cannot express through a sink:
+    /// a positive whose flow the engine missed because it never treated the
+    /// value's producer as input. The gate validates it like any other fact -
+    /// the positive must start alerting and the negative stay quiet, which is
+    /// only true when the call really is where the untrusted value enters.
+    Source {
+        /// Call name or member-access path whose result is tainted.
+        pattern: String,
+        package: Option<String>,
+    },
+    /// Taint survives a transform the baseline loses: a wrapper the engine
+    /// treats as opaque, so a tainted argument never reaches the result.
+    Propagator {
+        call: String,
+        /// Argument slots whose taint flows to the result.
+        input_args: Vec<usize>,
+        /// Whether the result stays tainted when an input is tainted.
+        preserves_taint: bool,
+    },
     /// Call sanitizes (guard-style or transform).
     Sanitizer {
         call: String,
@@ -132,6 +154,26 @@ impl Candidate {
                     dangerous_args: dangerous.clone(),
                     binding_args_safe: *binding_args_safe,
                 },
+                Candidate::Source { pattern, package } => LearnedFactEntry::LanguageSource {
+                    language: lang.to_string(),
+                    pattern: pattern.clone(),
+                    package: package.clone(),
+                },
+                Candidate::Propagator {
+                    call, input_args, ..
+                } => LearnedFactEntry::LanguagePropagator {
+                    language: lang.to_string(),
+                    call: call.clone(),
+                    // The language-keyed wire shape names one slot. A
+                    // multi-slot declaration keeps its full list in the
+                    // unscoped `Propagator` shape; the first slot is the one
+                    // the language table can arm.
+                    tainted_arg: input_args.first().copied(),
+                    // A declared propagator is stated over argument slots; the
+                    // receiver channel stays unchanged (`false` = do not
+                    // block it), which is the constructor/transform shape.
+                    tainted_receiver: false,
+                },
                 Candidate::Sanitizer {
                     call,
                     package,
@@ -168,6 +210,19 @@ impl Candidate {
                 package: package.clone(),
                 dangerous_args: dangerous.clone(),
                 binding_args_safe: *binding_args_safe,
+            },
+            Candidate::Source { pattern, package } => LearnedFactEntry::Source {
+                pattern: pattern.clone(),
+                package: package.clone(),
+            },
+            Candidate::Propagator {
+                call,
+                input_args,
+                preserves_taint,
+            } => LearnedFactEntry::Propagator {
+                call: call.clone(),
+                input_args: input_args.clone(),
+                preserves_taint: *preserves_taint,
             },
             Candidate::Sanitizer {
                 call,
@@ -337,6 +392,34 @@ pub fn apply_candidate(table: &mut FactTable, c: &Candidate) {
                     table.sink_signatures.insert(call.clone(), sig);
                 }
             }
+        }
+        Candidate::Source { pattern, package } => {
+            // The trial table must widen the config exactly as the consumer
+            // does: `scan_prepared` merges `learned_sources`, and a
+            // package-scoped fact also records its (package, pattern) pair so
+            // the shipped table matches what was replayed.
+            table.learned_sources.insert(pattern.clone());
+            if let Some(pkg) = package {
+                table.scoped_sources.insert((pkg.clone(), pattern.clone()));
+            }
+        }
+        Candidate::Propagator {
+            call,
+            input_args,
+            preserves_taint,
+        } => {
+            if input_args.is_empty() {
+                // A declaration with no slots states only that the call is
+                // not a barrier: no argument feeds the result, so the taint
+                // still has to arrive some other way. Arming an empty list
+                // would make the call a propagator for nothing.
+                table.propagators.remove(call);
+            } else {
+                table.propagators.insert(call.clone(), input_args.clone());
+            }
+            table
+                .propagator_blocks_receiver
+                .insert(call.clone(), !*preserves_taint);
         }
         Candidate::Sanitizer {
             call,

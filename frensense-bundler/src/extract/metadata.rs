@@ -80,6 +80,28 @@ pub struct FamilyMetadata {
     /// without this declaration (or an explicit `guard:` / `require-arg-key:`
     /// requirement) the proposal stage emits no policy fact.
     pub policy_authored: bool,
+    /// Declared taint sources (`source-call: name[, name...]`).
+    ///
+    /// Distinct from `source:`, which is the corpus *provenance* line (CVE,
+    /// advisory URL, licence) the lint checks - one names where the finding
+    /// came from, the other where tainted data enters.
+    ///
+    /// A framework source the built-in vocabulary does not know: the call's
+    /// result is attacker-controlled. The replay gate still proves it (the
+    /// positive must start alerting, the negative must stay quiet), so a
+    /// declaration is a hypothesis the corpus has to confirm.
+    pub sources: Vec<String>,
+    /// Declared taint propagators (`propagator: call[:slot[,slot]]`).
+    ///
+    /// A transform the engine treats as opaque, so taint on an input slot
+    /// never reaches the result. Slots are optional: a bare name declares
+    /// that the call is not a barrier without naming the channel.
+    pub propagators: Vec<(String, Vec<usize>)>,
+    /// Declared receiver origin (`origin: package`) for a fact whose receiver
+    /// is not import-derived (a helper that returns the client, a singleton
+    /// built elsewhere). Only used when the family's imports cannot resolve
+    /// the package.
+    pub origin: Option<String>,
     /// Explicitly declared sanitizer calls (`sanitizer: name[, name...]`).
     /// An explicit declaration is what the lint can scope-check; automatic
     /// delta sanitizers are linted against their family's `class:` instead.
@@ -200,6 +222,25 @@ impl FamilyMetadata {
                         "authored" | "true" | "yes"
                     );
                 }
+                "source-call" => {
+                    for name in split_csv_keys(value) {
+                        if !meta.sources.contains(&name) {
+                            meta.sources.push(name);
+                        }
+                    }
+                }
+                "propagator" => {
+                    for item in split_csv_keys(value) {
+                        let (call, slots) = match item.split_once(':') {
+                            Some((call, slots)) => (call.to_string(), parse_slots(slots)),
+                            None => (item, Vec::new()),
+                        };
+                        if !call.is_empty() && !meta.propagators.iter().any(|(c, _)| *c == call) {
+                            meta.propagators.push((call, slots));
+                        }
+                    }
+                }
+                "origin" => meta.origin = Some(value.to_string()),
                 "sanitizer" => {
                     for name in split_csv_keys(value) {
                         if !meta.sanitizers.contains(&name) {

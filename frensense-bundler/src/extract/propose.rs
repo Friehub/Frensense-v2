@@ -180,6 +180,45 @@ pub fn propose_with_trace(
         });
     }
 
+    // Declared sources/propagators. A framework source is knowledge no delta
+    // can derive reliably - the positive is silent precisely because the
+    // engine never treated the value as input - so the family states it and the
+    // gate proves it. Same for a transform that is opaque to the engine.
+    for pattern in &family.metadata.sources {
+        if builtin.source_patterns().any(|p| p == pattern) {
+            notes.push(format!(
+                "source `{pattern}` not proposed: already a built-in source"
+            ));
+            continue;
+        }
+        notes.push(format!(
+            "source candidate: `{pattern}` (declared by `source:`)"
+        ));
+        candidates.push(Candidate::Source {
+            pattern: pattern.clone(),
+            package: package_for_call(family, pattern, false),
+        });
+    }
+    for (call, slots) in &family.metadata.propagators {
+        notes.push(format!(
+            "propagator candidate: `{call}` slots {} (declared by `propagator:`)",
+            if slots.is_empty() {
+                "(none: not a barrier)".to_string()
+            } else {
+                slots
+                    .iter()
+                    .map(usize::to_string)
+                    .collect::<Vec<_>>()
+                    .join(",")
+            }
+        ));
+        candidates.push(Candidate::Propagator {
+            call: call.clone(),
+            input_args: slots.clone(),
+            preserves_taint: true,
+        });
+    }
+
     // Calls in positives that no table knows and no candidate yet -> sink
     // proposals (validated by replay).
     if !pos_alerts {
@@ -561,6 +600,102 @@ pub fn propose_with_trace(
             let mut fns: Vec<_> = fns.into_iter().collect();
             fns.sort_by(|a, b| a.0.cmp(&b.0));
             neg_irs.extend(fns.into_iter().map(|(_, ir)| ir));
+        }
+    }
+
+    // Source inference from shape: a silent positive whose tainted value is
+    // *produced* by an unknown call and consumed by a call the tables already
+    // treat as a sink. That is the one delta in which the missing knowledge is
+    // the value's origin rather than the sink: the engine has a sink to report
+    // and still finds nothing, because it never considered the argument
+    // tainted. Proposals stay hypotheses - the replay gate rejects any call
+    // that does not make the family separate.
+    if !pos_alerts && !pos_irs.is_empty() {
+        let mut producers: rustc_hash::FxHashMap<VarId, String> = Default::default();
+        for ir in &pos_irs {
+            for b in ir.blocks.values() {
+                for instr in &b.instructions {
+                    if let Some((callee, Some(dest))) = call_and_dest(ir, instr) {
+                        producers.insert(dest, callee);
+                    }
+                }
+            }
+            // Taint rarely reaches the sink argument as the call's own
+            // result: `os.system("echo " + c)` consumes a concatenation.
+            // Propagate the producer through the instructions that preserve
+            // a value (assign, unary/binary op, cast, await) so the source is
+            // the call the value came from, not the temporary.
+            for _ in 0..8 {
+                let mut grew = false;
+                for b in ir.blocks.values() {
+                    for instr in &b.instructions {
+                        let Some(dest) = value_dest(instr) else {
+                            continue;
+                        };
+                        if producers.contains_key(&dest) {
+                            continue;
+                        }
+                        if let Some(name) = operand_vars(instr)
+                            .into_iter()
+                            .find_map(|v| producers.get(&v).cloned())
+                        {
+                            producers.insert(dest, name);
+                            grew = true;
+                        }
+                    }
+                }
+                if !grew {
+                    break;
+                }
+            }
+        }
+        let mut seen: BTreeSet<String> = BTreeSet::new();
+        for ir in &pos_irs {
+            for b in ir.blocks.values() {
+                for instr in &b.instructions {
+                    let (callee, _) = match call_and_dest(ir, instr) {
+                        Some(pair) => pair,
+                        None => continue,
+                    };
+                    let seg = callee.rsplit('.').next().unwrap_or(&callee);
+                    // Only a consumer the tables already flag can explain
+                    // "the sink is known but the positive is silent".
+                    if builtin.sink_signature(seg).is_none() {
+                        continue;
+                    }
+                    let args = match instr {
+                        Instruction::CallStatic { args, .. }
+                        | Instruction::CallVirtual { args, .. } => args,
+                        _ => continue,
+                    };
+                    for arg in args {
+                        let Operand::Var(v) = arg else { continue };
+                        let Some(producer) = producers.get(v) else {
+                            continue;
+                        };
+                        let pseg = producer.rsplit('.').next().unwrap_or(producer);
+                        if builtin.sink_signature(pseg).is_some()
+                            || builtin.sanitizer_fact(pseg).is_some()
+                        {
+                            continue;
+                        }
+                        if !looks_taint_relevant(pseg) {
+                            continue;
+                        }
+                        if !seen.insert(producer.clone()) {
+                            continue;
+                        }
+                        notes.push(format!(
+                            "source candidate: `{producer}` (produces an argument `{callee}` \
+                             already treats as a sink, and the positive is silent)"
+                        ));
+                        candidates.push(Candidate::Source {
+                            pattern: producer.clone(),
+                            package: package_for_call(family, producer, false),
+                        });
+                    }
+                }
+            }
         }
     }
 
@@ -1014,6 +1149,109 @@ fn narrow_sink(
         binding_args_safe = !alerts(&scan_variant(&family.negatives, config, &trial));
     }
     (dangerous, binding_args_safe)
+}
+
+/// The callee name a call instruction names, as a member path when the IR
+/// still knows the receiver.
+///
+/// A learned source fact is matched against the call's full path
+/// (`acme_web.query_param`), so inference has to name the call the same way the
+/// engine does. When the receiver has no source name the bare callee is all the
+/// IR carries.
+fn call_and_dest(ir: &FunctionIR, instr: &Instruction) -> Option<(String, Option<VarId>)> {
+    match instr {
+        Instruction::CallStatic { func, dest, .. } => Some((func.clone(), *dest)),
+        Instruction::CallVirtual {
+            method,
+            receiver: Operand::Var(r),
+            dest,
+            ..
+        } => {
+            let full = var_root_name(ir, *r, 6)
+                .map(|root| format!("{root}.{method}"))
+                .unwrap_or_else(|| method.clone());
+            Some((full, *dest))
+        }
+        Instruction::CallVirtual { method, dest, .. } => Some((method.clone(), *dest)),
+        _ => None,
+    }
+}
+
+/// The source-level name a variable is written as, following the definitions
+/// the IR keeps: its own recorded name, an alias, a global/module load, or a
+/// member path. Bounded, because this names a candidate fact and is not an
+/// analysis pass.
+fn var_root_name(ir: &FunctionIR, var: VarId, depth: u8) -> Option<String> {
+    if let Some(name) = ir
+        .var_metadata
+        .get(&var)
+        .and_then(|m| m.source_name.clone())
+    {
+        return Some(name);
+    }
+    if depth == 0 {
+        return None;
+    }
+    for b in ir.blocks.values() {
+        for instr in &b.instructions {
+            match instr {
+                Instruction::Assign {
+                    dest,
+                    src: Operand::Var(src),
+                } if *dest == var => return var_root_name(ir, *src, depth - 1),
+                Instruction::LoadGlobal { dest, name, .. } if *dest == var => {
+                    return Some(name.clone());
+                }
+                Instruction::LoadField { dest, base, .. } if *dest == var => {
+                    let base = var_root_name(ir, *base, depth - 1)?;
+                    return Some(base);
+                }
+                Instruction::Cast {
+                    dest,
+                    src: Operand::Var(src),
+                    ..
+                } if *dest == var => return var_root_name(ir, *src, depth - 1),
+                _ => {}
+            }
+        }
+    }
+    None
+}
+
+/// Destination variable of an instruction that merely carries a value on.
+fn value_dest(instr: &Instruction) -> Option<VarId> {
+    match instr {
+        Instruction::Assign { dest, .. }
+        | Instruction::UnaryOp { dest, .. }
+        | Instruction::BinaryOp { dest, .. }
+        | Instruction::Cast { dest, .. }
+        | Instruction::Await { dest, .. }
+        | Instruction::ExtractValue { dest, .. } => Some(*dest),
+        _ => None,
+    }
+}
+
+/// Operand variables of a value-carrying instruction.
+fn operand_vars(instr: &Instruction) -> Vec<VarId> {
+    let mut out = Vec::new();
+    let mut push = |op: &Operand| {
+        if let Operand::Var(v) = op {
+            out.push(*v);
+        }
+    };
+    match instr {
+        Instruction::Assign { src, .. }
+        | Instruction::UnaryOp { src, .. }
+        | Instruction::Cast { src, .. } => push(src),
+        Instruction::BinaryOp { lhs, rhs, .. } => {
+            push(lhs);
+            push(rhs);
+        }
+        Instruction::Await { promise, .. } => push(promise),
+        Instruction::ExtractValue { tuple, .. } => push(tuple),
+        _ => {}
+    }
+    out
 }
 
 /// Clone a sink candidate with a different slot set and binding flag.
