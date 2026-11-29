@@ -36,6 +36,31 @@ pub fn build_facts_bundle_with_trust(
         corpus_dir.display()
     );
 
+    // A declared class is a contract with the registry: the sink role, the
+    // report card and the CLI's classification all come from it, so a typo
+    // would ship facts nothing downstream can name. Lint reports it too, but a
+    // build must not depend on lint having run, so the contract is enforced
+    // here for every caller.
+    if let Some(known) = crate::lint::declared_class_ids(corpus_dir, None)? {
+        let mut unknown: Vec<String> = families
+            .iter()
+            .filter_map(|f| f.metadata.class.clone())
+            .filter(|c| !known.contains(c))
+            .collect();
+        unknown.sort();
+        unknown.dedup();
+        if !unknown.is_empty() {
+            return Err(format!(
+                "unknown bug class {}: not declared in bug_classes.json",
+                unknown
+                    .iter()
+                    .map(|c| format!("`{c}`"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+        }
+    }
+
     // The table is the gate's working set; the payload ships the entries.
     let (_, published) = extract_facts(&families);
     // Resolve every sanitizer's argument slots first: the canary below must
@@ -133,6 +158,15 @@ pub fn build_facts_bundle_with_trust(
     // can attach this metadata when one of those findings fires.
     let mut family_ids: Vec<String> = families.iter().map(|f| f.id.clone()).collect();
     family_ids.sort();
+    // Only families that published something ship a pattern. A pattern is an
+    // advisory join: its metadata is attached to the findings its `rules`
+    // cause, and a family the gate taught nothing from causes none. Shipping it
+    // anyway added report cards for defects the bundle can never report.
+    let teaching: std::collections::BTreeSet<&str> = published
+        .iter()
+        .flat_map(|f| f.families.iter().map(String::as_str))
+        .collect();
+    family_ids.retain(|id| teaching.contains(id.as_str()));
     let mut patterns: Vec<BundlePattern> = Vec::with_capacity(family_ids.len());
     let empty = crate::fact_extract::FamilyMetadata::default();
     for id in &family_ids {

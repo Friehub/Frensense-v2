@@ -137,6 +137,13 @@ pub fn group_families(corpus_dir: &Path) -> Result<Vec<Family>, String> {
         } else if let Some(i) = name.find("_negative") {
             (name[..i].to_string(), "negative")
         } else {
+            // A file the corpus walker found but the family naming cannot
+            // place: it is not compensation for anything, and silently
+            // dropping it made a mistyped variant look like a passing one.
+            eprintln!(
+                "[facts] skip {}: not a <family>_positive/_negative variant",
+                path.display()
+            );
             continue;
         };
         // Held-out blind-verification variants never contribute to
@@ -145,6 +152,10 @@ pub fn group_families(corpus_dir: &Path) -> Result<Vec<Family>, String> {
         // proof of generalization. The `_heldout_` infix marks them
         // (e.g. `<family>_heldout_positive.c`).
         if family.ends_with("_heldout") {
+            eprintln!(
+                "[facts] skip {}: held-out verification variant (never learned from)",
+                path.display()
+            );
             continue;
         }
         let source = std::fs::read_to_string(&path).unwrap_or_default();

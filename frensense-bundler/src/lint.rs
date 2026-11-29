@@ -689,6 +689,26 @@ impl FamilyGroup {
     }
 }
 
+/// The class ids the corpus's registry declares, or `None` when no registry can
+/// be found next to it.
+///
+/// Lint itself refuses a corpus without a registry, because checking a corpus
+/// against the bug taxonomy is its job. A *build* only needs to validate the
+/// declarations it reads, and corpora predating the registry requirement must
+/// keep building, so a missing registry means "nothing to check against"
+/// rather than "broken corpus".
+pub fn declared_class_ids(
+    corpus: &Path,
+    classes: Option<&Path>,
+) -> Result<Option<std::collections::BTreeSet<String>>, String> {
+    let classes = classes.map(PathBuf::from);
+    let Ok(path) = find_registry(corpus, &classes) else {
+        return Ok(None);
+    };
+    let registry = load_registry(&path)?;
+    Ok(Some(registry.keys().cloned().collect()))
+}
+
 /// Run the lint over `corpus`.
 pub fn run(corpus: &Path, opts: &Options) -> Result<Report, String> {
     let registry = load_registry(&find_registry(corpus, &opts.classes)?)?;
@@ -1074,7 +1094,15 @@ pub fn run(corpus: &Path, opts: &Options) -> Result<Report, String> {
                 "precision" => v.neg,
                 _ => false,
             };
-            if premise_holds {
+            // `expect: none` is the author saying the positive reports nothing,
+            // so teaching nothing is the family's job, not a defect: `--strict`
+            // must not fail it for that alone.
+            let expects_none = positives
+                .first()
+                .and_then(|p| p.block.as_ref())
+                .and_then(|b| b.get("expect"))
+                .is_some_and(|v| v.split(',').any(|t| t.trim().eq_ignore_ascii_case("none")));
+            if premise_holds && !expects_none {
                 if let Some(why) = v.teachability_gap() {
                     cx.warn(
                         "PU004",

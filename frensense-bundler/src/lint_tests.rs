@@ -579,6 +579,37 @@ fn a_slot_narrowed_sink_family_teaches() {
     );
 }
 
+/// `expect: none` is the author stating the positive reports nothing, so a
+/// family that teaches nothing is doing its job and `--strict` must not fail it
+/// for the gate gap alone.
+#[test]
+fn expect_none_exempts_a_teaching_gap() {
+    let d = corpus();
+    put(
+        &d,
+        "sqli_raw_positive.js",
+        &format!(
+            "{}{POS_CODE}",
+            good_block().replace("purpose: knowledge", "purpose: knowledge\n// expect: none")
+        ),
+    );
+    put(&d, "sqli_raw_negative.js", POS_CODE);
+    let r = run(
+        d.path(),
+        &Options {
+            gate: true,
+            ..Options::default()
+        },
+    )
+    .unwrap();
+    let pu: Vec<_> = r.issues.iter().filter(|i| i.code == "PU004").collect();
+    assert!(
+        pu.is_empty(),
+        "the author declared nothing to report: {}",
+        render_text(&r)
+    );
+}
+
 #[test]
 fn knowledge_family_that_cannot_teach_says_why() {
     // The bare engine is silent on `db.rawQuery`, so the knowledge premise

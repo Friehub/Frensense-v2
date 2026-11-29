@@ -15,6 +15,66 @@ use frensense_engine::scan;
 
 use super::*;
 
+mod build_contract_tests {
+    //! The build's own contract checks: a declared class must exist in the
+    //! registry (the sink role and the report card are keyed by it), so a typo
+    //! fails the build instead of shipping facts nothing can classify.
+
+    use super::*;
+
+    fn registry(dir: &TempDir, classes: &str) {
+        fs::write(
+            dir.path().join("bug_classes.json"),
+            format!("{{\"class\":[{classes}]}}"),
+        )
+        .unwrap();
+    }
+
+    const KNOWN: &str = r#"{"id":"inj.sql","name":"SQL injection","cwe":"CWE-89"}"#;
+
+    fn pair(dir: &TempDir, block: &str) {
+        fs::write(
+            dir.path().join("q_positive.js"),
+            format!(
+                "{block}function h(req, db) {{\n  const q = 'SELECT 1 WHERE a=' + req.query.a;\n  return db.runQuery(q);\n}}\n"
+            ),
+        )
+        .unwrap();
+        fs::write(
+            dir.path().join("q_negative.js"),
+            "function h(req, db) {\n  return db.runQuery('SELECT 1 WHERE a=?', [req.query.a]);\n}\n",
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn an_unknown_declared_class_fails_the_build() {
+        let dir = TempDir::new().unwrap();
+        registry(&dir, KNOWN);
+        pair(&dir, "// [frensense]\n// class: inj.nope\n");
+        let err = crate::builder::build_facts_bundle(dir.path()).unwrap_err();
+        assert!(
+            err.contains("unknown bug class") && err.contains("inj.nope"),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn a_declared_class_from_the_registry_builds() {
+        let dir = TempDir::new().unwrap();
+        registry(&dir, KNOWN);
+        pair(&dir, "// [frensense]\n// class: inj.sql\n");
+        assert!(crate::builder::build_facts_bundle(dir.path()).is_ok());
+    }
+
+    #[test]
+    fn a_corpus_without_a_registry_still_builds() {
+        let dir = TempDir::new().unwrap();
+        pair(&dir, "// [frensense]\n// cwe: CWE-89\n");
+        assert!(crate::builder::build_facts_bundle(dir.path()).is_ok());
+    }
+}
+
 mod metadata_tests {
     //! `[frensense]` advisory metadata: parsing from positive comment
     //! blocks (both comment syntaxes) and baking into the `.frc` payload as
@@ -27,11 +87,15 @@ mod metadata_tests {
 // impact: Stored XSS against every viewer of the record.
 // improvement: Escape on render with the framework's auto-escaping.
 // cwe: CWE-79
+// class: inj.sql
 // cvss: 7.4
 // owasp: A03:2021
 // severity: High
 
-export function handle(req: any) { return req; }
+export function handle(req: any, api: any) {
+  const q = 'q=' + req.query.q;
+  return api.runQuery(q);
+}
 "#;
 
     #[test]
@@ -95,7 +159,7 @@ export function handle(req: any) { return req; }
         fs::write(dir.path().join("adv_positive.ts"), TS_BLOCK).unwrap();
         fs::write(
             dir.path().join("adv_negative.ts"),
-            "// SAFE: parameterized\nexport function handle(req: any) { return escape(req); }\n",
+            "export function handle(req: any, api: any) {\n  return api.runQuery('q=?', [req.query.q]);\n}\n",
         )
         .unwrap();
 
@@ -119,8 +183,11 @@ export function handle(req: any) { return req; }
         assert_eq!(pat.severity.as_deref(), Some("High"));
     }
 
+    /// A family the gate learned nothing from ships no pattern: a pattern is
+    /// the advisory join for the findings its `rules` cause, and this family
+    /// causes none.
     #[test]
-    fn family_without_block_ships_all_none_pattern() {
+    fn family_that_teaches_nothing_ships_no_pattern() {
         let dir = TempDir::new().unwrap();
         fs::write(
             dir.path().join("bare_positive.ts"),
@@ -135,12 +202,15 @@ export function handle(req: any) { return req; }
 
         let (bytes, _) = crate::builder::build_facts_bundle(dir.path()).unwrap();
         let loaded = crate::format::load_bundle(&bytes).unwrap();
-        let pat = loaded
-            .patterns
-            .iter()
-            .find(|p| p.id == "bare")
-            .expect("family pattern in bundle");
-        assert!(pat.observation.is_none() && pat.cwe.is_none() && pat.severity.is_none());
+        assert!(
+            loaded.patterns.is_empty(),
+            "nothing was learned, so nothing should carry a report card: {:?}",
+            loaded
+                .patterns
+                .iter()
+                .map(|p| p.id.clone())
+                .collect::<Vec<_>>()
+        );
     }
 }
 
