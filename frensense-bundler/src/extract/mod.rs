@@ -140,6 +140,65 @@ pub fn family_tables(f: &Family) -> (TaintConfig, FactTable) {
     (config, facts)
 }
 
+/// Record a publishing decision: install the candidate in the pass table and
+/// emit the bundle entry with its class scope and confirmation status.
+///
+/// Shared by the per-candidate gate and the joint pass, so a jointly published
+/// fact is indistinguishable from a singly published one: a fact's provenance
+/// is the gate that proved it, never which loop wrote it.
+#[allow(clippy::too_many_arguments)]
+fn publish_fact(
+    cand: &Candidate,
+    support: u32,
+    cells: u32,
+    fams: &[String],
+    families: &[Family],
+    learned: &mut FactTable,
+    published_cands: &mut Vec<Candidate>,
+    published: &mut Vec<LearnedFact>,
+) {
+    apply_candidate(learned, cand);
+    published_cands.push(cand.clone());
+    let lang = fams.first().and_then(|id| {
+        families
+            .iter()
+            .find(|f| &f.id == id)
+            .and_then(|f| f.language())
+    });
+    // A learned sanitizer is scoped to the classes its voting families
+    // declare. Union (deduplicated, sorted) so a fact proven by two families
+    // covers both; the family on the wire is the first voter, for
+    // `--show-suppressed` provenance.
+    let mut classes: Vec<String> = fams
+        .iter()
+        .filter_map(|id| {
+            families
+                .iter()
+                .find(|f| &f.id == id)
+                .and_then(|f| f.metadata.class.clone())
+        })
+        .collect();
+    classes.sort();
+    classes.dedup();
+    let family = fams.first().cloned();
+    published.push(LearnedFact {
+        entry: cand.to_learned_entry_scoped(lang),
+        classes,
+        family,
+        support,
+        cells,
+        // Confirmation needs two independent witnesses. Two families that
+        // share a shape cell are one witness, however many files they add.
+        status: if cells >= 2 {
+            "confirmed"
+        } else {
+            "provisional"
+        }
+        .into(),
+        families: fams.to_vec(),
+    });
+}
+
 fn extract_facts_with(
     families: &[Family],
     tables_for: &dyn Fn(&Family) -> (TaintConfig, FactTable),
@@ -468,6 +527,9 @@ fn extract_facts_with(
     // Candidates already published in this pass (gate context for
     // regression baselines; see the non-voter regression check below).
     let mut published_cands: Vec<Candidate> = Vec::new();
+    // Rejected candidates, kept for the joint pass below: a family can need a
+    // sink and a sanitizer together, and neither separates alone.
+    let mut rejected: Vec<(String, Candidate, u32, u32, Vec<String>)> = Vec::new();
 
     let mut candidate_reports: Vec<CandidateReport> = Vec::new();
 
@@ -771,6 +833,7 @@ fn extract_facts_with(
             if std::env::var("FXDBG").is_ok() {
                 eprintln!("[gate] REJECT key={key} support={support} reason={reason}");
             }
+            rejected.push((key.clone(), cand.clone(), support, cell_count, fams.clone()));
             candidate_reports.push(CandidateReport {
                 key: key.clone(),
                 support,
@@ -793,48 +856,129 @@ fn extract_facts_with(
             reason: None,
         });
 
-        apply_candidate(&mut learned, &cand);
-        published_cands.push(cand.clone());
-        let lang = fams.first().and_then(|id| {
-            families
-                .iter()
-                .find(|f| &f.id == id)
-                .and_then(|f| f.language())
-        });
-        // A learned sanitizer is scoped to the classes its voting families
-        // declare. Union (deduplicated, sorted) so a fact proven by two
-        // families covers both; the family on the wire is the first voter,
-        // for `--show-suppressed` provenance.
-        let mut classes: Vec<String> = fams
-            .iter()
-            .filter_map(|id| {
-                families
-                    .iter()
-                    .find(|f| &f.id == id)
-                    .and_then(|f| f.metadata.class.clone())
-            })
-            .collect();
-        classes.sort();
-        classes.dedup();
-        let family = fams.first().cloned();
-        let entry = cand.to_learned_entry_scoped(lang);
-
-        published.push(LearnedFact {
-            entry,
-            classes,
-            family,
+        publish_fact(
+            &cand,
             support,
-            cells: cell_count,
-            // Confirmation needs two independent witnesses. Two families that
-            // share a shape cell are one witness, however many files they add.
-            status: if cell_count >= 2 {
-                "confirmed"
-            } else {
-                "provisional"
+            cell_count,
+            &fams,
+            families,
+            &mut learned,
+            &mut published_cands,
+            &mut published,
+        );
+    }
+
+    // Pass 3: joint trials.
+    //
+    // A family can need a new sink AND a new sanitizer in the same pair. Judged
+    // alone, the sanitizer cannot separate (the positive is silent until the
+    // sink exists), and then the sink cannot either (the negative alerts until
+    // the sanitizer cuts it). Both are rejected, the family teaches nothing,
+    // and neither fact is wrong - only the context was. Trialing the pair is
+    // the one shape that can prove either.
+    if !rejected.is_empty() {
+        let mut jointed: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+        let mut family_ids: Vec<String> = families.iter().map(|f| f.id.clone()).collect();
+        family_ids.sort();
+        for fam_id in &family_ids {
+            let sinks: Vec<(String, Candidate, u32, u32, Vec<String>)> = rejected
+                .iter()
+                .filter(|(_, c, _, _, fams)| {
+                    fams.contains(fam_id) && matches!(c, Candidate::Sink { .. })
+                })
+                .cloned()
+                .collect();
+            let sanitizers: Vec<(String, Candidate, u32, u32, Vec<String>)> = rejected
+                .iter()
+                .filter(|(_, c, _, _, fams)| {
+                    fams.contains(fam_id) && matches!(c, Candidate::Sanitizer { .. })
+                })
+                .cloned()
+                .collect();
+            for (sink_key, sink, sink_support, sink_cells, sink_fams) in &sinks {
+                for (san_key, san, san_support, san_cells, san_fams) in &sanitizers {
+                    if jointed.contains(sink_key) || jointed.contains(san_key) {
+                        continue;
+                    }
+                    // A class-scoped sanitizer is mandatory in every path: the
+                    // engine would otherwise fall back to the legacy
+                    // cross-class cut.
+                    if let Candidate::Sanitizer { classes, .. } = san {
+                        if classes.is_empty() {
+                            continue;
+                        }
+                    }
+                    let pair = [sink.clone(), san.clone()];
+                    let mut separated = false;
+                    let mut regressed = false;
+                    for p in &prepared {
+                        let (f_config, f_builtin) = &fam_tables[&p.id];
+                        let mut base_trial = f_builtin.clone();
+                        for pc in &published_cands {
+                            apply_candidate(&mut base_trial, pc);
+                        }
+                        let (base_pos, base_neg) = p.alert_flags(f_config, &base_trial);
+                        let mut trial = base_trial.clone();
+                        for c in &pair {
+                            apply_candidate(&mut trial, c);
+                        }
+                        let (pos_alerts, neg_alerts) = p.alert_flags(f_config, &trial);
+                        if !base_neg && neg_alerts {
+                            regressed = true;
+                            break;
+                        }
+                        if &p.id != fam_id && base_pos && !(pos_alerts && !neg_alerts) {
+                            regressed = true;
+                            break;
+                        }
+                        if &p.id == fam_id && pos_alerts && !neg_alerts {
+                            separated = true;
+                        }
+                    }
+                    if regressed || !separated {
+                        continue;
+                    }
+                    for (cand, support, cells, fams) in [
+                        (sink, *sink_support, *sink_cells, sink_fams),
+                        (san, *san_support, *san_cells, san_fams),
+                    ] {
+                        publish_fact(
+                            cand,
+                            support,
+                            cells,
+                            fams,
+                            families,
+                            &mut learned,
+                            &mut published_cands,
+                            &mut published,
+                        );
+                    }
+                    jointed.insert(sink_key.clone());
+                    jointed.insert(san_key.clone());
+                    for (key, other) in [(sink_key, san_key), (san_key, sink_key)] {
+                        candidate_reports.push(CandidateReport {
+                            key: key.clone(),
+                            support: if key == sink_key {
+                                *sink_support
+                            } else {
+                                *san_support
+                            },
+                            cells: if key == sink_key { *sink_cells } else { *san_cells },
+                            voted_by: if key == sink_key {
+                                sink_fams.clone()
+                            } else {
+                                san_fams.clone()
+                            },
+                            verdict: "published",
+                            reason: Some(format!(
+                                "joint trial with `{other}`: neither fact separates the family alone, \
+                                 the pair does"
+                            )),
+                        });
+                    }
+                }
             }
-            .into(),
-            families: fams,
-        });
+        }
     }
 
     emit_learn_report(
