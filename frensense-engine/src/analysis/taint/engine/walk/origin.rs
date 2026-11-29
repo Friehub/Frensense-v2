@@ -89,6 +89,13 @@ impl<'a> BackwardTaintEngine<'a> {
                     if let Some(pkg) = self.imported_symbol_package(last, file, armed) {
                         return Some(pkg);
                     }
+                    // Factory behind a local helper: `get_conn().execute_raw(q)`
+                    // where `get_conn` returns `acme_db2.connect()`. The
+                    // receiver is a local call, so no import table can name
+                    // it; the helper's own `return` still can.
+                    if let Some(pkg) = self.helper_return_package(func, file, depth, armed) {
+                        return Some(pkg);
+                    }
                 }
             }
         }
@@ -101,6 +108,60 @@ impl<'a> BackwardTaintEngine<'a> {
                     && *dest == var
                 {
                     return self.var_package_origin(ir, *src, file, depth - 1, armed);
+                }
+            }
+        }
+        None
+    }
+
+    /// Package origin of a locally-defined helper's returned value.
+    ///
+    /// `get_conn().execute_raw(q)` loses the origin at the call boundary: the
+    /// receiver is the result of a *local* call, and a local name is not an
+    /// import, so every package-scoped sink fact went inert on this shape (the
+    /// battery's `acme_db2` repro and vulpy's `conn.cursor()` both). The origin
+    /// lives in the helper's own `return` (`return acme_db2.connect()`), so
+    /// follow it one frame at a time.
+    ///
+    /// Bounded by `depth`: a helper chain is data flow, not a call graph, and
+    /// `depth == 0` stops a mutually recursive pair from looping. A helper with
+    /// several returns answers with the first one that resolves, which is the
+    /// recall-safe reading (any origin beats none; the sink fact still has to
+    /// match the call name).
+    pub(super) fn helper_return_package(
+        &self,
+        func: &str,
+        file: &str,
+        depth: u8,
+        armed: &impl Fn(&str) -> bool,
+    ) -> Option<String> {
+        if depth == 0 {
+            return None;
+        }
+        // `get_conn`, `obj.get_conn` and `mod:get_conn` all name a helper by
+        // its last segment; the file's own copy wins over a same-named one
+        // elsewhere, so a local helper never borrows a foreign origin.
+        let last = func.rsplit('.').next().unwrap_or(func);
+        let mut candidates: Vec<&crate::ir::function::FunctionIR> = Vec::new();
+        for f in &self.prog.functions {
+            let name = f.name.rsplit([':', '.']).next().unwrap_or(&f.name);
+            if name != last {
+                continue;
+            }
+            if self.fn_file.get(&f.name).map(String::as_str) == Some(file) {
+                candidates.insert(0, f.ir);
+            } else {
+                candidates.push(f.ir);
+            }
+        }
+        for ir in candidates {
+            for b in ir.blocks.values() {
+                if let Terminator::Return {
+                    src: Some(Operand::Var(v)),
+                } = &b.terminator
+                    && let Some(pkg) = self.var_package_origin(ir, *v, file, depth - 1, armed)
+                {
+                    return Some(pkg);
                 }
             }
         }

@@ -845,34 +845,38 @@ pub fn extract_facts_with_declared(
                         .iter()
                         .find(|f| &f.id == fam_id)
                         .map_or(false, |f| {
-                            f.metadata.package.as_deref() == Some(pkg) || {
-                                let is_san = matches!(&cand, Candidate::Sanitizer { .. });
-                                let files = if is_san { &f.negatives } else { &f.positives };
-                                files.iter().any(|(_, src, ext)| {
-                                    if let Some(spec) = frensense_lang::spec_for_ext(ext) {
-                                        let mut parser = tree_sitter::Parser::new();
-                                        if parser.set_language(&spec.tree_sitter_language()).is_ok()
-                                        {
-                                            if let Some(tree) = parser.parse(src, None) {
-                                                // Project-scope: candidate packages are
-                                                // already normalized to the engine's
-                                                // token model (`node:crypto` ->
-                                                // `crypto`), so compare the import's
-                                                // normalized token, not the raw one.
-                                                return spec
-                                                    .extract_imports(tree.root_node(), src)
-                                                    .iter()
-                                                    .any(|i| {
-                                                        crate::extract::propose::normalize_pkg(
-                                                            &i.package,
-                                                        ) == pkg
-                                                    });
+                            f.metadata.package.as_deref() == Some(pkg)
+                                || f.metadata.origin.as_deref() == Some(pkg)
+                                || {
+                                    let is_san = matches!(&cand, Candidate::Sanitizer { .. });
+                                    let files = if is_san { &f.negatives } else { &f.positives };
+                                    files.iter().any(|(_, src, ext)| {
+                                        if let Some(spec) = frensense_lang::spec_for_ext(ext) {
+                                            let mut parser = tree_sitter::Parser::new();
+                                            if parser
+                                                .set_language(&spec.tree_sitter_language())
+                                                .is_ok()
+                                            {
+                                                if let Some(tree) = parser.parse(src, None) {
+                                                    // Project-scope: candidate packages are
+                                                    // already normalized to the engine's
+                                                    // token model (`node:crypto` ->
+                                                    // `crypto`), so compare the import's
+                                                    // normalized token, not the raw one.
+                                                    return spec
+                                                        .extract_imports(tree.root_node(), src)
+                                                        .iter()
+                                                        .any(|i| {
+                                                            crate::extract::propose::normalize_pkg(
+                                                                &i.package,
+                                                            ) == pkg
+                                                        });
+                                                }
                                             }
                                         }
-                                    }
-                                    false
-                                })
-                            }
+                                        false
+                                    })
+                                }
                         })
                 });
                 if !pkg_supported {

@@ -2039,6 +2039,52 @@ mod source_tests {
     }
 
     #[test]
+    fn a_declared_origin_scopes_a_receiver_the_import_table_cannot_name() {
+        let dir = TempDir::new().unwrap();
+        // The receiver is `getConn()`'s result: no import names `connect`'s
+        // package at the call site, so the family states the origin.
+        fs::write(
+            dir.path().join("conn_positive.js"),
+            "// [frensense]\n// cwe: CWE-89\n// class: inj.sql\n// origin: acme-db2\n\
+             import acme_db2 from 'acme-db2';\n\
+             function getConn() { return acme_db2.connect(); }\n\
+             function h(req) {\n  const t = req.query.q;\n  return getConn().execute_raw(t);\n}\n",
+        )
+        .unwrap();
+        fs::write(
+            dir.path().join("conn_negative.js"),
+            "import acme_db2 from 'acme-db2';\n\
+             function getConn() { return acme_db2.connect(); }\n\
+             function h() { return getConn().execute_raw('SELECT 1'); }\n",
+        )
+        .unwrap();
+        let families = group_families(dir.path()).unwrap();
+        let (config, table) = all_ext_tables();
+        let (_learned, published) = extract_facts_with_tables(&families, &config, &table);
+        let package = published
+            .iter()
+            .find_map(|f| match &f.entry {
+                LearnedFactEntry::LanguageSinkSlots { call, package, .. }
+                    if call == "execute_raw" =>
+                {
+                    Some(package.clone())
+                }
+                _ => None,
+            })
+            .unwrap_or_else(|| {
+                panic!(
+                    "the helper-return sink must publish: {:?}",
+                    published.iter().map(|f| &f.entry).collect::<Vec<_>>()
+                )
+            });
+        assert_eq!(
+            package.as_deref(),
+            Some("acme-db2"),
+            "a declared origin must scope the fact instead of shipping it unscoped"
+        );
+    }
+
+    #[test]
     fn a_declared_source_nothing_proves_publishes_nothing() {
         let dir = TempDir::new().unwrap();
         write_family(&dir, "");

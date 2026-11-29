@@ -400,4 +400,94 @@ export async function search(query: string) {
         assert!(!facts.is_sink_call_scoped("run_query", None, Some("flask"), Some("python")));
         assert!(!facts.is_sink_call_scoped("run_query", None, sibling, None));
     }
+
+    /// The origin of a call written on a local helper's result.
+    ///
+    /// `c = acme_db2.connect(); c.execute_raw(t)` already armed the scoped
+    /// fact, and `get_conn().execute_raw(t)` did not: the receiver is a local
+    /// call, and a local name is not an import. The helper's `return` is where
+    /// the package lives, so the chain has to cross the call boundary.
+    mod helper_return_origin {
+        use crate::analysis::taint::facts::{FactTable, SinkSignature, seeded_tables};
+        use crate::analysis::taint::role::SinkRole;
+        use crate::scan::{prepare, scan_prepared};
+
+        fn scoped_facts() -> FactTable {
+            let mut facts = FactTable::default();
+            facts.scoped_sink_signatures.insert(
+                ("acme_db2".to_string(), "execute_raw".to_string()),
+                SinkSignature {
+                    call: "execute_raw".to_string(),
+                    package: Some("acme_db2".to_string()),
+                    dangerous_args: [0].into_iter().collect(),
+                    binding_args_safe: false,
+                    idor_keys: Vec::new(),
+                    role: SinkRole::Execution,
+                    label: Some("sql".to_string()),
+                    global_only: false,
+                    base_kinds: Vec::new(),
+                },
+            );
+            facts
+        }
+
+        fn flags(src: &str) -> bool {
+            let files = vec![("t.py".to_string(), src.to_string(), "py".to_string())];
+            let (mut config, _) = seeded_tables(["py"]);
+            config.sources.insert("request.args.get".to_string());
+            let facts = scoped_facts();
+            let prepared = prepare(&files).expect("prepare");
+            scan_prepared(&prepared, &config, &facts)
+                .findings
+                .iter()
+                .any(|f| f.sink.contains("execute_raw"))
+        }
+
+        const DIRECT: &str = r#"
+import acme_db2
+def h(request):
+    t = request.args.get('q')
+    c = acme_db2.connect()
+    return c.execute_raw(t)
+"#;
+
+        const VIA_HELPER: &str = r#"
+import acme_db2
+def get_conn():
+    return acme_db2.connect()
+def h(request):
+    t = request.args.get('q')
+    return get_conn().execute_raw(t)
+"#;
+
+        const OTHER_PACKAGE_HELPER: &str = r#"
+import other_db
+def get_conn():
+    return other_db.connect()
+def h(request):
+    t = request.args.get('q')
+    return get_conn().execute_raw(t)
+"#;
+
+        #[test]
+        fn a_direct_client_receiver_still_arms_the_scoped_sink() {
+            assert!(flags(DIRECT), "the direct shape must keep firing");
+        }
+
+        #[test]
+        fn a_helper_that_returns_the_client_keeps_the_origin() {
+            assert!(
+                flags(VIA_HELPER),
+                "a helper returning acme_db2.connect() must keep the receiver's origin"
+            );
+        }
+
+        #[test]
+        fn a_helper_returning_another_package_stays_quiet() {
+            assert!(
+                !flags(OTHER_PACKAGE_HELPER),
+                "other_db.connect() must not borrow acme_db2's scoped fact"
+            );
+        }
+    }
 }

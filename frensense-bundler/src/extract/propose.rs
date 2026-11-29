@@ -1537,6 +1537,13 @@ fn package_for_call(family: &Family, call: &str, is_negative: bool) -> Option<St
         }
         return Some(pkg.clone());
     }
+    // A declared origin covers the receiver the import table cannot name: a
+    // helper that returns a client built elsewhere (`get_conn()`). Without it
+    // the fact would ship unscoped, arming the call on any receiver that
+    // happens to share the name.
+    if let Some(origin) = &family.metadata.origin {
+        return Some(origin.clone());
+    }
     let receiver = call.split('.').next().unwrap_or(call);
     for files in [
         if is_negative {
