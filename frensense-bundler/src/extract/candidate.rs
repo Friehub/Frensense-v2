@@ -32,6 +32,11 @@ pub enum Candidate {
         role: String,
         /// Semantic label slug the class names (`sql`, `command`, ...).
         label: Option<String>,
+        /// `true` when the family's negative passes tainted data through a
+        /// non-dangerous slot (a bound-parameter channel): the positive's taint
+        /// narrows `dangerous`, and the remaining slots are declared a safe
+        /// binding channel rather than merely ignored.
+        binding_args_safe: bool,
     },
     /// Call sanitizes (guard-style or transform).
     Sanitizer {
@@ -118,13 +123,14 @@ impl Candidate {
                     call,
                     package,
                     dangerous,
+                    binding_args_safe,
                     ..
                 } => LearnedFactEntry::LanguageSinkSlots {
                     language: lang.to_string(),
                     call: call.clone(),
                     package: package.clone(),
                     dangerous_args: dangerous.clone(),
-                    binding_args_safe: false,
+                    binding_args_safe: *binding_args_safe,
                 },
                 Candidate::Sanitizer {
                     call,
@@ -155,12 +161,13 @@ impl Candidate {
                 call,
                 package,
                 dangerous,
+                binding_args_safe,
                 ..
             } => LearnedFactEntry::Sink {
                 call: call.clone(),
                 package: package.clone(),
                 dangerous_args: dangerous.clone(),
-                binding_args_safe: false,
+                binding_args_safe: *binding_args_safe,
             },
             Candidate::Sanitizer {
                 call,
@@ -302,6 +309,7 @@ pub fn apply_candidate(table: &mut FactTable, c: &Candidate) {
             dangerous,
             role,
             label,
+            binding_args_safe,
         } => {
             let mut sig = if dangerous.is_empty() {
                 SinkSignature::all_args(call)
@@ -309,6 +317,7 @@ pub fn apply_candidate(table: &mut FactTable, c: &Candidate) {
                 SinkSignature::with_args(call, &dangerous.iter().copied().collect::<Vec<_>>())
             };
             sig.package = package.clone();
+            sig.binding_args_safe = *binding_args_safe;
             sig.role = frensense_lang::severity::SinkRole::from_tag(role).unwrap_or_default();
             sig.label = label.clone();
             match package {

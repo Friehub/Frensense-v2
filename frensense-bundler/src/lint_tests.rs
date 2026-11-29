@@ -549,13 +549,13 @@ fn families_teaching_identical_facts_are_semantic_duplicates() {
     assert!(c.contains(&"D006"), "{}", render_text(&r));
 }
 
+/// The parameterized negative used to sink this family: the all-arguments sink
+/// made it alert, the gate rejected the fact, and lint warned that the pair
+/// taught nothing. The sink is now narrowed to the slot the positive taints and
+/// the params slot is declared a binding channel, so the family teaches and
+/// lint must stay quiet.
 #[test]
-fn knowledge_family_that_cannot_teach_says_why() {
-    // The bare engine is silent on `db.rawQuery`, so the knowledge premise
-    // holds (PU001 stays quiet) and every metadata check passes - yet the only
-    // fact this pair proposes is "rawQuery is a sink", and under it the
-    // parameterized negative alerts too. The gate would publish nothing, so
-    // lint must say so rather than pass a family the bundle will ignore.
+fn a_slot_narrowed_sink_family_teaches() {
     let d = corpus();
     put(
         &d,
@@ -563,6 +563,35 @@ fn knowledge_family_that_cannot_teach_says_why() {
         &format!("{}{POS_CODE}", good_block()),
     );
     put(&d, "sqli_raw_negative.js", NEG_CODE);
+    let r = run(
+        d.path(),
+        &Options {
+            gate: true,
+            ..Options::default()
+        },
+    )
+    .unwrap();
+    let pu: Vec<_> = r.issues.iter().filter(|i| i.code == "PU004").collect();
+    assert!(
+        pu.is_empty(),
+        "the narrowed sink separates this pair: {}",
+        render_text(&r)
+    );
+}
+
+#[test]
+fn knowledge_family_that_cannot_teach_says_why() {
+    // The bare engine is silent on `db.rawQuery`, so the knowledge premise
+    // holds (PU001 stays quiet) and every metadata check passes - but the twins
+    // are the same shape, so no fact separates them. The gate would publish
+    // nothing, so lint must say so rather than pass a family the bundle ignores.
+    let d = corpus();
+    put(
+        &d,
+        "sqli_raw_positive.js",
+        &format!("{}{POS_CODE}", good_block()),
+    );
+    put(&d, "sqli_raw_negative.js", POS_CODE);
     let r = run(
         d.path(),
         &Options {

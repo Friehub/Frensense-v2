@@ -221,13 +221,35 @@ pub fn propose_with_trace(
             // sink is cut by nothing).
             let (role, label) = super::sink_role_for_metadata(&family.metadata)
                 .unwrap_or_else(|| ("other".to_string(), None));
-            candidates.push(Candidate::Sink {
+            let base = Candidate::Sink {
                 call: call.clone(),
                 package,
-                dangerous: BTreeSet::new(), // all args; replay validates
+                dangerous: BTreeSet::new(),
                 role,
                 label,
-            });
+                binding_args_safe: false,
+            };
+            // Slots come from the family's own evidence, not from the arity of
+            // the call: the positive shows which argument carries the taint.
+            // Left at all-arguments, a negative that passes tainted data
+            // through a bound-parameter channel alerts under the candidate and
+            // the gate rejects the fact the family exists to teach.
+            let (dangerous, binding_args_safe) = narrow_sink(family, config, builtin, &base);
+            let candidate = sink_with_slots(&base, dangerous, binding_args_safe);
+            notes.push(format!(
+                "sink candidate `{call}`: dangerous slots {}, binding-safe={binding_args_safe}",
+                match &candidate {
+                    Candidate::Sink { dangerous, .. } if dangerous.is_empty() =>
+                        "all (no slot separated on its own)".to_string(),
+                    Candidate::Sink { dangerous, .. } => dangerous
+                        .iter()
+                        .map(usize::to_string)
+                        .collect::<Vec<_>>()
+                        .join(","),
+                    _ => String::new(),
+                }
+            ));
+            candidates.push(candidate);
         }
     } else {
         notes.push(
@@ -924,6 +946,99 @@ pub fn propose_with_trace(
         candidate_keys(&candidates)
     ));
     (candidates, notes)
+}
+
+/// Narrow a sink candidate to the slots the family's positive actually taints,
+/// and decide whether the remaining slots are a safe binding channel.
+///
+/// A sink candidate starts as all-arguments, which is the recall-safe reading
+/// but explains nothing about the API's shape. The corpus already shows it: the
+/// positive taints one argument, and a negative that taints a different one
+/// proves that argument is a bound-parameter channel rather than a second
+/// injection point. Both facts are proved by replay against the family itself:
+///
+/// * a slot is dangerous when arming *only* that slot keeps the positive
+///   alerting and leaves the negative quiet;
+/// * `binding_args_safe` is set when the negative alerted under all-arguments
+///   and goes quiet once only the dangerous slots count - its taint travelled
+///   through a non-dangerous slot.
+///
+/// No slot separating on its own returns the all-arguments reading: an
+/// unproven narrowing must never shrink what the sink matches.
+fn narrow_sink(
+    family: &Family,
+    config: &TaintConfig,
+    builtin: &FactTable,
+    base: &Candidate,
+) -> (BTreeSet<usize>, bool) {
+    let Candidate::Sink { call, .. } = base else {
+        return (BTreeSet::new(), false);
+    };
+    let files: Vec<(String, String, String)> = family
+        .positives
+        .iter()
+        .chain(family.negatives.iter())
+        .cloned()
+        .collect();
+    let Some(arity) = super::call_analysis::max_call_arity(&files, call) else {
+        return (BTreeSet::new(), false);
+    };
+    // The all-arguments reading is what the gate would have trialed, so the
+    // binding question is measured under it, not under the bare tables.
+    let mut all_args = builtin.clone();
+    super::candidate::apply_candidate(&mut all_args, base);
+    let neg_alerts_all = alerts(&scan_variant(&family.negatives, config, &all_args));
+
+    let mut dangerous = BTreeSet::new();
+    for slot in 0..arity {
+        let cand = sink_with_slots(base, [slot].into_iter().collect(), false);
+        let mut trial = builtin.clone();
+        super::candidate::apply_candidate(&mut trial, &cand);
+        let pos_alerts = alerts(&scan_variant(&family.positives, config, &trial));
+        let neg_alerts = alerts(&scan_variant(&family.negatives, config, &trial));
+        if pos_alerts && !neg_alerts {
+            dangerous.insert(slot);
+        }
+    }
+    if dangerous.is_empty() {
+        return (BTreeSet::new(), false);
+    }
+
+    // Binding channel: the negative's taint had to go somewhere, and it is not
+    // the dangerous slot, so name those slots safe instead of merely ignored.
+    let mut binding_args_safe = false;
+    if neg_alerts_all {
+        let cand = sink_with_slots(base, dangerous.clone(), false);
+        let mut trial = builtin.clone();
+        super::candidate::apply_candidate(&mut trial, &cand);
+        binding_args_safe = !alerts(&scan_variant(&family.negatives, config, &trial));
+    }
+    (dangerous, binding_args_safe)
+}
+
+/// Clone a sink candidate with a different slot set and binding flag.
+fn sink_with_slots(
+    base: &Candidate,
+    dangerous: BTreeSet<usize>,
+    binding_args_safe: bool,
+) -> Candidate {
+    match base {
+        Candidate::Sink {
+            call,
+            package,
+            role,
+            label,
+            ..
+        } => Candidate::Sink {
+            call: call.clone(),
+            package: package.clone(),
+            dangerous,
+            role: role.clone(),
+            label: label.clone(),
+            binding_args_safe,
+        },
+        other => other.clone(),
+    }
 }
 
 /// The `(trigger, guard)` pair a policy/check candidate suppresses by, if any.
