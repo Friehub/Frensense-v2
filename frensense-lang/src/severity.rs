@@ -261,6 +261,26 @@ impl SinkRole {
         }
     }
 
+    /// Inverse of [`Self::tag`]: the role a payload or report named.
+    ///
+    /// Bundles carry roles as their stable snake_case tag (positional encoding
+    /// cannot rename a variant safely), so a consumer has to be able to read
+    /// one back. An unknown tag is `None` rather than a guess.
+    #[must_use]
+    pub fn from_tag(tag: &str) -> Option<Self> {
+        Some(match tag {
+            "execution" => Self::Execution,
+            "resource" => Self::Resource,
+            "storage" => Self::Storage,
+            "crypto" => Self::Crypto,
+            "response" => Self::Response,
+            "validation" => Self::Validation,
+            "xss" => Self::Xss,
+            "other" => Self::Other,
+            _ => return None,
+        })
+    }
+
     /// Stable tag for reporting (SARIF properties, CLI JSON).
     #[must_use]
     pub fn tag(&self) -> &'static str {

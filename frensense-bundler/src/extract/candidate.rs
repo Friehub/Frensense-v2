@@ -24,6 +24,14 @@ pub enum Candidate {
         call: String,
         package: Option<String>,
         dangerous: BTreeSet<usize>,
+        /// Snake-case [`SinkRole`] tag the family's class/CWE implies. Pack
+        /// sanitizers are role-gated, so the gate must replay the sink with the
+        /// role a consumer installs, or it approves facts that only look cut.
+        ///
+        /// [`SinkRole`]: frensense_lang::severity::SinkRole
+        role: String,
+        /// Semantic label slug the class names (`sql`, `command`, ...).
+        label: Option<String>,
     },
     /// Call sanitizes (guard-style or transform).
     Sanitizer {
@@ -110,6 +118,7 @@ impl Candidate {
                     call,
                     package,
                     dangerous,
+                    ..
                 } => LearnedFactEntry::LanguageSinkSlots {
                     language: lang.to_string(),
                     call: call.clone(),
@@ -146,6 +155,7 @@ impl Candidate {
                 call,
                 package,
                 dangerous,
+                ..
             } => LearnedFactEntry::Sink {
                 call: call.clone(),
                 package: package.clone(),
@@ -290,6 +300,8 @@ pub fn apply_candidate(table: &mut FactTable, c: &Candidate) {
             call,
             package,
             dangerous,
+            role,
+            label,
         } => {
             let mut sig = if dangerous.is_empty() {
                 SinkSignature::all_args(call)
@@ -297,6 +309,8 @@ pub fn apply_candidate(table: &mut FactTable, c: &Candidate) {
                 SinkSignature::with_args(call, &dangerous.iter().copied().collect::<Vec<_>>())
             };
             sig.package = package.clone();
+            sig.role = frensense_lang::severity::SinkRole::from_tag(role).unwrap_or_default();
+            sig.label = label.clone();
             match package {
                 Some(pkg) => {
                     // Package-scoped sink: install ONLY under (package, call),

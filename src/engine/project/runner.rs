@@ -1419,6 +1419,7 @@ mod bundle_pattern_tests {
             vec![],
             vec![],
             vec![],
+            vec![],
         );
         let bytes: &'static [u8] = Box::leak(
             write_bundle(&payload, 1)

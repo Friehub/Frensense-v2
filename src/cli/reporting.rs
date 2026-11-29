@@ -2008,6 +2008,7 @@ mod explain_learned_rule_tests {
     fn bundle() -> LoadedBundle {
         LoadedBundle {
             sink_base_kinds: Vec::new(),
+            sink_roles: Vec::new(),
             header: BundleHeader {
                 magic: *frensense_bundler::format::BUNDLE_MAGIC,
                 version: 6,

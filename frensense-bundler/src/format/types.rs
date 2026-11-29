@@ -249,6 +249,49 @@ impl SinkBaseKindScope {
     }
 }
 
+/// Role and label published for a sink fact with the same `(call, package)`
+/// in the same payload (v11+).
+///
+/// `SinkSignature::role` / `SinkSignature::label` are engine fields no entry
+/// variant carries, and pack sanitizers are role-gated. A learned sink
+/// published without a role is cut by no sanitizer at all, so a family whose
+/// negative proves a real sanitizer could never publish. The role therefore
+/// rides in a payload side table and the consumer applies it with
+/// [`FactTable::qualify_sink_role`](frensense_engine::analysis::taint::facts::FactTable::qualify_sink_role).
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct SinkRoleScope {
+    /// Sink call name the role applies to.
+    pub call: String,
+    /// Package qualification the role applies to (`None` = unscoped).
+    pub package: Option<String>,
+    /// Snake-case [`SinkRole`](frensense_lang::severity::SinkRole) tag.
+    pub role: String,
+    /// Semantic label slug the class implies (`sql`, `command`, ...).
+    pub label: Option<String>,
+}
+
+impl SinkRoleScope {
+    /// Build one role entry. The struct is `non_exhaustive` so a later payload
+    /// can add a field without breaking authors.
+    #[must_use]
+    pub fn new(call: impl Into<String>, package: Option<String>, role: impl Into<String>) -> Self {
+        Self {
+            call: call.into(),
+            package,
+            role: role.into(),
+            label: None,
+        }
+    }
+
+    /// Set the semantic label slug (builder style, so `new` keeps its shape).
+    #[must_use]
+    pub fn with_label(mut self, label: Option<String>) -> Self {
+        self.label = label;
+        self
+    }
+}
+
 /// The v10 payload: v9 plus the store-sink base-kind table.
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]
 #[non_exhaustive]
@@ -294,8 +337,57 @@ impl BundlePayloadV10 {
     }
 }
 
+/// The v11 payload: v10 plus the sink role/label table.
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]
+#[non_exhaustive]
+pub struct BundlePayloadV11 {
+    pub patterns: Vec<BundlePattern>,
+    #[serde(default)]
+    pub learned_facts: Vec<LearnedFactEntry>,
+    #[serde(default)]
+    pub policy_pack: Vec<AuthoredPolicyEntry>,
+    #[serde(default)]
+    pub sanitizer_scopes: Vec<SanitizerScope>,
+    #[serde(default)]
+    pub policy_meta: Vec<PolicyMeta>,
+    #[serde(default)]
+    pub sanitizer_args: Vec<SanitizerArgScope>,
+    #[serde(default)]
+    pub sink_base_kinds: Vec<SinkBaseKindScope>,
+    /// Role/label for sink facts in `learned_facts`.
+    #[serde(default)]
+    pub sink_roles: Vec<SinkRoleScope>,
+}
+
+impl BundlePayloadV11 {
+    /// Build a payload. `#[non_exhaustive]` keeps later versions free to add a
+    /// table without breaking authors; this constructor is the authoring API.
+    #[must_use]
+    pub fn new(
+        patterns: Vec<BundlePattern>,
+        learned_facts: Vec<LearnedFactEntry>,
+        policy_pack: Vec<AuthoredPolicyEntry>,
+        sanitizer_scopes: Vec<SanitizerScope>,
+        policy_meta: Vec<PolicyMeta>,
+        sanitizer_args: Vec<SanitizerArgScope>,
+        sink_base_kinds: Vec<SinkBaseKindScope>,
+        sink_roles: Vec<SinkRoleScope>,
+    ) -> Self {
+        Self {
+            patterns,
+            learned_facts,
+            policy_pack,
+            sanitizer_scopes,
+            policy_meta,
+            sanitizer_args,
+            sink_base_kinds,
+            sink_roles,
+        }
+    }
+}
+
 /// Alias for the latest bundle payload.
-pub type BundlePayload = BundlePayloadV10;
+pub type BundlePayload = BundlePayloadV11;
 
 #[derive(Debug, Clone)]
 pub struct LoadedBundle {
@@ -313,6 +405,8 @@ pub struct LoadedBundle {
     pub sanitizer_args: Vec<SanitizerArgScope>,
     /// Store-sink base kinds (empty before v10).
     pub sink_base_kinds: Vec<SinkBaseKindScope>,
+    /// Sink roles and labels (empty before v11).
+    pub sink_roles: Vec<SinkRoleScope>,
 }
 
 /// One sanitizer fact's published qualification, resolved for install.
@@ -523,6 +617,7 @@ struct PayloadParts {
     policy_meta: Vec<PolicyMeta>,
     sanitizer_args: Vec<SanitizerArgScope>,
     sink_base_kinds: Vec<SinkBaseKindScope>,
+    sink_roles: Vec<SinkRoleScope>,
 }
 
 /// Decode a payload by envelope version: bincode is positional and
@@ -542,7 +637,21 @@ fn decode_payload(version: u32, payload_bytes: &[u8]) -> Result<PayloadParts, St
         policy_meta,
         sanitizer_args,
         sink_base_kinds,
-    ) = if version >= 10 {
+        sink_roles,
+    ) = if version >= 11 {
+        let payload: BundlePayloadV11 = bincode::deserialize(payload_bytes)
+            .map_err(|e| format!("Failed to deserialize bundle: {}", e))?;
+        (
+            payload.patterns,
+            payload.learned_facts,
+            payload.policy_pack,
+            payload.sanitizer_scopes,
+            payload.policy_meta,
+            payload.sanitizer_args,
+            payload.sink_base_kinds,
+            payload.sink_roles,
+        )
+    } else if version >= 10 {
         let payload: BundlePayloadV10 = bincode::deserialize(payload_bytes)
             .map_err(|e| format!("Failed to deserialize bundle: {}", e))?;
         (
@@ -553,6 +662,7 @@ fn decode_payload(version: u32, payload_bytes: &[u8]) -> Result<PayloadParts, St
             payload.policy_meta,
             payload.sanitizer_args,
             payload.sink_base_kinds,
+            Vec::new(),
         )
     } else if version >= 9 {
         let payload: BundlePayloadV9 = bincode::deserialize(payload_bytes)
@@ -564,6 +674,7 @@ fn decode_payload(version: u32, payload_bytes: &[u8]) -> Result<PayloadParts, St
             payload.sanitizer_scopes,
             payload.policy_meta,
             payload.sanitizer_args,
+            Vec::new(),
             Vec::new(),
         )
     } else if version >= 8 {
@@ -577,6 +688,7 @@ fn decode_payload(version: u32, payload_bytes: &[u8]) -> Result<PayloadParts, St
             payload.policy_meta,
             Vec::new(),
             Vec::new(),
+            Vec::new(),
         )
     } else if version >= 6 {
         let payload: BundlePayloadV6 = bincode::deserialize(payload_bytes)
@@ -585,6 +697,7 @@ fn decode_payload(version: u32, payload_bytes: &[u8]) -> Result<PayloadParts, St
             payload.patterns,
             payload.learned_facts,
             payload.policy_pack,
+            Vec::new(),
             Vec::new(),
             Vec::new(),
             Vec::new(),
@@ -601,6 +714,7 @@ fn decode_payload(version: u32, payload_bytes: &[u8]) -> Result<PayloadParts, St
                 .map(LearnedFactEntry::from)
                 .collect(),
             payload.policy_pack,
+            Vec::new(),
             Vec::new(),
             Vec::new(),
             Vec::new(),
@@ -624,6 +738,7 @@ fn decode_payload(version: u32, payload_bytes: &[u8]) -> Result<PayloadParts, St
                 Vec::new(),
                 Vec::new(),
                 Vec::new(),
+                Vec::new(),
             ),
             Err(e) => match bincode::deserialize::<Vec<LegacyPattern>>(payload_bytes) {
                 Ok(_) => {
@@ -632,6 +747,7 @@ fn decode_payload(version: u32, payload_bytes: &[u8]) -> Result<PayloadParts, St
                         version
                     );
                     (
+                        Vec::new(),
                         Vec::new(),
                         Vec::new(),
                         Vec::new(),
@@ -654,6 +770,7 @@ fn decode_payload(version: u32, payload_bytes: &[u8]) -> Result<PayloadParts, St
         policy_meta,
         sanitizer_args,
         sink_base_kinds,
+        sink_roles,
     })
 }
 
@@ -669,6 +786,7 @@ pub fn load_bundle(bytes: &[u8]) -> Result<LoadedBundle, String> {
     let policy_meta = parts.policy_meta;
     let sanitizer_args = parts.sanitizer_args;
     let sink_base_kinds = parts.sink_base_kinds;
+    let sink_roles = parts.sink_roles;
 
     if patterns.len() < header.pattern_count as usize {
         tracing::warn!(
@@ -687,6 +805,7 @@ pub fn load_bundle(bytes: &[u8]) -> Result<LoadedBundle, String> {
         policy_meta,
         sanitizer_args,
         sink_base_kinds,
+        sink_roles,
     })
 }
 
@@ -823,6 +942,8 @@ mod tests {
                 None,
                 vec!["querySelector".to_string()],
             )],
+            sink_roles: vec![SinkRoleScope::new("rawQuery", None, "execution")
+                .with_label(Some("sql".to_string()))],
         };
         // `write_bundle` always stamps the current envelope version, so the
         // payload must be the current layout.
@@ -938,6 +1059,7 @@ mod tests {
                 args: vec![1],
             }],
             sink_base_kinds: Vec::new(),
+            sink_roles: Vec::new(),
         };
         let bytes = write_bundle(&payload, 0).expect("write");
         let loaded = load_bundle(&bytes).expect("bundle loads");

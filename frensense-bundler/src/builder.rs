@@ -48,6 +48,31 @@ pub fn build_facts_bundle_with_trust(
         Vec::with_capacity(published.len());
     let mut policy_meta: Vec<crate::format::PolicyMeta> = Vec::new();
     let (sanitizer_scopes, sanitizer_args) = sanitizer_tables(&published, &evidence);
+    // A learned sink is built neutral (`role: Other`, no label) and pack
+    // sanitizers are role-gated, so a sink shipped without a role is cut by
+    // nothing: the family whose negative proves `secure_filename` could never
+    // publish. The role comes from what the family declared - its `class:` or,
+    // failing that, its `cwe:`, the same pair the reporting path classifies by.
+    let mut sink_roles: Vec<crate::format::SinkRoleScope> = Vec::new();
+    for f in &published {
+        let (call, package) = match &f.entry {
+            LearnedFactEntry::Sink { call, package, .. }
+            | LearnedFactEntry::LanguageSinkSlots { call, package, .. } => (call, package),
+            _ => continue,
+        };
+        let derived = f
+            .families
+            .iter()
+            .filter_map(|id| families.iter().find(|fam| &fam.id == id))
+            .find_map(|fam| crate::extract::sink_role_for_metadata(&fam.metadata));
+        let Some((role, label)) = derived else {
+            continue;
+        };
+        sink_roles.push(
+            crate::format::SinkRoleScope::new(call.clone(), package.clone(), role)
+                .with_label(label),
+        );
+    }
     for f in &published {
         // One entry per language in the fact's group: a `.js`-taught fact also
         // arms on `.ts`/`.tsx`, and a `.ts`-taught fact on `.js`/`.jsx`, so the
@@ -144,6 +169,7 @@ pub fn build_facts_bundle_with_trust(
         policy_meta,
         sanitizer_args,
         sink_base_kinds: Vec::new(),
+        sink_roles,
     };
 
     // A corpus bundle is meant to be handed to other people's scanners, so it

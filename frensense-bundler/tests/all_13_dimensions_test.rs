@@ -58,6 +58,7 @@ fn make_bundle(facts: Vec<LearnedFactEntry>) -> FactTable {
         vec![],
         Vec::new(),
         Vec::new(),
+        Vec::new(),
     );
     let bytes = write_bundle(&payload, 0).expect("write bundle");
     let loaded = load_bundle(&bytes).expect("load bundle");

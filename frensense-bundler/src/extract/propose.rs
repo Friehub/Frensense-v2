@@ -216,10 +216,17 @@ pub fn propose_with_trace(
             notes.push(format!(
                 "sink candidate: `{call}` (unknown to every built-in table)"
             ));
+            // The family's declared class/CWE is what makes the sink
+            // reportable and what lets a pack sanitizer cut it (a `role: Other`
+            // sink is cut by nothing).
+            let (role, label) = super::sink_role_for_metadata(&family.metadata)
+                .unwrap_or_else(|| ("other".to_string(), None));
             candidates.push(Candidate::Sink {
                 call: call.clone(),
                 package,
                 dangerous: BTreeSet::new(), // all args; replay validates
+                role,
+                label,
             });
         }
     } else {

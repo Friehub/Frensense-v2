@@ -12,6 +12,7 @@
 
 use super::signatures::scoped_lookup;
 use super::{FactTable, SinkSignature};
+use crate::analysis::taint::role::SinkRole;
 
 impl FactTable {
     /// Sink signature for a call, package-aware.
@@ -136,6 +137,142 @@ impl FactTable {
             hit = true;
         }
         hit
+    }
+}
+
+impl FactTable {
+    /// Attach the role and label a learned sink was taught with.
+    ///
+    /// A learned sink signature is built neutral (`SinkRole::Other`, no
+    /// label), and pack sanitizers are role-gated: `int(x)` cuts an execution
+    /// sink, `secure_filename(x)` only cuts a path sink. A learned sink with
+    /// no role is therefore cut by nothing, which is why a family whose
+    /// negative proves a real sanitizer could never publish - the negative
+    /// kept alerting under the all-args sink.
+    ///
+    /// The role rides in the payload's versioned side table (v11+), keyed by
+    /// `(call, package)`, because no entry variant carries it. Returns `false`
+    /// when no signature is installed for that key, so a stale table is
+    /// visible instead of silent.
+    pub fn qualify_sink_role(
+        &mut self,
+        call: &str,
+        package: Option<&str>,
+        role: SinkRole,
+        label: Option<&str>,
+    ) -> bool {
+        let apply = |sig: &mut SinkSignature| {
+            sig.role = role;
+            sig.label = label.map(str::to_string);
+        };
+        let mut hit = false;
+        if package.is_none() {
+            if let Some(sig) = self.sink_signatures.get_mut(call) {
+                apply(sig);
+                hit = true;
+            }
+            for table in self.lang_sink_signatures.values_mut() {
+                if let Some(sig) = table.get_mut(call) {
+                    apply(sig);
+                    hit = true;
+                }
+            }
+        } else if let Some(pkg) = package
+            && let Some(sig) = self
+                .scoped_sink_signatures
+                .get_mut(&(pkg.to_string(), call.to_string()))
+        {
+            apply(sig);
+            hit = true;
+        }
+        hit
+    }
+
+    /// Apply a whole `(call, package, role, label)` table, as a bundle payload
+    /// carries it. Returns how many installed signatures it reached.
+    pub fn apply_sink_roles<'a, I>(&mut self, scopes: I) -> usize
+    where
+        I: IntoIterator<Item = (&'a str, Option<&'a str>, SinkRole, Option<&'a str>)>,
+    {
+        scopes
+            .into_iter()
+            .filter(|(call, package, role, label)| {
+                self.qualify_sink_role(call, *package, *role, *label)
+            })
+            .count()
+    }
+}
+
+#[cfg(test)]
+mod role_tests {
+    use super::*;
+
+    fn table() -> FactTable {
+        let mut t = FactTable::default();
+        t.sink_signatures
+            .insert("rawQuery".to_string(), SinkSignature::all_args("rawQuery"));
+        t.scoped_sink_signatures.insert(
+            ("pg".to_string(), "execute".to_string()),
+            SinkSignature::all_args("execute"),
+        );
+        t.lang_sink_signatures
+            .entry("javascript".to_string())
+            .or_default()
+            .insert("learned".to_string(), SinkSignature::all_args("learned"));
+        t
+    }
+
+    /// A learned sink is installed neutral; the bundle's role table has to reach
+    /// every copy a lookup can resolve to, or a `.ts` scan keeps an `Other` sink
+    /// that no role-gated sanitizer cuts.
+    #[test]
+    fn a_role_reaches_every_installed_copy() {
+        let mut t = table();
+        assert!(t.qualify_sink_role("rawQuery", None, SinkRole::Execution, Some("sql")));
+        let sig = &t.sink_signatures["rawQuery"];
+        assert_eq!(sig.role, SinkRole::Execution);
+        assert_eq!(sig.label.as_deref(), Some("sql"));
+
+        assert!(t.qualify_sink_role("learned", None, SinkRole::Execution, None));
+        assert_eq!(
+            t.lang_sink_signatures["javascript"]["learned"].role,
+            SinkRole::Execution
+        );
+
+        assert!(t.qualify_sink_role("execute", Some("pg"), SinkRole::Execution, None));
+        assert_eq!(
+            t.scoped_sink_signatures[&("pg".to_string(), "execute".to_string())].role,
+            SinkRole::Execution
+        );
+    }
+
+    /// A stale or mistyped table entry is visible, not silent: nothing is
+    /// installed under that key, so the caller can report it.
+    #[test]
+    fn a_role_for_an_absent_signature_reports_a_miss() {
+        let mut t = table();
+        assert!(!t.qualify_sink_role("notTaught", None, SinkRole::Execution, None));
+        assert!(!t.qualify_sink_role("rawQuery", Some("pg"), SinkRole::Execution, None));
+    }
+
+    /// The tag round-trips, and an unknown tag is `None` rather than `Other`:
+    /// defaulting would silently recreate the unclassified sink the table
+    /// exists to avoid.
+    #[test]
+    fn tags_round_trip_and_unknown_tags_do_not() {
+        for role in [
+            SinkRole::Execution,
+            SinkRole::Resource,
+            SinkRole::Storage,
+            SinkRole::Crypto,
+            SinkRole::Response,
+            SinkRole::Xss,
+            SinkRole::Validation,
+            SinkRole::Other,
+        ] {
+            assert_eq!(SinkRole::from_tag(role.tag()), Some(role));
+        }
+        assert_eq!(SinkRole::from_tag("nonsense"), None);
     }
 }
 

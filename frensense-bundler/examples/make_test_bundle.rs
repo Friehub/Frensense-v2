@@ -56,6 +56,7 @@ fn main() {
         vec![],
         Vec::new(),
         Vec::new(),
+        Vec::new(),
     );
     let bytes = frensense_bundler::format::write_bundle(&payload, 0).expect("write");
     std::fs::write("/tmp/cwe-bundle.frc", &bytes).expect("write file");

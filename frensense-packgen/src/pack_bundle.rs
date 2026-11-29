@@ -21,6 +21,9 @@ pub fn build_default_bundle() -> Vec<u8> {
         Vec::new(),
         Vec::new(),
         store_hints::scopes(),
+        // Pack sinks carry their role in the entry itself (`LanguageSink`);
+        // the v11 side table is for learned sinks, which have no entry field.
+        Vec::new(),
     );
     write_bundle(&payload, 0).unwrap_or_else(|e| panic!("default pack serialization failed: {e}"))
 }

@@ -35,6 +35,7 @@ fn build(trust: BundleTrust, scopes: Vec<SanitizerScope>) -> Option<LoadedBundle
         vec![],
         Vec::new(),
         Vec::new(),
+        Vec::new(),
     );
     // Pin whatever engine this test is compiled against, not a literal: a
     // literal silently stops loading the moment the engine's series moves.

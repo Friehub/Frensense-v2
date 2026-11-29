@@ -309,6 +309,23 @@ pub fn taint_class_for_cwe(cwe: &str) -> Option<(SinkRole, &'static str)> {
 /// The role a taint card's class implies. Classes with a dedicated role keep
 /// it; every other class is code/SQL/command/deserialization, i.e.
 /// `Execution`.
+/// The role and label slug a corpus class id names (`inj.sql` ->
+/// `(Execution, "sql")`).
+///
+/// A family declares its class id (`class: inj.sql`); the *card* the engine
+/// reports under is keyed by the id's last segment. Resolving it here keeps the
+/// bundler from inventing a class the registry does not have: an unknown id
+/// yields `None`, and the caller leaves the sink unclassified instead of
+/// guessing.
+#[must_use]
+pub fn taint_class_for_class_id(id: &str) -> Option<(SinkRole, &'static str)> {
+    let slug = id.rsplit('.').next()?;
+    TAINT
+        .iter()
+        .find(|(known, card)| *known == slug && !card.is_generic())
+        .map(|(known, _)| (taint_role_for_slug(known), *known))
+}
+
 fn taint_role_for_slug(slug: &str) -> SinkRole {
     match slug {
         "traversal" => SinkRole::Resource,

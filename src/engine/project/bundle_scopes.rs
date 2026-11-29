@@ -20,10 +20,31 @@ pub(super) fn apply(facts: &mut FactTable, config: &mut TaintConfig, loaded: &Lo
     for s in loaded.effective_sanitizer_scopes() {
         facts.qualify_sanitizer(s.call, s.package, s.classes, s.args);
     }
+    apply_sink_roles(facts, loaded);
     apply_pack(facts, loaded);
     for pattern in facts.source_patterns() {
         config.sources.insert(pattern.to_string());
     }
+}
+
+/// Apply the bundle's sink roles and labels (v11+ table).
+///
+/// A learned sink is installed neutral; without this join it stays `Other` and
+/// no pack sanitizer can cut it, so the negative a family proved safe keeps
+/// alerting. An unreadable tag is skipped rather than defaulted: the fact stays
+/// unclassified, which is visible in the explain output.
+pub(super) fn apply_sink_roles(facts: &mut FactTable, loaded: &LoadedBundle) {
+    facts.apply_sink_roles(loaded.sink_roles.iter().filter_map(|s| {
+        use frensense_engine::analysis::taint::role::SinkRole;
+        SinkRole::from_tag(&s.role).map(|role| {
+            (
+                s.call.as_str(),
+                s.package.as_deref(),
+                role,
+                s.label.as_deref(),
+            )
+        })
+    }));
 }
 
 /// Apply a pack's store-sink base kinds to the facts installed from it.
