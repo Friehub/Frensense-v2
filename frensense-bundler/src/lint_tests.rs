@@ -63,6 +63,36 @@ fn codes(r: &Report) -> Vec<&'static str> {
     r.issues.iter().map(|i| i.code).collect()
 }
 
+/// A documented key the bundler's metadata parser reads must not be reported
+/// as unknown: the parser and the lint shared no list, so `sanitized-args`,
+/// `tier` and `status` were rejected as `M004` while being honoured.
+fn documented_key_is_known(key_line: &str) {
+    let d = corpus();
+    let block = format!("{}// {key_line}\n", good_block());
+    full_family(&d, "keyed", &block);
+    let r = lint(&d, false);
+    assert!(
+        !codes(&r).contains(&"M004"),
+        "`{key_line}` must be a known key: {}",
+        render_text(&r)
+    );
+}
+
+#[test]
+fn sanitized_args_is_a_known_key() {
+    documented_key_is_known("sanitized-args: 1");
+}
+
+#[test]
+fn tier_is_a_known_key() {
+    documented_key_is_known("tier: stable");
+}
+
+#[test]
+fn status_is_a_known_key() {
+    documented_key_is_known("status: active");
+}
+
 #[test]
 fn clean_family_passes() {
     let d = corpus();

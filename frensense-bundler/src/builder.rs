@@ -36,7 +36,8 @@ pub fn build_facts_bundle_with_trust(
         corpus_dir.display()
     );
 
-    let (learned_table, published) = extract_facts(&families);
+    // The table is the gate's working set; the payload ships the entries.
+    let (_, published) = extract_facts(&families);
     // Resolve every sanitizer's argument slots first: the canary below must
     // replay the exact qualification the payload ships.
     let evidence = sanitizer_arg_evidence(&families, &published);
@@ -129,7 +130,8 @@ pub fn build_facts_bundle_with_trust(
     }
 
     let count = entries.len().max(patterns.len()) as u32;
-    // v6 payload; package-qualified provenance facts for LTS 0.7.0.
+    // Current payload version (`format::BUNDLE_VERSION`); its shape is the
+    // `BundlePayload` alias, so the writer and the reader cannot drift.
     let payload = BundlePayload {
         patterns,
         learned_facts: entries,
@@ -139,7 +141,6 @@ pub fn build_facts_bundle_with_trust(
         sanitizer_args,
         sink_base_kinds: Vec::new(),
     };
-    let _ = learned_table;
 
     // A corpus bundle is meant to be handed to other people's scanners, so it
     // declares the engine series its families were replay-gated against.

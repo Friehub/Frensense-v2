@@ -119,10 +119,16 @@ pub fn group_families(corpus_dir: &Path) -> Result<Vec<Family>, String> {
             .and_then(|e| e.to_str())
             .unwrap_or("")
             .to_string();
-        if !matches!(
-            ext.as_str(),
-            "ts" | "tsx" | "js" | "jsx" | "py" | "go" | "rs" | "c" | "cpp" | "h" | "hpp"
-        ) {
+        // One extension table for the whole toolchain: `frensense-lang` owns
+        // the specs the runner scans, so grouping asks the registry instead of
+        // keeping a second list that drifts (that list skipped `.mjs`, `.cjs`,
+        // `.mts`, `.cts`, `.vue` and `.svelte`, which lint and the runner both
+        // accept - a family in one of those was dropped without a word).
+        if frensense_lang::spec_for_ext(&ext).is_none() {
+            eprintln!(
+                "[facts] skip {}: extension `.{ext}` has no language spec",
+                path.display()
+            );
             continue;
         }
 

@@ -51,7 +51,7 @@ my-corpus/
 | `*_heldout_positive.<ext>` | Blind validation variant - excluded from bundle compilation |
 | `*_heldout_negative.<ext>` | Blind validation variant - excluded from bundle compilation |
 
-**Language prefixes** are required on file stems: `c_`, `py_`, `ts_`, `rs_`, `go_`. Mixing languages under the same stem causes bundle collisions.
+**Language prefixes are recommended, not required.** A family's language comes from its file extension. Two files that share a stem but not a language (a `foo_positive.py` next to a `foo_negative.ts`) are split into per-language sub-families - `foo (python)`, `foo (typescript)` - and a warning names the colliding files, because learned facts are language-blind and one stem must never vote across two languages. A prefix (`c_`, `py_`, `ts_`, `rs_`, `go_`) keeps ids readable but changes nothing about grouping.
 
 **Held-out files** (`_heldout_`) are skipped during fact extraction. They are used by the replay runner to verify that the compiled bundle generalizes beyond the training fixtures rather than memorizing file-specific AST structure.
 
@@ -108,7 +108,7 @@ For framework-specific or third-party library rules, declare the framework packa
 // package: express
 ```
 
-- **Format v6+ feature**: Qualified facts carry `package: Option<String>` in `.frc` bundles.
+- **Bundle format**: qualified facts carry `package: Option<String>` since format v6; the current format is v10. A bundle is version-checked on load, so a fact written by a newer writer is refused rather than misread.
 - **Engine scoping**: The engine binds sinks, sanitizers, and policies to files that explicitly import or declare the specified package. Calls to matching method names in other frameworks (e.g. Next.js, Electron, Hono) remain unaffected.
 - **Blast-radius quarantine**: A candidate fact carrying a `package` field may only be published into the bundle if the voting family actually imports or declares that package.
 
@@ -156,12 +156,20 @@ no slot table and keep the all-arguments reading.
 
 ## Quality Contract
 
-For a corpus family to compile into a published bundle, the bundler enforces:
+The replay gate decides every candidate fact by two rules, not by a promised
+100%/0% rate:
 
-- **True Positive Rate = 100%** on all declared positive variants.
-- **False Positive Rate = 0%** on all declared negative variants.
+- **Existential vote.** At least one family that proposed the fact must
+  separate under it: its positive alerts *and* its negative stays silent. A
+  voter that cannot separate anything of its own cannot veto the fact either.
+- **No regression.** Under the fact, no already-clean negative may start
+  alerting, and no family that separated at baseline may stop separating.
 
-A family that fails either condition is rejected and blocked from bundle compilation. CI runs the replay gate on every push.
+A fact no voter separates is rejected and the family teaches nothing; the learn
+report (`FXREPORT=<path>`) says which side failed and why. A candidate whose
+call already receives taint from another candidate sink is rejected as a
+downstream echo, so the family's knowledge stays on the upstream defect. CI
+runs the gate on every push.
 
 ---
 

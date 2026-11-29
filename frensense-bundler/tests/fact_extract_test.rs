@@ -126,6 +126,7 @@ function handler(req: any) {
     );
 }
 
+#[test]
 fn test_extract_memory_contract_fact_from_positive_and_negative_pair() {
     // 1. Training Corpus:
     // Defines custom wrapper `my_free` in both positive and negative variants.

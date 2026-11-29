@@ -53,7 +53,10 @@ pub const KNOWN_KEYS: &[&str] = &[
     "source",
     "expect",
     "sanitizer",
+    "sanitized-args",
     "policy",
+    "tier",
+    "status",
     "weak-call",
 ];
 
@@ -62,10 +65,15 @@ const REQUIRED_KEYS: &[&str] = &["observation", "impact", "improvement", "cwe", 
 
 const PURPOSES: &[&str] = &["knowledge", "precision", "anchor"];
 
-const SUPPORTED_EXTS: &[&str] = &[
-    "ts", "tsx", "js", "jsx", "mjs", "cjs", "mts", "cts", "vue", "py", "go", "rs", "c", "cpp", "h",
-    "hpp",
-];
+/// Whether the corpus may hold a file with this extension.
+///
+/// The registry is the single source of truth: `frensense-lang` owns every
+/// extension the runner can scan, and the bundler's grouping uses the same
+/// `spec_for_ext` gate. A private list here drifted from both (it accepted
+/// `.mjs`/`.cjs` the bundler skipped, and skipped `.svelte` the runner reads).
+fn supported_ext(ext: &str) -> bool {
+    frensense_lang::spec_for_ext(ext).is_some()
+}
 
 /// Sanitizer names too common to be safe without a package or receiver
 /// scope. `isURL`, `quote` and `escape` mean different things in different
@@ -267,7 +275,6 @@ enum Kind {
 
 #[derive(Debug)]
 struct Block {
-    start_line: usize,
     entries: Vec<(String, String, usize)>,
 }
 
@@ -284,7 +291,6 @@ impl Block {
 struct Variant {
     rel: String,
     ext: String,
-    lang: String,
     kind: Kind,
     source: String,
     block: Option<Block>,
@@ -332,7 +338,6 @@ fn parse_block(source: &str, ext: &str) -> (Option<Block>, Option<usize>) {
         if body == "[frensense]" {
             in_block = true;
             block = Some(Block {
-                start_line: i + 1,
                 entries: Vec::new(),
             });
             continue;
@@ -699,7 +704,7 @@ pub fn run(corpus: &Path, opts: &Options) -> Result<Report, String> {
             .and_then(|e| e.to_str())
             .unwrap_or("")
             .to_string();
-        if !SUPPORTED_EXTS.contains(&ext.as_str()) {
+        if !supported_ext(&ext) {
             continue;
         }
         let Some((stem, kind)) = classify(name) else {
@@ -724,7 +729,6 @@ pub fn run(corpus: &Path, opts: &Options) -> Result<Report, String> {
             .push(Variant {
                 rel,
                 ext,
-                lang,
                 kind,
                 source,
                 block,

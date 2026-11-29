@@ -2,8 +2,14 @@
 // Copyright (c) 2024-2026 Friehub
 // Use in proprietary products without GPL obligations needs a separate license: https://friehub.cloud/licensing
 
+// The bundler carries a body of pre-ratchet clippy lints (indexing,
+// `eprintln!`, `unwrap`, exhaustive exported types).
+// `.github/scripts/clippy-baseline.json` counts clippy diagnostics per crate
+// and fails on any increase, so dropping this allow would raise the baseline by
+// several hundred sites at once - the debt is paid down through the ratchet,
+// not by turning it on in bulk here. Dead code is NOT in that set: it is
+// checked, which is why `builder.rs` no longer keeps an unused table alive.
 #![allow(clippy::all)]
-#![allow(dead_code, unreachable_patterns, unreachable_code)]
 
 //! Frensense bundler: builds `.frc` bundles from positive/negative corpus
 //! pairs. The learning pipeline is: group families → scan both variants
