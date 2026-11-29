@@ -84,6 +84,14 @@ pub struct FamilyMetadata {
     /// An explicit declaration is what the lint can scope-check; automatic
     /// delta sanitizers are linted against their family's `class:` instead.
     pub sanitizers: Vec<String>,
+    /// Declared weak-cryptography calls (`weak-call: name[, name...]`).
+    ///
+    /// A call's *name* is not evidence about the algorithm it uses: a cache
+    /// key hashed with `fast_hash(...)` is benign, while the same call may be
+    /// a password hash elsewhere. So a weak-crypto fact is only ever taught
+    /// from a selector literal or from this declaration, never from a name
+    /// substring.
+    pub weak_calls: Vec<String>,
     /// Declared validated argument slots (`sanitized-args: 1` or `1,2`).
     /// Empty = the legacy reading, every argument the call receives. The
     /// consumer gets these on `SanitizerFact::sanitizes_args`, which narrows
@@ -200,6 +208,13 @@ impl FamilyMetadata {
                     }
                 }
                 "sanitized-args" => meta.sanitized_args = parse_slots(value),
+                "weak-call" => {
+                    for name in split_csv_keys(value) {
+                        if !meta.weak_calls.contains(&name) {
+                            meta.weak_calls.push(name);
+                        }
+                    }
+                }
                 "expect" => {
                     for id in split_csv_keys(value) {
                         if !meta.expect.contains(&id) {

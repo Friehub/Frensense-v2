@@ -54,6 +54,7 @@ pub const KNOWN_KEYS: &[&str] = &[
     "expect",
     "sanitizer",
     "policy",
+    "weak-call",
 ];
 
 /// Keys every training positive must carry.

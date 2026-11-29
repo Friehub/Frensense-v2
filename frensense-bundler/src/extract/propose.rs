@@ -608,39 +608,45 @@ pub fn propose_with_trace(
         }
     }
 
-    // Weak crypto: bare calls in positives not present in negatives
-    for call in pos_calls.keys() {
-        if !neg_calls.contains_key(call) {
-            let cl = call.to_ascii_lowercase();
-            if cl.contains("hash")
-                || cl.contains("crypto")
-                || cl.contains("md5")
-                || cl.contains("sha1")
-                || cl.contains("des")
-                || cl.contains("rc4")
-                || cl.contains("cipher")
-            {
-                candidates.push(Candidate::WeakCrypto {
-                    fact: WeakCryptoFact {
-                        rule_id: format!("learned_weak_crypto_{call}"),
-                        call: call.clone(),
-                        selector_slot: None,
-                        weak_selectors: vec![],
-                        severity: family
-                            .metadata
-                            .severity
-                            .as_deref()
-                            .unwrap_or("warning")
-                            .to_ascii_lowercase(),
-                        message: family
-                            .metadata
-                            .observation
-                            .clone()
-                            .unwrap_or_else(|| format!("Weak cryptography call `{call}`")),
-                    },
-                });
-            }
+    // Weak crypto: taught only from a call the family declares
+    // (`[frensense] weak-call:`), or from a selector literal above.
+    //
+    // The call's name is not evidence. `acme_crypto.fast_hash(blob)` is a
+    // cache key, and publishing `fast_hash` as weak cryptography from the
+    // substring "hash" reported every benign use of it. The algorithm lives in
+    // the family's knowledge or in a literal selector, never in the identifier.
+    for call in &family.metadata.weak_calls {
+        let present = pos_calls
+            .keys()
+            .any(|c| c == call || c.rsplit('.').next() == Some(call.as_str()));
+        if !present {
+            notes.push(format!(
+                "weak-crypto `{call}` not proposed: declared, but no positive calls it"
+            ));
+            continue;
         }
+        notes.push(format!(
+            "weak-crypto candidate: `{call}` (declared by `weak-call:`)"
+        ));
+        candidates.push(Candidate::WeakCrypto {
+            fact: WeakCryptoFact {
+                rule_id: format!("learned_weak_crypto_{call}"),
+                call: call.clone(),
+                selector_slot: None,
+                weak_selectors: vec![],
+                severity: family
+                    .metadata
+                    .severity
+                    .as_deref()
+                    .unwrap_or("warning")
+                    .to_ascii_lowercase(),
+                message: family
+                    .metadata
+                    .observation
+                    .clone()
+                    .unwrap_or_else(|| format!("Weak cryptography call `{call}`")),
+            },
+        });
     }
 
     // Guard bypass: containment callees
