@@ -22,7 +22,10 @@
 //!   [`JavaScriptSpec`])
 //! - `angular` - Angular binding scanning shared by external templates and
 //!   inline `@Component({ template: … })` decorators (sanitizer-aware)
+//! - `angular_fields` - the component class's field values a template reads
 //! - `sfc` - shared single-file-component blanking (markup → spaces, offsets kept)
+//! - `sfc_bindings` - module-scope `let`/`var` values a component assigns in
+//!   its script, so a template write reads them
 //! - `spec_vue` / `spec_svelte` - component members with script blocks
 //!   ([`VueSpec`], [`SvelteSpec`]: markup blanked in place, script blocks
 //!   parsed by the TSX grammar, raw-HTML writes reported as expression spans)
@@ -65,12 +68,14 @@
 //! specs here are mechanism-only.
 
 mod angular;
+mod angular_fields;
 mod ast;
 mod family;
 mod imports;
 mod packages;
 mod params;
 mod sfc;
+mod sfc_bindings;
 mod spec_angular;
 mod spec_astro;
 mod spec_js;

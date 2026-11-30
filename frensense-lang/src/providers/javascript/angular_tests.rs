@@ -128,13 +128,42 @@ fn single_quoted_inline_template_is_scanned() {
     assert_eq!(out.as_bytes()[spans[0].1], b';');
 }
 
-/// A double-quoted template escapes its attribute quotes, so the scanner
-/// cannot tell where a binding ends; it must not claim one.
+/// A double-quoted template escapes its attribute quotes (`\"`); the
+/// scanner reads the escaped delimiter and still finds the binding.
 #[test]
-fn double_quoted_inline_template_is_not_claimed() {
-    let src = "@Component({ template: \"<div [innerHTML]=\\\"x\\\"></div>\" })\nclass A {}\n";
-    assert!(inline_binding_spans(src).is_empty());
-    assert!(matches!(blank_component_decorators(src), Cow::Borrowed(_)));
+fn double_quoted_inline_template_is_scanned() {
+    let src = concat!(
+        "@Component({ selector: 'x', template: \"<div [innerHTML]=\\\"san.bypassSecurityTrustHtml(v)\\\"></div>\" })\n",
+        "class A {}\n",
+    );
+    let spans = inline_binding_spans(src);
+    assert_eq!(spans.len(), 1, "{spans:?}");
+    assert_eq!(
+        &src[spans[0].0..spans[0].1],
+        "san.bypassSecurityTrustHtml(v)"
+    );
+    let out = blank_component_decorators(src);
+    assert_eq!(out.len(), src.len());
+    assert_eq!(out.as_bytes()[spans[0].1], b';');
+}
+
+/// A component usually receives its data in a method after a navigation, so
+/// a `this.field = …` assignment there supplies the template's value.
+#[test]
+fn a_field_assigned_in_a_method_body_is_exposed() {
+    let src = concat!(
+        "@Component({ templateUrl: './hero.component.html' })\n",
+        "export class HeroComponent {\n",
+        "  raw = ''\n",
+        "  load() {\n",
+        "    if (this.on) { this.raw = process.argv[2] }\n",
+        "  }\n",
+        "}\n",
+    );
+    let fields = component_field_values(src, &tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into());
+    assert_eq!(fields.len(), 1, "{fields:?}");
+    assert_eq!(fields[0].0, "raw");
+    assert_eq!(&src[fields[0].1 .0..fields[0].1 .1], "process.argv[2]");
 }
 
 #[test]

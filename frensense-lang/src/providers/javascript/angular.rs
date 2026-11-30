@@ -36,12 +36,22 @@
 
 use std::borrow::Cow;
 
-use tree_sitter::Node;
-
 use super::sfc::{blank_outside, comment_ranges, complement, find_bytes, in_ranges};
 
 /// Property bindings that Angular would write to the DOM as markup.
 const MARKUP_BINDINGS: &[&[u8]] = &[b"[innerHTML]", b"[outerHTML]", b"[srcdoc]"];
+
+pub(super) use super::angular_fields::component_field_values;
+
+/// How the attribute quotes around a binding's expression are written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Quote {
+    /// A plain `"expression"` or `'expression'`.
+    Plain,
+    /// `\"expression\"`: the quotes of a double-quoted inline template,
+    /// escaped by the enclosing TypeScript string literal.
+    Escaped,
+}
 
 /// Quoted markup bindings in `regions`, skipping `scripts` and `comments`.
 ///
@@ -53,6 +63,18 @@ pub(super) fn binding_spans(
     regions: &[(usize, usize)],
     scripts: &[(usize, usize)],
     comments: &[(usize, usize)],
+) -> Vec<(usize, usize)> {
+    binding_spans_quoted(bytes, regions, scripts, comments, Quote::Plain)
+}
+
+/// [`binding_spans`] for a template whose attribute quotes are escaped.
+#[must_use]
+fn binding_spans_quoted(
+    bytes: &[u8],
+    regions: &[(usize, usize)],
+    scripts: &[(usize, usize)],
+    comments: &[(usize, usize)],
+    quote: Quote,
 ) -> Vec<(usize, usize)> {
     let mut spans = Vec::new();
     for &(start, end) in regions {
@@ -80,37 +102,39 @@ pub(super) fn binding_spans(
             let Some(quote_at) = skip_spaces(bytes, equals + 1, end) else {
                 break;
             };
-            let Some(&quote) = bytes.get(quote_at) else {
-                break;
-            };
-            if quote != b'"' && quote != b'\'' {
+            let Some((expr_start, raw_end, resume)) = quoted_value(bytes, quote_at, end, quote)
+            else {
                 i = marker_end;
                 continue;
-            }
-            let expr_start = quote_at + 1;
-            let Some(rel_end) = bytes
-                .get(expr_start..end)
-                .and_then(|rest| rest.iter().position(|&b| b == quote))
-            else {
-                break;
             };
-            let raw_end = expr_start + rel_end;
-            if let Some((start, end)) = trimmed_span(bytes, expr_start, raw_end) {
-                spans.push((start, end));
+            // An escaped quote inside the expression cannot be cut without
+            // decoding it, which would move every later offset; skip rather
+            // than report a span whose bytes are not a valid expression.
+            let escaped_inside = quote == Quote::Escaped
+                && bytes
+                    .get(expr_start..raw_end)
+                    .is_some_and(|expr| expr.contains(&b'\\'));
+            if !escaped_inside {
+                if let Some((start, end)) = trimmed_span(bytes, expr_start, raw_end) {
+                    spans.push((start, end));
+                }
             }
-            i = raw_end + 1;
+            i = resume;
         }
     }
     spans
 }
 
-/// One `@Component({ template: \`…\` })` decorator.
+/// One `@Component({ template: … })` decorator.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct InlineTemplate {
     /// The whole decorator call, `@` through its closing `)`.
     pub decorator: (usize, usize),
     /// The template literal's body, delimiters excluded.
     pub body: (usize, usize),
+    /// The literal's delimiter, so a `"`-delimited body knows its attribute
+    /// quotes are escaped.
+    pub delimiter: u8,
 }
 
 /// Every inline-template decorator in a TypeScript file, in source order.
@@ -124,7 +148,11 @@ pub(super) fn inline_templates(bytes: &[u8]) -> Vec<InlineTemplate> {
     component_decorators(bytes)
         .into_iter()
         .filter_map(|decorator| {
-            template_body(bytes, decorator).map(|body| InlineTemplate { decorator, body })
+            template_body(bytes, decorator).map(|(body, delimiter)| InlineTemplate {
+                decorator,
+                body,
+                delimiter,
+            })
         })
         .collect()
 }
@@ -134,7 +162,7 @@ pub(super) fn inline_templates(bytes: &[u8]) -> Vec<InlineTemplate> {
 /// External templates (`templateUrl`) need their component's fields too, so
 /// this is broader than [`inline_templates`].
 #[must_use]
-fn component_decorators(bytes: &[u8]) -> Vec<(usize, usize)> {
+pub(super) fn component_decorators(bytes: &[u8]) -> Vec<(usize, usize)> {
     let mut decorators = Vec::new();
     let mut i = 0;
     while i < bytes.len() {
@@ -180,162 +208,50 @@ pub(super) fn inline_binding_spans(source: &str) -> Vec<(usize, usize)> {
     for template in inline_templates(bytes) {
         let regions = [template.body];
         let comments = comment_ranges(bytes, &regions);
-        spans.extend(binding_spans(bytes, &regions, &[], &comments));
+        let quote = if template.delimiter == b'"' {
+            Quote::Escaped
+        } else {
+            Quote::Plain
+        };
+        spans.extend(binding_spans_quoted(bytes, &regions, &[], &comments, quote));
     }
     spans
 }
 
-/// The value of every field on a class that owns an `@Component` decorator:
-/// `(field name, value span)`.
-///
-/// A template reads the component instance, not module scope, so a binding
-/// like `[innerHTML]="san.bypassSecurityTrustHtml(raw)"` cannot link `raw` to
-/// the class's value without this. A field's value is its initializer, a
-/// constructor assignment (`this.raw = …`) or a getter's returned expression;
-/// the last write in source order wins, as it does when the component runs.
-#[must_use]
-pub(super) fn component_field_values(
-    source: &str,
-    language: &tree_sitter::Language,
-) -> Vec<crate::spec::TemplateBinding> {
-    let decorators = component_decorators(source.as_bytes());
-    if decorators.is_empty() {
-        return Vec::new();
-    }
-    let mut parser = tree_sitter::Parser::new();
-    if parser.set_language(language).is_err() {
-        return Vec::new();
-    }
-    let Some(tree) = parser.parse(source, None) else {
-        return Vec::new();
+/// The expression range of a value at `at`, its delimiter width and where
+/// scanning resumes; `None` when `at` is not a quoted value of `quote`'s
+/// shape.
+fn quoted_value(
+    bytes: &[u8],
+    at: usize,
+    end: usize,
+    quote: Quote,
+) -> Option<(usize, usize, usize)> {
+    let (expr_start, delimiter, closer) = match quote {
+        Quote::Plain => {
+            let &q = bytes.get(at)?;
+            if q != b'"' && q != b'\'' {
+                return None;
+            }
+            (at + 1, 1, q)
+        }
+        Quote::Escaped => {
+            if bytes.get(at..at + 2)? != b"\\\"" {
+                return None;
+            }
+            (at + 2, 2, b'"')
+        }
     };
-    let mut classes = Vec::new();
-    let mut stack = vec![tree.root_node()];
-    while let Some(node) = stack.pop() {
-        if matches!(node.kind(), "class_declaration" | "class") {
-            classes.push(node);
-        }
-        let mut cursor = node.walk();
-        stack.extend(node.named_children(&mut cursor));
-    }
-    classes.sort_by_key(|node| node.start_byte());
-    let mut fields = Vec::new();
-    for decorator in decorators {
-        let class = classes
-            .iter()
-            .find(|class| class.start_byte() <= decorator.0 && class.end_byte() >= decorator.1)
-            .or_else(|| {
-                classes
-                    .iter()
-                    .find(|class| class.start_byte() >= decorator.1)
-            });
-        let Some(body) = class.and_then(|class| class.child_by_field_name("body")) else {
-            continue;
-        };
-        let mut cursor = body.walk();
-        for member in body.named_children(&mut cursor) {
-            for (name, value) in member_field_values(member, source) {
-                // Last assignment wins, matching runtime order.
-                match fields.iter_mut().find(|(existing, _)| *existing == name) {
-                    Some((_, span)) => *span = value,
-                    None => fields.push((name, value)),
-                }
-            }
-        }
-    }
-    fields
-}
-
-/// The field values one class member assigns or returns.
-fn member_field_values(member: Node<'_>, source: &str) -> Vec<(String, (usize, usize))> {
-    match member.kind() {
-        "public_field_definition" | "property_declaration" => member
-            .child_by_field_name("value")
-            .zip(member.child_by_field_name("name"))
-            .and_then(|(value, name)| {
-                let name = source.get(name.start_byte()..name.end_byte())?;
-                Some(vec![(
-                    name.to_string(),
-                    (value.start_byte(), value.end_byte()),
-                )])
-            })
-            .unwrap_or_default(),
-        "method_definition" => {
-            let Some(name) = member.child_by_field_name("name") else {
-                return Vec::new();
-            };
-            let Some(field) = source.get(name.start_byte()..name.end_byte()) else {
-                return Vec::new();
-            };
-            let Some(body) = member.child_by_field_name("body") else {
-                return Vec::new();
-            };
-            if field == "constructor" {
-                return constructor_assignments(body, source);
-            }
-            let is_getter = source
-                .get(member.start_byte()..name.start_byte())
-                .is_some_and(|prefix| prefix.trim_end().ends_with("get"));
-            if is_getter {
-                return returned_value(body)
-                    .map(|value| vec![(field.to_string(), (value.start_byte(), value.end_byte()))])
-                    .unwrap_or_default();
-            }
-            Vec::new()
-        }
-        _ => Vec::new(),
-    }
-}
-
-/// `this.field = value` assignments at the top level of a constructor body.
-fn constructor_assignments(body: Node<'_>, source: &str) -> Vec<(String, (usize, usize))> {
-    let mut values = Vec::new();
-    let mut cursor = body.walk();
-    for statement in body.named_children(&mut cursor) {
-        let expression = statement
-            .named_child(0)
-            .filter(|_| statement.kind() == "expression_statement");
-        let Some(assignment) = expression.filter(|node| node.kind() == "assignment_expression")
-        else {
-            continue;
-        };
-        let (Some(left), Some(right)) = (
-            assignment.child_by_field_name("left"),
-            assignment.child_by_field_name("right"),
-        ) else {
-            continue;
-        };
-        if left.kind() != "member_expression" {
-            continue;
-        }
-        let Some(object) = left.child_by_field_name("object") else {
-            continue;
-        };
-        if source.get(object.start_byte()..object.end_byte()) != Some("this") {
-            continue;
-        }
-        let Some(property) = left.child_by_field_name("property") else {
-            continue;
-        };
-        if let Some(field) = source.get(property.start_byte()..property.end_byte()) {
-            values.push((field.to_string(), (right.start_byte(), right.end_byte())));
-        }
-    }
-    values
-}
-
-/// The expression of the first `return` inside a getter body.
-fn returned_value(body: Node<'_>) -> Option<Node<'_>> {
-    let mut stack = vec![body];
-    while let Some(node) = stack.pop() {
-        if node.kind() == "return_statement" {
-            let mut cursor = node.walk();
-            return node.named_children(&mut cursor).next();
-        }
-        let mut cursor = node.walk();
-        stack.extend(node.named_children(&mut cursor));
-    }
-    None
+    let rest = bytes.get(expr_start..end)?;
+    let rel_end = match quote {
+        Quote::Plain => rest.iter().position(|&b| b == closer)?,
+        Quote::Escaped => rest.windows(2).position(|window| window == b"\\\"")?,
+    };
+    Some((
+        expr_start,
+        expr_start + rel_end,
+        expr_start + rel_end + delimiter,
+    ))
 }
 
 /// Blank every inline-template decorator in `source`.
@@ -364,8 +280,9 @@ pub(super) fn blank_component_decorators(source: &str) -> Cow<'_, str> {
     Cow::Owned(String::from_utf8_lossy(&blanked).into_owned())
 }
 
-/// The template literal body of a component decorator, if it has one.
-fn template_body(bytes: &[u8], decorator: (usize, usize)) -> Option<(usize, usize)> {
+/// The template literal body of a component decorator and its delimiter, if
+/// it has one.
+fn template_body(bytes: &[u8], decorator: (usize, usize)) -> Option<((usize, usize), u8)> {
     let mut i = decorator.0;
     while i < decorator.1 {
         let rel = find_bytes(bytes.get(i..decorator.1)?, b"template")?;
@@ -385,14 +302,12 @@ fn template_body(bytes: &[u8], decorator: (usize, usize)) -> Option<(usize, usiz
         let Some(open) = skip_spaces(bytes, colon + 1, decorator.1) else {
             return None;
         };
-        // Both delimiters keep the template's `"` attribute quotes readable;
-        // a double-quoted template escapes them and is therefore not claimed.
         let quote = *bytes.get(open)?;
-        if quote != b'`' && quote != b'\'' {
+        if quote != b'`' && quote != b'\'' && quote != b'"' {
             return None;
         }
         let close = quoted_end(bytes, open, quote)?;
-        return Some((open + 1, close));
+        return Some(((open + 1, close), quote));
     }
     None
 }

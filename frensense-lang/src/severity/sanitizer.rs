@@ -17,7 +17,10 @@ pub enum SanitizerKind {
     Full,
     /// Defeats HTML/XSS injection only.
     HtmlEscape,
-    /// Defeats URL-based attacks only.
+    /// Defeats URL-based attacks and HTML injection: percent-encoding
+    /// escapes `<`, `>`, `"` and `&`, so the value cannot open a tag or an
+    /// attribute. It does not escape `'`, which only matters in a
+    /// single-quoted attribute context the engine does not model as a sink.
     UrlEncode,
     /// Parameterised query - defeats SQL injection only.
     SqlParameterize,
@@ -141,8 +144,17 @@ impl SanitizerKind {
             Self::HtmlEscape => {
                 matches!(role, SinkRole::Xss | SinkRole::Response)
             }
+            // `encodeURIComponent`/`quote_plus`/`percent_encode` all encode
+            // the HTML metacharacters, so an encoded value in an HTML body is
+            // inert: the template-write sinks (`{@html}`, `v-html`,
+            // `[innerHTML]` bypasses) and `res.send` alike. Without the Xss
+            // arm, `{@html encodeURIComponent(req.query.q)}` was reported even
+            // though `%3C` can never open a tag.
             Self::UrlEncode => {
-                matches!(role, SinkRole::Response | SinkRole::Resource)
+                matches!(
+                    role,
+                    SinkRole::Response | SinkRole::Resource | SinkRole::Xss
+                )
             }
             Self::SqlParameterize => label == Some("sql"),
             Self::NoSqlParameterize => label == Some("nosql"),
@@ -170,6 +182,17 @@ mod sanitizer_kind_tests {
         assert!(!kind.defeats_sink(SinkRole::Resource, Some("traversal"), None, &[]));
         // Class scope cannot widen it either.
         assert!(!kind.defeats_sink(SinkRole::Execution, Some("sql"), None, &["*".into()]));
+    }
+
+    /// Percent-encoding escapes the HTML metacharacters, so it clears an XSS
+    /// sink as well as a URL one. It must not clear SQL or a command sink.
+    #[test]
+    fn url_encode_defeats_html_and_url_sinks_only() {
+        let kind = SanitizerKind::UrlEncode;
+        assert!(kind.defeats_sink(SinkRole::Xss, None, Some("vhtml"), &[]));
+        assert!(kind.defeats_sink(SinkRole::Response, None, Some("send"), &[]));
+        assert!(!kind.defeats_sink(SinkRole::Execution, Some("sql"), Some("query"), &[]));
+        assert!(!kind.defeats_sink(SinkRole::Execution, Some("command"), Some("exec"), &[]));
     }
 
     #[test]
