@@ -13,6 +13,8 @@ use std::path::PathBuf;
 const USAGE: &str = "\
 Usage: frensense-bundler [<corpus_dir>] [<output.frc>] [options]
        frensense-bundler lint <corpus_dir> [lint options]   (see `lint --help`)
+       frensense-bundler verify <corpus_dir> <bundle.frc> [--strict]
+       frensense-bundler mine <leads.txt> [--out facts.txt] [--discover-sinks <bundle.frc>]
 
 Options:
   -c, --corpus <dir>   Corpus directory (default: <workspace>/corpus/targets)
@@ -21,6 +23,11 @@ Options:
                        community or custom. Community bundles ship only
                        class- and name-scoped sanitizers and cap policies at
                        Hygiene.
+      --strict         Fail on lint warnings too, not just errors. A family
+                       that teaches nothing fails unless it declares
+                       `expect: none`.
+      --no-lint        Skip the corpus lint. The build then trusts the corpus
+                       and only reports what the gate proved.
   -h, --help           Print this help";
 
 #[derive(Debug)]
@@ -30,6 +37,8 @@ enum Parsed {
         corpus: PathBuf,
         output: PathBuf,
         trust: frensense_bundler::format::BundleTrust,
+        strict: bool,
+        no_lint: bool,
     },
 }
 
@@ -46,6 +55,7 @@ fn parse_args(
     let mut corpus: Option<PathBuf> = None;
     let mut output: Option<PathBuf> = None;
     let mut trust = frensense_bundler::format::BundleTrust::Certified;
+    let (mut strict, mut no_lint) = (false, false);
     let mut it = args.iter().skip(1);
     while let Some(arg) = it.next() {
         match arg.as_str() {
@@ -83,6 +93,8 @@ fn parse_args(
                     }
                 };
             }
+            "--strict" => strict = true,
+            "--no-lint" => no_lint = true,
             other if other.starts_with('-') => {
                 return Err(format!("unknown flag: {other}"));
             }
@@ -101,6 +113,8 @@ fn parse_args(
         corpus: corpus.unwrap_or(default_corpus),
         output: output.unwrap_or(default_output),
         trust,
+        strict,
+        no_lint,
     })
 }
 
@@ -113,7 +127,13 @@ fn main() {
     if args.get(1).map(String::as_str) == Some("lint") {
         std::process::exit(frensense_bundler::lint::cli(&args[2..]));
     }
-    let (corpus_dir, output_path, trust) = match parse_args(
+    if args.get(1).map(String::as_str) == Some("verify") {
+        std::process::exit(frensense_bundler::verify::cli(&args[2..]));
+    }
+    if args.get(1).map(String::as_str) == Some("mine") {
+        std::process::exit(frensense_bundler::mine::cli(&args[2..]));
+    }
+    let (corpus_dir, output_path, trust, strict, no_lint) = match parse_args(
         &args,
         workspace_root.join("corpus").join("targets"),
         workspace_root.join("frensense-corpus.frc"),
@@ -126,13 +146,42 @@ fn main() {
             corpus,
             output,
             trust,
-        }) => (corpus, output, trust),
+            strict,
+            no_lint,
+        }) => (corpus, output, trust, strict, no_lint),
         Err(e) => {
             eprintln!("Error: {e}");
             eprintln!("{USAGE}");
             std::process::exit(2);
         }
     };
+
+    // Lint first: a build is the moment a corpus is certified, so the checks
+    // that say whether the corpus is *sound* - layout, provenance, declared
+    // purpose, teachability - run before any fact is mined. Skipping them is
+    // explicit (`--no-lint`), never implicit.
+    if !no_lint {
+        let options = frensense_bundler::lint::Options {
+            gate: true,
+            ..Default::default()
+        };
+        match frensense_bundler::lint::run(&corpus_dir, &options) {
+            Ok(report) => {
+                let (errors, warnings) = (report.errors(), report.warnings());
+                eprintln!("[facts] lint: {errors} error(s), {warnings} warning(s)");
+                if errors > 0 || (strict && warnings > 0) {
+                    eprintln!(
+                        "[facts] lint failed; fix the corpus, or pass --no-lint to build anyway"
+                    );
+                    std::process::exit(1);
+                }
+            }
+            Err(e) => {
+                eprintln!("[facts] lint: {e}");
+                std::process::exit(1);
+            }
+        }
+    }
 
     if let Err(e) =
         frensense_bundler::run_facts_pipeline_with_trust(&corpus_dir, &output_path, trust)
@@ -260,6 +309,25 @@ mod tests {
         let (d_corpus, d_output) = defaults();
         let err = parse_args(&args(&["a", "b", "c"]), d_corpus, d_output).unwrap_err();
         assert!(err.contains("unexpected extra argument: c"), "{err}");
+    }
+
+    #[test]
+    fn strict_and_no_lint_flags_parse() {
+        let (d_corpus, d_output) = defaults();
+        match parse_args(&args(&["--strict", "--no-lint", "dir"]), d_corpus, d_output)
+            .expect("parse")
+        {
+            Parsed::Paths {
+                corpus,
+                strict,
+                no_lint,
+                ..
+            } => {
+                assert_eq!(corpus, PathBuf::from("dir"));
+                assert!(strict && no_lint);
+            }
+            Parsed::Help => panic!("expected paths, got help"),
+        }
     }
 
     #[test]

@@ -5,8 +5,7 @@
 use std::collections::BTreeSet;
 
 use frensense_engine::analysis::taint::facts::{
-    FactTable, GuardBypassFact, LearnedCheckFact, LearnedFactEntry, MemoryContractFact, PolicyFact,
-    PolicyRequirement, PolicyScope, Provenance, SanitizerFact, SchemaPolicyFact, SinkSignature,
+    GuardBypassFact, LearnedFactEntry, PolicyRequirement, PolicyScope, SchemaPolicyFact,
     WeakCryptoFact,
 };
 use frensense_engine::checks::memory_summary::CapacitySpec;
@@ -24,6 +23,41 @@ pub enum Candidate {
         call: String,
         package: Option<String>,
         dangerous: BTreeSet<usize>,
+        /// Snake-case [`SinkRole`] tag the family's class/CWE implies. Pack
+        /// sanitizers are role-gated, so the gate must replay the sink with the
+        /// role a consumer installs, or it approves facts that only look cut.
+        ///
+        /// [`SinkRole`]: frensense_lang::severity::SinkRole
+        role: String,
+        /// Semantic label slug the class names (`sql`, `command`, ...).
+        label: Option<String>,
+        /// `true` when the family's negative passes tainted data through a
+        /// non-dangerous slot (a bound-parameter channel): the positive's taint
+        /// narrows `dangerous`, and the remaining slots are declared a safe
+        /// binding channel rather than merely ignored.
+        binding_args_safe: bool,
+    },
+    /// Call's result is attacker-controlled: a framework source the built-in
+    /// vocabulary does not know.
+    ///
+    /// Sources are the one fact shape a family cannot express through a sink:
+    /// a positive whose flow the engine missed because it never treated the
+    /// value's producer as input. The gate validates it like any other fact -
+    /// the positive must start alerting and the negative stay quiet, which is
+    /// only true when the call really is where the untrusted value enters.
+    Source {
+        /// Call name or member-access path whose result is tainted.
+        pattern: String,
+        package: Option<String>,
+    },
+    /// Taint survives a transform the baseline loses: a wrapper the engine
+    /// treats as opaque, so a tainted argument never reaches the result.
+    Propagator {
+        call: String,
+        /// Argument slots whose taint flows to the result.
+        input_args: Vec<usize>,
+        /// Whether the result stays tainted when an input is tainted.
+        preserves_taint: bool,
     },
     /// Call sanitizes (guard-style or transform).
     Sanitizer {
@@ -110,12 +144,34 @@ impl Candidate {
                     call,
                     package,
                     dangerous,
+                    binding_args_safe,
+                    ..
                 } => LearnedFactEntry::LanguageSinkSlots {
                     language: lang.to_string(),
                     call: call.clone(),
                     package: package.clone(),
                     dangerous_args: dangerous.clone(),
-                    binding_args_safe: false,
+                    binding_args_safe: *binding_args_safe,
+                },
+                Candidate::Source { pattern, package } => LearnedFactEntry::LanguageSource {
+                    language: lang.to_string(),
+                    pattern: pattern.clone(),
+                    package: package.clone(),
+                },
+                Candidate::Propagator {
+                    call, input_args, ..
+                } => LearnedFactEntry::LanguagePropagator {
+                    language: lang.to_string(),
+                    call: call.clone(),
+                    // The language-keyed wire shape names one slot. A
+                    // multi-slot declaration keeps its full list in the
+                    // unscoped `Propagator` shape; the first slot is the one
+                    // the language table can arm.
+                    tainted_arg: input_args.first().copied(),
+                    // A declared propagator is stated over argument slots; the
+                    // receiver channel stays unchanged (`false` = do not
+                    // block it), which is the constructor/transform shape.
+                    tainted_receiver: false,
                 },
                 Candidate::Sanitizer {
                     call,
@@ -146,11 +202,26 @@ impl Candidate {
                 call,
                 package,
                 dangerous,
+                binding_args_safe,
+                ..
             } => LearnedFactEntry::Sink {
                 call: call.clone(),
                 package: package.clone(),
                 dangerous_args: dangerous.clone(),
-                binding_args_safe: false,
+                binding_args_safe: *binding_args_safe,
+            },
+            Candidate::Source { pattern, package } => LearnedFactEntry::Source {
+                pattern: pattern.clone(),
+                package: package.clone(),
+            },
+            Candidate::Propagator {
+                call,
+                input_args,
+                preserves_taint,
+            } => LearnedFactEntry::Propagator {
+                call: call.clone(),
+                input_args: input_args.clone(),
+                preserves_taint: *preserves_taint,
             },
             Candidate::Sanitizer {
                 call,
@@ -283,227 +354,9 @@ impl Candidate {
     }
 }
 
-/// Apply a candidate to a fact table (for replay).
-pub fn apply_candidate(table: &mut FactTable, c: &Candidate) {
-    match c {
-        Candidate::Sink {
-            call,
-            package,
-            dangerous,
-        } => {
-            let mut sig = if dangerous.is_empty() {
-                SinkSignature::all_args(call)
-            } else {
-                SinkSignature::with_args(call, &dangerous.iter().copied().collect::<Vec<_>>())
-            };
-            sig.package = package.clone();
-            match package {
-                Some(pkg) => {
-                    // Package-scoped sink: install ONLY under (package, call),
-                    // exactly as `LearnedFactEntry::apply_with` publishes it.
-                    // A universal alias here would replay the fact with
-                    // semantics no consumer loads: the gate would approve a
-                    // sink that arms on any receiver, while the shipped
-                    // bundle arms only under a resolved origin. Same rule the
-                    // sanitizer arm below spells out.
-                    table
-                        .scoped_sink_signatures
-                        .insert((pkg.clone(), call.clone()), sig);
-                }
-                None => {
-                    table.sink_signatures.insert(call.clone(), sig);
-                }
-            }
-        }
-        Candidate::Sanitizer {
-            call,
-            package,
-            guard,
-            classes,
-            family: _,
-        } => {
-            let fact = SanitizerFact {
-                call: call.clone(),
-                package: package.clone(),
-                kind: if *guard {
-                    "allowlist".into()
-                } else {
-                    "encode".into()
-                },
-                sanitizes_args: Default::default(),
-                guard_style: *guard,
-            };
-            // The trial table replays exactly the shape a consumer installs:
-            // the fact in its package slot, then re-scoped to the classes the
-            // families proved (`FactTable::scope_sanitizer`). Installing it
-            // unscoped here would let the gate approve a fact that cuts
-            // another class once loaded.
-            match package {
-                Some(pkg) => {
-                    table
-                        .scoped_sanitizer_facts
-                        .insert((pkg.clone(), call.clone()), fact);
-                }
-                None => {
-                    table.sanitizer_facts.insert(call.clone(), fact);
-                }
-            }
-            table.scope_sanitizer(call, package.as_deref(), classes);
-        }
-        Candidate::Check {
-            rule,
-            call,
-            message,
-            unless_guard,
-            unless_range_check,
-            package,
-        } => {
-            // Scoped checks are replayed as package-scoped policies so the
-            // trial scan exercises the exact publish shape.
-            if let Some(pkg) = package {
-                let mut require = Vec::new();
-                if let Some(g) = unless_guard {
-                    require.push(PolicyRequirement::GuardCall { call: g.clone() });
-                }
-                if let Some(ops) = unless_range_check {
-                    require.push(PolicyRequirement::RangeCheck { ops: ops.clone() });
-                }
-                table.policy_facts.push((
-                    PolicyFact {
-                        rule: rule.clone(),
-                        when_call: call.clone(),
-                        require,
-                        scope: PolicyScope::Function,
-                        message: message.clone(),
-                        severity: "warning".into(),
-                        package: Some(pkg.clone()),
-                    },
-                    Provenance::Learned,
-                ));
-            } else {
-                table.learned_checks.push((
-                    LearnedCheckFact {
-                        rule: rule.clone(),
-                        call: call.clone(),
-                        message: message.clone(),
-                        severity: "warning".into(),
-                        unless_guard: unless_guard.clone(),
-                        unless_range_check: unless_range_check.clone(),
-                    },
-                    Provenance::Learned,
-                ));
-            }
-        }
-        Candidate::Policy {
-            rule,
-            call,
-            message,
-            require,
-            scope,
-            package,
-        } => {
-            table.policy_facts.push((
-                PolicyFact {
-                    rule: rule.clone(),
-                    when_call: call.clone(),
-                    require: require.clone(),
-                    scope: *scope,
-                    message: message.clone(),
-                    severity: "warning".into(),
-                    package: package.clone(),
-                },
-                Provenance::Learned,
-            ));
-        }
-        Candidate::MemoryContract {
-            name,
-            returns_fresh,
-            return_capacity,
-            consumes_params,
-        } => {
-            let fact = MemoryContractFact {
-                name: name.clone(),
-                returns_fresh: *returns_fresh,
-                return_capacity: return_capacity.clone(),
-                consumes_params: consumes_params.clone(),
-            };
-            if let Some(existing) = table
-                .memory_contracts
-                .iter_mut()
-                .find(|c| c.name == fact.name)
-            {
-                *existing = fact;
-            } else {
-                table.memory_contracts.push(fact);
-            }
-        }
-        Candidate::WeakCrypto { fact } => {
-            if let Some(existing) = table
-                .weak_crypto_rules
-                .iter_mut()
-                .find(|c| c.rule_id == fact.rule_id && c.call == fact.call)
-            {
-                *existing = fact.clone();
-            } else {
-                table.weak_crypto_rules.push(fact.clone());
-            }
-        }
-        Candidate::GuardBypass { fact } => {
-            for c in &fact.containment_callees {
-                table
-                    .containment_callees
-                    .insert(c.clone(), Provenance::Learned);
-            }
-            for s in &fact.credential_sinks {
-                table
-                    .credential_sinks
-                    .insert(s.clone(), Provenance::Learned);
-            }
-            for p in &fact.credential_params {
-                table
-                    .credential_params
-                    .insert(p.clone(), Provenance::Learned);
-            }
-        }
-        Candidate::SchemaPolicy { fact } => {
-            for b in &fact.builders {
-                table.schema_builders.insert(b.clone(), Provenance::Learned);
-            }
-            for e in &fact.enforcers {
-                table.schema_enforcers.insert(e.clone());
-            }
-            for k in &fact.bound_keywords {
-                table.schema_keywords.insert(k.clone(), Provenance::Learned);
-            }
-        }
-        Candidate::IntegerOverflowRule {
-            rule,
-            wrap_threshold,
-            severity,
-            message,
-            unbounded_product,
-        } => {
-            let fact = frensense_engine::analysis::taint::facts::IntegerOverflowRule {
-                rule_id: rule.clone(),
-                wrap_threshold: *wrap_threshold,
-                severity: severity.clone(),
-                message: message.clone(),
-                unbounded_product: *unbounded_product,
-            };
-            if let Some(existing) = table
-                .integer_overflow_rules
-                .iter_mut()
-                .find(|(r, _)| r.rule_id == fact.rule_id && r.wrap_threshold == fact.wrap_threshold)
-            {
-                *existing = (fact, Provenance::Learned);
-            } else {
-                table
-                    .integer_overflow_rules
-                    .push((fact, Provenance::Learned));
-            }
-        }
-    }
-}
+mod apply;
+
+pub use apply::apply_candidate;
 
 pub fn fact_key(e: &LearnedFactEntry) -> (String, String) {
     match e {

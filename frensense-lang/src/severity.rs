@@ -21,6 +21,10 @@
 
 use serde::{Deserialize, Serialize};
 
+mod sanitizer;
+
+pub use sanitizer::SanitizerKind;
+
 /// Every severity label [`Severity::parse_label`] accepts, highest rank
 /// first.
 ///
@@ -257,6 +261,26 @@ impl SinkRole {
         }
     }
 
+    /// Inverse of [`Self::tag`]: the role a payload or report named.
+    ///
+    /// Bundles carry roles as their stable snake_case tag (positional encoding
+    /// cannot rename a variant safely), so a consumer has to be able to read
+    /// one back. An unknown tag is `None` rather than a guess.
+    #[must_use]
+    pub fn from_tag(tag: &str) -> Option<Self> {
+        Some(match tag {
+            "execution" => Self::Execution,
+            "resource" => Self::Resource,
+            "storage" => Self::Storage,
+            "crypto" => Self::Crypto,
+            "response" => Self::Response,
+            "validation" => Self::Validation,
+            "xss" => Self::Xss,
+            "other" => Self::Other,
+            _ => return None,
+        })
+    }
+
     /// Stable tag for reporting (SARIF properties, CLI JSON).
     #[must_use]
     pub fn tag(&self) -> &'static str {
@@ -304,29 +328,6 @@ pub fn checker_rule_tier(rule: &str) -> RuleTier {
         "cookie_httponly_missing" | "function_complexity" => RuleTier::Hygiene,
         _ => RuleTier::Stable,
     }
-}
-
-/// Sanitizer strength: what kind of injection does this call defeat?
-#[derive(Debug, Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum SanitizerKind {
-    /// Completely removes taint (e.g. numeric coercion: `int(user_input)`).
-    Full,
-    /// Defeats HTML/XSS injection only.
-    HtmlEscape,
-    /// Defeats URL-based attacks only.
-    UrlEncode,
-    /// Parameterised query - defeats SQL injection only.
-    SqlParameterize,
-    /// NoSQL sanitization - defeats NoSQL injection only.
-    NoSqlParameterize,
-    /// Session-store accessor trust: `store.get(token)` returns a
-    /// server-issued session object (undefined for unknown tokens), so
-    /// identity fields read off the result are not attacker-controlled.
-    /// Receiver-aware: only applies when the receiver root is a declared
-    /// session store.
-    SessionTrust,
-    /// Path canonicalization - defeats path traversal only.
-    PathNormalize,
 }
 
 /// The vulnerability class (`bug_classes.json` id) a sink belongs to, from
@@ -427,119 +428,6 @@ pub fn resolved_sink_class(
     sink_name: Option<&str>,
 ) -> Option<&'static str> {
     sink_class(role, label).or_else(|| sink_name.and_then(sink_name_class))
-}
-
-impl SanitizerKind {
-    /// The serialized slug stored on a sanitizer fact.
-    #[must_use]
-    pub fn slug(&self) -> &'static str {
-        match self {
-            Self::Full => "full",
-            Self::HtmlEscape => "html_escape",
-            Self::UrlEncode => "url_encode",
-            Self::SqlParameterize => "sql_parameterize",
-            Self::NoSqlParameterize => "nosql_parameterize",
-            Self::SessionTrust => "session_trust",
-            Self::PathNormalize => "path_normalize",
-        }
-    }
-
-    /// Parse a fact/bundle slug back into a kind.
-    ///
-    /// Accepts the legacy aliases (`encode`, `allowlist`, `generic`) as
-    /// [`SanitizerKind::Full`] and returns `None` for anything unknown, which
-    /// the role-qualified evaluator treats as "no cut".
-    #[must_use]
-    pub fn from_slug(slug: &str) -> Option<Self> {
-        match slug {
-            "full" => Some(Self::Full),
-            // Legacy dialect aliases: `DEFAULT_SANITIZER_KIND` ("encode")
-            // and `ALLOWLIST_SANITIZER_KIND` ("allowlist") are the labels
-            // `FactTable::from_config` and bundle-learned sanitizers emit.
-            // Map them to Full so role-qualified evaluation sees a known
-            // kind instead of falling through to the sink-agnostic path.
-            "encode" | "allowlist" | "generic" => Some(Self::Full),
-            // Anything else is a genuinely unknown slug. The role-
-            // qualified evaluator (`is_sanitizer_effective_for_role`)
-            // treats `None` as "no cut": an unrecognized label must
-            // never silence a sink it was never proven to defeat
-            // (residual #15). Producers that need an opaque full cut
-            // must emit one of the aliases above.
-            "html_escape" => Some(Self::HtmlEscape),
-            "url_encode" => Some(Self::UrlEncode),
-            "sql_parameterize" => Some(Self::SqlParameterize),
-            "nosql_parameterize" => Some(Self::NoSqlParameterize),
-            "session_trust" => Some(Self::SessionTrust),
-            "path_normalize" => Some(Self::PathNormalize),
-            _ => None,
-        }
-    }
-
-    /// Does this sanitizer defeat a sink of `classes`?
-    ///
-    /// An empty scope is the legacy universal fact (built-in table and
-    /// pre-v8 bundles): it keeps the old role/label qualification. A
-    /// non-empty scope is authoritative: the sink's class must be listed
-    /// (or the list must carry `*`), so an `isURL` sanitizer proven for SSRF
-    /// can never clear a command-injection sink.
-    #[must_use]
-    pub fn defeats_classes(&self, role: SinkRole, label: Option<&str>, classes: &[String]) -> bool {
-        if classes.is_empty() {
-            return self.defeats_role_and_label(role, label);
-        }
-        if !self.defeats_role_and_label(role, label) {
-            return false;
-        }
-        if classes.iter().any(|c| c == "*") {
-            return true;
-        }
-        match sink_class(role, label) {
-            Some(class) => classes.iter().any(|c| c == class),
-            None => false,
-        }
-    }
-
-    /// [`Self::defeats_classes`] with a fallback to the class implied by the
-    /// sink's call name. Config-declared sinks carry no vocabulary label, so
-    /// without this a class-scoped fact could never clear them.
-    #[must_use]
-    pub fn defeats_sink(
-        &self,
-        role: SinkRole,
-        label: Option<&str>,
-        sink_name: Option<&str>,
-        classes: &[String],
-    ) -> bool {
-        if classes.is_empty() {
-            return self.defeats_role_and_label(role, label);
-        }
-        if !self.defeats_role_and_label(role, label) {
-            return false;
-        }
-        if classes.iter().any(|c| c == "*") {
-            return true;
-        }
-        resolved_sink_class(role, label, sink_name)
-            .is_some_and(|class| classes.iter().any(|c| c == class))
-    }
-
-    /// Determines whether this sanitizer defeats a sink with the specified role and optional label.
-    #[must_use]
-    pub fn defeats_role_and_label(&self, role: SinkRole, label: Option<&str>) -> bool {
-        match self {
-            Self::Full => true,
-            Self::HtmlEscape => {
-                matches!(role, SinkRole::Xss | SinkRole::Response)
-            }
-            Self::UrlEncode => {
-                matches!(role, SinkRole::Response | SinkRole::Resource)
-            }
-            Self::SqlParameterize => label == Some("sql"),
-            Self::NoSqlParameterize => label == Some("nosql"),
-            Self::SessionTrust => true,
-            Self::PathNormalize => matches!(role, SinkRole::Resource) || label == Some("traversal"),
-        }
-    }
 }
 
 /// Shape classification of a dataflow finding (mirrors the engine's
@@ -838,414 +726,11 @@ pub fn taint_advisory(
         ),
     }
 }
-
 #[cfg(test)]
-mod checker_observation_tests {
-    use super::checker_advisory;
-
-    fn observation(rule: &str, params: &[(&'static str, String)]) -> String {
-        checker_advisory(None, rule, "handler", "a.ts", 7, params).5
-    }
-
-    #[test]
-    fn weak_hash_selector_shape_renders_selected_primitive() {
-        let obs = observation(
-            "weak_hash",
-            &[("callee", "createHash".into()), ("sel", "md5".into())],
-        );
-        assert_eq!(
-            obs,
-            "Weak hash primitive 'md5' selected by `createHash`, not acceptable \
-             for passwords or security-sensitive digests (use bcrypt/argon2/scrypt \
-             or SHA-256+)"
-        );
-    }
-
-    #[test]
-    fn weak_hash_bare_shape_renders_bare_call() {
-        let obs = observation("weak_hash", &[("callee", "md5".into())]);
-        assert_eq!(
-            obs,
-            "Weak hash function `md5`, not acceptable for passwords or \
-             security-sensitive digests (use bcrypt/argon2/scrypt or SHA-256+)"
-        );
-    }
-
-    #[test]
-    fn weak_hash_wrapper_and_key_size_render_params() {
-        let wrapper = observation("weak_hash_wrapper", &[("path", "vault.hash".into())]);
-        assert_eq!(
-            wrapper,
-            "Password hashing routed through opaque wrapper `vault.hash`, verify it \
-             uses bcrypt/argon2/scrypt, not MD5/SHA-1"
-        );
-        let key = observation(
-            "weak_rsa_key_size",
-            &[
-                ("callee", "generateKey".into()),
-                ("min_bits", "128".into()),
-                ("kind", "symmetric keys".into()),
-            ],
-        );
-        assert_eq!(
-            key,
-            "Weak key size passed to `generateKey`: provably below 128 bits \
-             (use >= 128 bits for symmetric keys)"
-        );
-    }
-
-    #[test]
-    fn insecure_config_selector_renders_literal() {
-        let obs = observation(
-            "insecure_jwt_algorithm",
-            &[("callee", "jwt".into()), ("sel", "none".into())],
-        );
-        assert_eq!(
-            obs,
-            "Insecure configuration: `jwt` called with insecure selector 'none'"
-        );
-    }
-
-    #[test]
-    fn unknown_rule_ids_fall_back_to_generic_observation_with_params() {
-        let obs = observation(
-            "learned_md5_policy",
-            &[("callee", "createHash".into()), ("sel", "md5".into())],
-        );
-        assert_eq!(
-            obs,
-            "learned_md5_policy violated in `handler` at a.ts:7 \
-             (callee=createHash, sel=md5)."
-        );
-    }
-
-    #[test]
-    fn guard_rules_render_verbatim_prose() {
-        let seg = &[("seg", "includes".into())];
-        assert_eq!(
-            observation(crate::rules::SUBSTRING_ALLOWLIST_GUARD, seg),
-            "Allowlist validation uses substring containment `includes`, bypassable by \
-             embedding an allowed URL inside an attacker host \
-             (`https://evil.com?https://allowed`). Use exact-match or \
-             parse-and-compare-origin instead."
-        );
-        assert_eq!(
-            observation(
-                crate::rules::CREDENTIAL_KDF_POLICY,
-                &[("seg", "hash".into())]
-            ),
-            "Credential `hash` call receives a plaintext password, password storage \
-             must use a memory-hard KDF (bcrypt/argon2/scrypt), not a fast digest \
-             wrapper."
-        );
-        assert_eq!(
-            observation(crate::rules::ALLOWLIST_DEFINITION_BYPASSABLE, &[]),
-            "Allowlist `handler` is enforced by substring containment elsewhere in \
-             the program, any URL embedding one of these entries passes the guard \
-             (`https://evil.com?https://allowed`). Enforce origin-exact matching at \
-             the guard."
-        );
-    }
-
-    #[test]
-    fn memory_safety_templates_render_params() {
-        let name = &[("name", "p".into())];
-        assert_eq!(
-            observation(crate::rules::USE_AFTER_FREE, name),
-            "`p` is used after the memory it points to was freed \
-             (free-then-use). Remove the use or the free."
-        );
-        assert_eq!(
-            observation(crate::rules::DOUBLE_FREE, name),
-            "`p` is freed twice (double-free). Remove the second \
-             free or null the pointer after the first."
-        );
-        assert_eq!(
-            observation(crate::rules::UNINITIALIZED_FREE, name),
-            "`p` is freed without guaranteed initialization \
-             (uninitialized pointer free). Initialize before use."
-        );
-        let leak = &[("alloc", "p".into())];
-        assert_eq!(
-            observation(crate::rules::MEMORY_LEAK, leak),
-            "Memory leak: `p` result in `handler` is never released, \
-             returned, or stored before the function returns"
-        );
-    }
-
-    #[test]
-    fn out_of_bounds_templates_pick_shape_by_params() {
-        let index = &[
-            ("index", "[0, 3]".into()),
-            ("buffer", "data".into()),
-            ("capacity", "[0, 7]".into()),
-        ];
-        assert_eq!(
-            observation(crate::rules::OUT_OF_BOUNDS_ACCESS, index),
-            "Out-of-bounds access: index [0, 3] for buffer `data` is negative"
-        );
-        assert_eq!(
-            observation(crate::rules::BUFFER_OVERFLOW, index),
-            "Buffer overflow: index [0, 3] exceeds buffer `data` capacity [0, 7]"
-        );
-        assert_eq!(
-            observation(crate::rules::OUT_OF_BOUNDS_READ, index),
-            "Out-of-bounds read: index [0, 3] exceeds buffer `data` capacity [0, 7]"
-        );
-        let size = &[
-            ("size", "[0, 63]".into()),
-            ("buffer", "dst".into()),
-            ("capacity", "[0, 7]".into()),
-        ];
-        assert_eq!(
-            observation(crate::rules::BUFFER_OVERFLOW, size),
-            "Buffer overflow: write size [0, 63] exceeds destination buffer `dst` \
-             capacity [0, 7]"
-        );
-        assert_eq!(
-            observation(crate::rules::OUT_OF_BOUNDS_READ, size),
-            "Out-of-bounds read: read size [0, 63] exceeds source buffer `dst` \
-             capacity [0, 7]"
-        );
-    }
-
-    #[test]
-    fn integer_overflow_and_schema_templates_render_params() {
-        let ovf = &[
-            ("message", "Allocation size overflow".into()),
-            ("lhs", "count".into()),
-            ("al", "0".into()),
-            ("ah", "8".into()),
-            ("rhs", "size".into()),
-            ("bl", "0".into()),
-            ("bh", "9223372036854775807".into()),
-            ("threshold", "18446744073709551615".into()),
-            ("allocator", "buf".into()),
-        ];
-        assert_eq!(
-            observation(crate::rules::INTEGER_OVERFLOW_ALLOC, ovf),
-            "Allocation size overflow: `count` (0..8) * `size` (0..9223372036854775807) \
-             can wrap past 18446744073709551615, undersizing the `buf` result"
-        );
-        assert_eq!(
-            observation(
-                crate::rules::UNBOUNDED_NUMBER_SCHEMA,
-                &[("text", "maximum 10 percent".into())]
-            ),
-            "Schema declares a numeric policy in prose (`maximum 10 percent`) but the \
-             builder chain applies no `.max()`/`.min()` enforcement, the declared bound \
-             is decorative. Add the constraint to the schema and validate in the handler."
-        );
-    }
-
-    #[test]
-    fn registry_rules_keep_their_advisory_and_use_generic_observation() {
-        let path = std::path::Path::new("a.c");
-        let spec = crate::spec_for_path(path);
-        let (level, title, _, _, _, obs) =
-            checker_advisory(spec, crate::rules::BUFFER_OVERFLOW, "f", "a.c", 3, &[]);
-        assert_eq!(level, super::Severity::Critical);
-        assert_eq!(title, "Memory safety violation: buffer_overflow (f)");
-        assert_eq!(obs, "buffer_overflow violated in `f` at a.c:3.");
-    }
-}
-
+mod checker_observation_tests;
 #[cfg(test)]
-mod cwe_mapping_tests {
-    use super::{checker_rule_cwe, taint_cwe, SinkRole};
-
-    /// A cookie finding must be attributable: Secure and HttpOnly are
-    /// different weaknesses and carry different CWEs.
-    #[test]
-    fn cookie_rules_carry_distinct_cwes() {
-        assert_eq!(checker_rule_cwe("cookie_secure_missing"), Some("CWE-614"));
-        assert_eq!(
-            checker_rule_cwe("cookie_httponly_missing"),
-            Some("CWE-1004")
-        );
-    }
-
-    #[test]
-    fn taint_role_and_label_pin_the_cwe() {
-        assert_eq!(taint_cwe(SinkRole::Xss, None), Some("CWE-79"));
-        assert_eq!(taint_cwe(SinkRole::Execution, Some("sql")), Some("CWE-89"));
-        assert_eq!(
-            taint_cwe(SinkRole::Execution, Some("command")),
-            Some("CWE-78")
-        );
-        assert_eq!(
-            taint_cwe(SinkRole::Execution, Some("deserialize")),
-            Some("CWE-502")
-        );
-        assert_eq!(
-            taint_cwe(SinkRole::Resource, Some("traversal")),
-            Some("CWE-22")
-        );
-        assert_eq!(
-            taint_cwe(SinkRole::Response, Some("redirect")),
-            Some("CWE-601")
-        );
-    }
-
-    /// Unlabeled sinks never ship without a CWE: they resolve to the broad
-    /// parent class (CWE-74 injection for execution sinks, CWE-20 improper
-    /// input validation otherwise) instead of guessing a specific child
-    /// class. Both are fallback cards, so such findings are not reported at
-    /// all (see `crate::policy::reports_finding`).
-    #[test]
-    fn unlabeled_roles_resolve_to_broad_parent_cwe() {
-        assert_eq!(taint_cwe(SinkRole::Execution, None), Some("CWE-74"));
-        assert_eq!(taint_cwe(SinkRole::Resource, None), Some("CWE-20"));
-        assert_eq!(taint_cwe(SinkRole::Storage, None), Some("CWE-20"));
-        assert_eq!(taint_cwe(SinkRole::Validation, None), Some("CWE-20"));
-        assert_eq!(taint_cwe(SinkRole::Other, None), Some("CWE-20"));
-    }
-
-    #[test]
-    fn checker_rules_map_to_their_canonical_cwe() {
-        assert_eq!(checker_rule_cwe("weak_hash"), Some("CWE-328"));
-        assert_eq!(
-            checker_rule_cwe(crate::rules::WEAK_HASH_WRAPPER),
-            Some("CWE-328")
-        );
-        assert_eq!(
-            checker_rule_cwe(crate::rules::USE_AFTER_FREE),
-            Some("CWE-416")
-        );
-        assert_eq!(checker_rule_cwe(crate::rules::MEMORY_LEAK), Some("CWE-401"));
-        assert_eq!(
-            checker_rule_cwe("policy_custom_rule"),
-            None,
-            "learned rules take their CWE from the bundle pattern overlay"
-        );
-    }
-}
-
+mod cwe_mapping_tests;
 #[cfg(test)]
-mod tier_profile_tests {
-    use super::*;
-
-    #[test]
-    fn checker_rule_tier_mapping() {
-        assert_eq!(
-            checker_rule_tier("cookie_httponly_missing"),
-            RuleTier::Hygiene
-        );
-        assert_eq!(checker_rule_tier("cookie_secure_missing"), RuleTier::Stable);
-        assert_eq!(
-            checker_rule_tier(crate::rules::USE_AFTER_FREE),
-            RuleTier::Stable
-        );
-    }
-
-    #[test]
-    fn profile_includes_tier_coverage() {
-        let def = Profile::Default;
-        assert!(def.includes_tier(RuleTier::Stable));
-        assert!(!def.includes_tier(RuleTier::Beta));
-        assert!(!def.includes_tier(RuleTier::Experimental));
-        assert!(!def.includes_tier(RuleTier::Hygiene));
-
-        let rec = Profile::Recommended;
-        assert!(rec.includes_tier(RuleTier::Stable));
-        assert!(rec.includes_tier(RuleTier::Beta));
-        assert!(!rec.includes_tier(RuleTier::Experimental));
-        assert!(!rec.includes_tier(RuleTier::Hygiene));
-
-        let strict = Profile::Strict;
-        assert!(strict.includes_tier(RuleTier::Stable));
-        assert!(strict.includes_tier(RuleTier::Beta));
-        assert!(strict.includes_tier(RuleTier::Experimental));
-        assert!(strict.includes_tier(RuleTier::Hygiene));
-    }
-
-    #[test]
-    fn profile_parse_and_str() {
-        assert_eq!(Profile::parse("default").unwrap(), Profile::Default);
-        assert_eq!(Profile::parse("RECOMMENDED").unwrap(), Profile::Recommended);
-        assert_eq!(Profile::parse("strict").unwrap(), Profile::Strict);
-        assert!(Profile::parse("unknown").is_err());
-
-        assert_eq!(Profile::Default.as_str(), "default");
-        assert_eq!(Profile::Recommended.as_str(), "recommended");
-        assert_eq!(Profile::Strict.as_str(), "strict");
-    }
-
-    #[test]
-    fn tier_parse_and_str() {
-        assert_eq!(RuleTier::parse("stable"), Some(RuleTier::Stable));
-        assert_eq!(RuleTier::parse("BETA"), Some(RuleTier::Beta));
-        assert_eq!(
-            RuleTier::parse("experimental"),
-            Some(RuleTier::Experimental)
-        );
-        assert_eq!(RuleTier::parse("hygiene"), Some(RuleTier::Hygiene));
-        assert_eq!(RuleTier::parse("other"), None);
-
-        assert_eq!(RuleTier::Stable.as_str(), "stable");
-        assert_eq!(RuleTier::Beta.as_str(), "beta");
-        assert_eq!(RuleTier::Experimental.as_str(), "experimental");
-        assert_eq!(RuleTier::Hygiene.as_str(), "hygiene");
-
-        assert_eq!(RuleTier::Stable.required_profile(), "default");
-        assert_eq!(RuleTier::Beta.required_profile(), "recommended");
-        assert_eq!(RuleTier::Experimental.required_profile(), "strict");
-        assert_eq!(RuleTier::Hygiene.required_profile(), "strict");
-    }
-}
-
+mod severity_label_tests;
 #[cfg(test)]
-mod severity_label_tests {
-    use super::{Severity, SEVERITY_LABELS};
-
-    /// The shared vocabulary is exactly six labels: every one parses, and the
-    /// table and the parser can never disagree.
-    #[test]
-    fn every_published_label_parses() {
-        assert_eq!(SEVERITY_LABELS.len(), 6);
-        for label in SEVERITY_LABELS {
-            assert!(
-                Severity::parse_label(label).is_some(),
-                "published label `{label}` must parse"
-            );
-        }
-    }
-
-    #[test]
-    fn labels_map_onto_the_three_tier_ladder() {
-        let expected = [
-            ("critical", Severity::Critical),
-            ("high", Severity::Warning),
-            ("medium", Severity::Warning),
-            ("warning", Severity::Warning),
-            ("low", Severity::Info),
-            ("info", Severity::Info),
-        ];
-        for (label, tier) in expected {
-            assert_eq!(Severity::parse_label(label), Some(tier), "label `{label}`");
-        }
-    }
-
-    #[test]
-    fn parsing_is_case_and_whitespace_tolerant() {
-        assert_eq!(
-            Severity::parse_label(" Critical "),
-            Some(Severity::Critical)
-        );
-        assert_eq!(Severity::parse_label("HIGH"), Some(Severity::Warning));
-        assert_eq!(Severity::parse_label("\tLow\n"), Some(Severity::Info));
-    }
-
-    /// Unknown input is rejected rather than silently mapped to a tier:
-    /// callers decide whether that is an error or a documented fallback.
-    #[test]
-    fn unknown_labels_return_none_and_parse_falls_back_to_info() {
-        assert_eq!(Severity::parse_label("bogus"), None);
-        assert_eq!(Severity::parse_label(""), None);
-        assert_eq!(Severity::parse_label("severity"), None);
-        assert_eq!(Severity::parse("bogus"), Severity::Info);
-        assert_eq!(Severity::parse("HIGH"), Severity::Warning);
-        // Surrounding whitespace is not an unknown label.
-        assert_eq!(Severity::parse_label(" warning "), Some(Severity::Warning));
-    }
-}
+mod tier_profile_tests;

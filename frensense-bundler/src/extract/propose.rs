@@ -9,7 +9,7 @@ use frensense_engine::analysis::taint::facts::{
     FactTable, GuardBypassFact, PolicyRequirement, PolicyScope, SchemaPolicyFact, WeakCryptoFact,
 };
 use frensense_engine::checks::memory_summary::MemorySummaryRegistry;
-use frensense_engine::ir::function::{FunctionIR, Instruction, Operand, Terminator, VarId};
+use frensense_engine::ir::function::{Instruction, Operand, VarId};
 
 use super::call_analysis::{
     collect_calls, cross_function_helper, extract_call_arg_literals,
@@ -180,6 +180,45 @@ pub fn propose_with_trace(
         });
     }
 
+    // Declared sources/propagators. A framework source is knowledge no delta
+    // can derive reliably - the positive is silent precisely because the
+    // engine never treated the value as input - so the family states it and the
+    // gate proves it. Same for a transform that is opaque to the engine.
+    for pattern in &family.metadata.sources {
+        if builtin.source_patterns().any(|p| p == pattern) {
+            notes.push(format!(
+                "source `{pattern}` not proposed: already a built-in source"
+            ));
+            continue;
+        }
+        notes.push(format!(
+            "source candidate: `{pattern}` (declared by `source:`)"
+        ));
+        candidates.push(Candidate::Source {
+            pattern: pattern.clone(),
+            package: package_for_call(family, pattern, false),
+        });
+    }
+    for (call, slots) in &family.metadata.propagators {
+        notes.push(format!(
+            "propagator candidate: `{call}` slots {} (declared by `propagator:`)",
+            if slots.is_empty() {
+                "(none: not a barrier)".to_string()
+            } else {
+                slots
+                    .iter()
+                    .map(usize::to_string)
+                    .collect::<Vec<_>>()
+                    .join(",")
+            }
+        ));
+        candidates.push(Candidate::Propagator {
+            call: call.clone(),
+            input_args: slots.clone(),
+            preserves_taint: true,
+        });
+    }
+
     // Calls in positives that no table knows and no candidate yet -> sink
     // proposals (validated by replay).
     if !pos_alerts {
@@ -216,11 +255,40 @@ pub fn propose_with_trace(
             notes.push(format!(
                 "sink candidate: `{call}` (unknown to every built-in table)"
             ));
-            candidates.push(Candidate::Sink {
+            // The family's declared class/CWE is what makes the sink
+            // reportable and what lets a pack sanitizer cut it (a `role: Other`
+            // sink is cut by nothing).
+            let (role, label) = super::sink_role_for_metadata(&family.metadata)
+                .unwrap_or_else(|| ("other".to_string(), None));
+            let base = Candidate::Sink {
                 call: call.clone(),
                 package,
-                dangerous: BTreeSet::new(), // all args; replay validates
-            });
+                dangerous: BTreeSet::new(),
+                role,
+                label,
+                binding_args_safe: false,
+            };
+            // Slots come from the family's own evidence, not from the arity of
+            // the call: the positive shows which argument carries the taint.
+            // Left at all-arguments, a negative that passes tainted data
+            // through a bound-parameter channel alerts under the candidate and
+            // the gate rejects the fact the family exists to teach.
+            let (dangerous, binding_args_safe) = narrow_sink(family, config, builtin, &base);
+            let candidate = sink_with_slots(&base, dangerous, binding_args_safe);
+            notes.push(format!(
+                "sink candidate `{call}`: dangerous slots {}, binding-safe={binding_args_safe}",
+                match &candidate {
+                    Candidate::Sink { dangerous, .. } if dangerous.is_empty() =>
+                        "all (no slot separated on its own)".to_string(),
+                    Candidate::Sink { dangerous, .. } => dangerous
+                        .iter()
+                        .map(usize::to_string)
+                        .collect::<Vec<_>>()
+                        .join(","),
+                    _ => String::new(),
+                }
+            ));
+            candidates.push(candidate);
         }
     } else {
         notes.push(
@@ -535,6 +603,102 @@ pub fn propose_with_trace(
         }
     }
 
+    // Source inference from shape: a silent positive whose tainted value is
+    // *produced* by an unknown call and consumed by a call the tables already
+    // treat as a sink. That is the one delta in which the missing knowledge is
+    // the value's origin rather than the sink: the engine has a sink to report
+    // and still finds nothing, because it never considered the argument
+    // tainted. Proposals stay hypotheses - the replay gate rejects any call
+    // that does not make the family separate.
+    if !pos_alerts && !pos_irs.is_empty() {
+        let mut producers: rustc_hash::FxHashMap<VarId, String> = Default::default();
+        for ir in &pos_irs {
+            for b in ir.blocks.values() {
+                for instr in &b.instructions {
+                    if let Some((callee, Some(dest))) = call_and_dest(ir, instr) {
+                        producers.insert(dest, callee);
+                    }
+                }
+            }
+            // Taint rarely reaches the sink argument as the call's own
+            // result: `os.system("echo " + c)` consumes a concatenation.
+            // Propagate the producer through the instructions that preserve
+            // a value (assign, unary/binary op, cast, await) so the source is
+            // the call the value came from, not the temporary.
+            for _ in 0..8 {
+                let mut grew = false;
+                for b in ir.blocks.values() {
+                    for instr in &b.instructions {
+                        let Some(dest) = value_dest(instr) else {
+                            continue;
+                        };
+                        if producers.contains_key(&dest) {
+                            continue;
+                        }
+                        if let Some(name) = operand_vars(instr)
+                            .into_iter()
+                            .find_map(|v| producers.get(&v).cloned())
+                        {
+                            producers.insert(dest, name);
+                            grew = true;
+                        }
+                    }
+                }
+                if !grew {
+                    break;
+                }
+            }
+        }
+        let mut seen: BTreeSet<String> = BTreeSet::new();
+        for ir in &pos_irs {
+            for b in ir.blocks.values() {
+                for instr in &b.instructions {
+                    let (callee, _) = match call_and_dest(ir, instr) {
+                        Some(pair) => pair,
+                        None => continue,
+                    };
+                    let seg = callee.rsplit('.').next().unwrap_or(&callee);
+                    // Only a consumer the tables already flag can explain
+                    // "the sink is known but the positive is silent".
+                    if builtin.sink_signature(seg).is_none() {
+                        continue;
+                    }
+                    let args = match instr {
+                        Instruction::CallStatic { args, .. }
+                        | Instruction::CallVirtual { args, .. } => args,
+                        _ => continue,
+                    };
+                    for arg in args {
+                        let Operand::Var(v) = arg else { continue };
+                        let Some(producer) = producers.get(v) else {
+                            continue;
+                        };
+                        let pseg = producer.rsplit('.').next().unwrap_or(producer);
+                        if builtin.sink_signature(pseg).is_some()
+                            || builtin.sanitizer_fact(pseg).is_some()
+                        {
+                            continue;
+                        }
+                        if !looks_taint_relevant(pseg) {
+                            continue;
+                        }
+                        if !seen.insert(producer.clone()) {
+                            continue;
+                        }
+                        notes.push(format!(
+                            "source candidate: `{producer}` (produces an argument `{callee}` \
+                             already treats as a sink, and the positive is silent)"
+                        ));
+                        candidates.push(Candidate::Source {
+                            pattern: producer.clone(),
+                            package: package_for_call(family, producer, false),
+                        });
+                    }
+                }
+            }
+        }
+    }
+
     // Non-taint policy proposals: argument literal constraints & weak crypto
     let pos_arg_literals = if policy_authored {
         extract_call_arg_literals(&pos_irs)
@@ -608,39 +772,45 @@ pub fn propose_with_trace(
         }
     }
 
-    // Weak crypto: bare calls in positives not present in negatives
-    for call in pos_calls.keys() {
-        if !neg_calls.contains_key(call) {
-            let cl = call.to_ascii_lowercase();
-            if cl.contains("hash")
-                || cl.contains("crypto")
-                || cl.contains("md5")
-                || cl.contains("sha1")
-                || cl.contains("des")
-                || cl.contains("rc4")
-                || cl.contains("cipher")
-            {
-                candidates.push(Candidate::WeakCrypto {
-                    fact: WeakCryptoFact {
-                        rule_id: format!("learned_weak_crypto_{call}"),
-                        call: call.clone(),
-                        selector_slot: None,
-                        weak_selectors: vec![],
-                        severity: family
-                            .metadata
-                            .severity
-                            .as_deref()
-                            .unwrap_or("warning")
-                            .to_ascii_lowercase(),
-                        message: family
-                            .metadata
-                            .observation
-                            .clone()
-                            .unwrap_or_else(|| format!("Weak cryptography call `{call}`")),
-                    },
-                });
-            }
+    // Weak crypto: taught only from a call the family declares
+    // (`[frensense] weak-call:`), or from a selector literal above.
+    //
+    // The call's name is not evidence. `acme_crypto.fast_hash(blob)` is a
+    // cache key, and publishing `fast_hash` as weak cryptography from the
+    // substring "hash" reported every benign use of it. The algorithm lives in
+    // the family's knowledge or in a literal selector, never in the identifier.
+    for call in &family.metadata.weak_calls {
+        let present = pos_calls
+            .keys()
+            .any(|c| c == call || c.rsplit('.').next() == Some(call.as_str()));
+        if !present {
+            notes.push(format!(
+                "weak-crypto `{call}` not proposed: declared, but no positive calls it"
+            ));
+            continue;
         }
+        notes.push(format!(
+            "weak-crypto candidate: `{call}` (declared by `weak-call:`)"
+        ));
+        candidates.push(Candidate::WeakCrypto {
+            fact: WeakCryptoFact {
+                rule_id: format!("learned_weak_crypto_{call}"),
+                call: call.clone(),
+                selector_slot: None,
+                weak_selectors: vec![],
+                severity: family
+                    .metadata
+                    .severity
+                    .as_deref()
+                    .unwrap_or("warning")
+                    .to_ascii_lowercase(),
+                message: family
+                    .metadata
+                    .observation
+                    .clone()
+                    .unwrap_or_else(|| format!("Weak cryptography call `{call}`")),
+            },
+        });
     }
 
     // Guard bypass: containment callees
@@ -913,290 +1083,8 @@ pub fn propose_with_trace(
     (candidates, notes)
 }
 
-/// The `(trigger, guard)` pair a policy/check candidate suppresses by, if any.
-fn candidate_guard(c: &Candidate) -> Option<(String, String)> {
-    match c {
-        Candidate::Policy { call, require, .. } => {
-            for r in require {
-                if let PolicyRequirement::GuardCall { call: guard } = r {
-                    return Some((call.clone(), guard.clone()));
-                }
-            }
-            None
-        }
-        Candidate::Check {
-            call, unless_guard, ..
-        } => unless_guard.as_ref().map(|g| (call.clone(), g.clone())),
-        _ => None,
-    }
-}
+mod helpers;
 
-/// Grounding test: does the guard call produce a value that reaches the
-/// trigger call's argument vars in at least one of `irs`? Forward def-use
-/// BFS from the guard's produced values over
-/// `Assign`/`BinaryOp`/`UnaryOp`/`Cast`/`Await`/call-arg passes and
-/// `StoreField{src}` (a stored value reaches its base object, which is how
-/// `where: { lt: new Date() }` connects the `Date` result to the config
-/// argument). Bounded (visited set + hop cap) - a proposal filter, not an
-/// analysis pass.
-fn guard_feeds_trigger_args(irs: &[FunctionIR], guard_seg: &str, trigger_seg: &str) -> bool {
-    for ir in irs {
-        let mut guard_values: Vec<VarId> = Vec::new();
-        let mut trigger_arg_vars: rustc_hash::FxHashSet<VarId> = Default::default();
+use helpers::*;
 
-        for b in ir.blocks.values() {
-            for instr in &b.instructions {
-                let (callee, dest, args) = match instr {
-                    Instruction::CallStatic {
-                        func, dest, args, ..
-                    } => (func.rsplit('.').next().unwrap_or(func), dest.as_ref(), args),
-                    Instruction::CallVirtual {
-                        method, dest, args, ..
-                    } => (
-                        method.rsplit('.').next().unwrap_or(method),
-                        dest.as_ref(),
-                        args,
-                    ),
-                    _ => continue,
-                };
-                if callee == trigger_seg {
-                    push_all_arg_vars(&mut trigger_arg_vars, args);
-                }
-                if callee == guard_seg {
-                    guard_values.extend(dest.iter().map(|d| *d));
-                }
-            }
-        }
-        if guard_values.is_empty() || trigger_arg_vars.is_empty() {
-            continue;
-        }
-
-        let mut seen: rustc_hash::FxHashSet<VarId> = Default::default();
-        let mut frontier = guard_values;
-        for _ in 0..64 {
-            let mut next = Vec::new();
-            for v in frontier.drain(..) {
-                if trigger_arg_vars.contains(&v) {
-                    return true;
-                }
-                // Control-flow guard: the guard's value gates whether the
-                // trigger executes (feeds a branch/switch condition) even
-                // though it never reaches the trigger's argument list
-                // (`if (!verify_admin_permission(...)) return;`). This is a
-                // legitimate discriminator, not a coincidental guard.
-                for b in ir.blocks.values() {
-                    let cond_is_v = match &b.terminator {
-                        Terminator::Branch { cond, .. } => {
-                            matches!(cond, Operand::Var(x) if *x == v)
-                        }
-                        Terminator::Switch { cond, .. } => {
-                            matches!(cond, Operand::Var(x) if *x == v)
-                        }
-                        _ => false,
-                    };
-                    if cond_is_v {
-                        return true;
-                    }
-                }
-                for b in ir.blocks.values() {
-                    for instr in &b.instructions {
-                        if !operand_in_instr(instr, v) {
-                            continue;
-                        }
-                        match instr {
-                            Instruction::Assign { dest, .. }
-                            | Instruction::BinaryOp { dest, .. }
-                            | Instruction::UnaryOp { dest, .. }
-                            | Instruction::Cast { dest, .. }
-                            | Instruction::Await { dest, .. }
-                            | Instruction::ExtractValue { dest, .. } => {
-                                if seen.insert(*dest) {
-                                    next.push(*dest);
-                                }
-                            }
-                            Instruction::CallStatic { dest, .. }
-                            | Instruction::CallVirtual { dest, .. }
-                            | Instruction::CallPointer { dest, .. } => {
-                                if let Some(d) = dest {
-                                    if seen.insert(*d) {
-                                        next.push(*d);
-                                    }
-                                }
-                            }
-                            // value reaches the object it is stored into
-                            Instruction::StoreField { base, .. }
-                            | Instruction::StoreElement { base, .. } => {
-                                if seen.insert(*base) {
-                                    next.push(*base);
-                                }
-                            }
-                            _ => {}
-                        }
-                    }
-                }
-            }
-            if next.is_empty() {
-                break;
-            }
-            frontier = next;
-        }
-    }
-    false
-}
-
-/// True when `v` appears in any operand position of `instr`.
-fn operand_in_instr(instr: &Instruction, v: VarId) -> bool {
-    let eq = |op: &Operand| matches!(op, Operand::Var(x) if *x == v);
-    match instr {
-        Instruction::Assign { src, .. }
-        | Instruction::Cast { src, .. }
-        | Instruction::UnaryOp { src, .. } => eq(src),
-        Instruction::BinaryOp { lhs, rhs, .. } => eq(lhs) || eq(rhs),
-        Instruction::LoadField { base, .. } => *base == v,
-        Instruction::StoreField { base, src, .. } => *base == v || eq(src),
-        Instruction::LoadElement { base, index, .. } => *base == v || eq(index),
-        Instruction::StoreElement {
-            base, index, src, ..
-        } => *base == v || eq(index) || eq(src),
-        Instruction::CallStatic { args, .. } => args.iter().any(eq),
-        Instruction::CallVirtual { receiver, args, .. } => eq(receiver) || args.iter().any(eq),
-        Instruction::CallPointer { func_ptr, args, .. } => eq(func_ptr) || args.iter().any(eq),
-        Instruction::AddressOf { src, .. } => *src == v,
-        Instruction::Dereference { ptr, .. } => eq(ptr),
-        Instruction::ExtractValue { tuple, .. } => eq(tuple),
-        Instruction::Await { promise, .. } => eq(promise),
-        Instruction::Yield { src, .. } => src.as_ref().is_some_and(eq),
-        _ => false,
-    }
-}
-
-fn push_all_arg_vars(out: &mut rustc_hash::FxHashSet<VarId>, args: &[Operand]) {
-    for op in args {
-        if let Operand::Var(v) = op {
-            out.insert(*v);
-        }
-    }
-}
-
-/// Compact `kind:name` list of candidates, for the proposal trace.
-fn candidate_keys(candidates: &[Candidate]) -> String {
-    if candidates.is_empty() {
-        return "(none)".to_string();
-    }
-    candidates
-        .iter()
-        .map(|c| match c {
-            Candidate::Sink { call, package, .. } => match package {
-                Some(p) => format!("sink:{p}:{call}"),
-                None => format!("sink:{call}"),
-            },
-            Candidate::Sanitizer {
-                call,
-                package,
-                guard,
-                ..
-            } => {
-                let g = if *guard { "guard" } else { "fn" };
-                match package {
-                    Some(p) => format!("san:{p}:{call}:{g}"),
-                    None => format!("san:{call}:{g}"),
-                }
-            }
-            Candidate::Check { rule, call, .. } => format!("check:{rule}:{call}"),
-            Candidate::Policy { rule, call, .. } => format!("policy:{rule}:{call}"),
-            Candidate::MemoryContract { name, .. } => format!("mem:{name}"),
-            Candidate::IntegerOverflowRule { rule, .. } => format!("io_rule:{rule}"),
-            _ => "candidate".to_string(),
-        })
-        .collect::<Vec<_>>()
-        .join(", ")
-}
-
-/// Mirrors the engine's import normalization (`graph/module.rs`): a
-/// `node:` builtin keeps only its bare name, so a check/sink policy scoped
-/// to `node:crypto` can match the engine's stored import token.
-pub(crate) fn normalize_pkg(pkg: &str) -> &str {
-    pkg.strip_prefix("node:").unwrap_or(pkg)
-}
-
-fn package_for_call(family: &Family, call: &str, is_negative: bool) -> Option<String> {
-    // The order mirrors the engine's token model: collect the import
-    // tokens the family's files actually ship, then resolve the call's
-    // package to one of them. The engine's package filter compares the
-    // fact's token to its import map exactly, so a published fact must
-    // carry a token that appears verbatim in the scanned files (declared
-    // aliases like `package: prisma` for `@prisma/client` otherwise drop
-    // their whole fact at the replay gate as "positive never alerts").
-    let mut import_pkgs: Vec<String> = Vec::new();
-    for files in [
-        if is_negative {
-            family.negatives.iter()
-        } else {
-            family.positives.iter()
-        },
-        family.positives.iter(),
-    ] {
-        for (_path, source, ext) in files {
-            if let Some(spec) = frensense_lang::spec_for_ext(ext) {
-                let mut parser = tree_sitter::Parser::new();
-                if parser.set_language(&spec.tree_sitter_language()).is_ok() {
-                    if let Some(tree) = parser.parse(source, None) {
-                        for imp in spec.extract_imports(tree.root_node(), source) {
-                            let norm = normalize_pkg(&imp.package).to_string();
-                            if !import_pkgs.contains(&norm) {
-                                import_pkgs.push(norm);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-    // A family-declared package wins — but resolve the alias to the real
-    // import token when the declared name is not a verbatim import:
-    // `prisma` matches the npm scope of `@prisma/client`; `crypto` matches
-    // the builtin `node:crypto`.
-    if let Some(pkg) = &family.metadata.package {
-        if import_pkgs.iter().any(|t| t == pkg) {
-            return Some(pkg.clone());
-        }
-        if let Some(tok) = import_pkgs.iter().find(|t| {
-            t.strip_prefix("node:") == Some(pkg.as_str())
-                || t.strip_prefix('@')
-                    .and_then(|s| s.split_once('/'))
-                    .map(|(scope, _rest)| scope == pkg)
-                    .unwrap_or(false)
-        }) {
-            return Some(tok.clone());
-        }
-        return Some(pkg.clone());
-    }
-    let receiver = call.split('.').next().unwrap_or(call);
-    for files in [
-        if is_negative {
-            family.negatives.iter()
-        } else {
-            family.positives.iter()
-        },
-        family.positives.iter(),
-    ] {
-        for (_path, source, ext) in files {
-            if let Some(spec) = frensense_lang::spec_for_ext(ext) {
-                let mut parser = tree_sitter::Parser::new();
-                if parser.set_language(&spec.tree_sitter_language()).is_ok() {
-                    if let Some(tree) = parser.parse(source, None) {
-                        let imports = spec.extract_imports(tree.root_node(), source);
-                        if let Some(imp) = imports.iter().find(|i| {
-                            i.local_name == call
-                                || i.local_name == receiver
-                                || i.symbol.as_deref() == Some(call)
-                        }) {
-                            return Some(normalize_pkg(&imp.package).to_string());
-                        }
-                    }
-                }
-            }
-        }
-    }
-    None
-}
+pub(crate) use helpers::normalize_pkg;

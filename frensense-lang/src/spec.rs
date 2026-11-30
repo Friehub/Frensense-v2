@@ -43,8 +43,9 @@
 //! reproduces today's behaviour, override it per grammar where the spelling
 //! differs, and pin both in `providers/node_vocabulary_tests.rs`.
 
+mod category;
+mod param_bindings;
 use std::borrow::Cow;
-
 use tree_sitter::Node;
 
 // ── Supporting types ─────────────────────────────────────────────────────────
@@ -213,8 +214,6 @@ pub enum NodeRole {
     /// Anything the engine does not need to inspect.
     Other,
 }
-
-impl NodeRole {}
 
 /// A statement that transfers control to a labelled block or out of the
 /// current loop/switch.
@@ -469,8 +468,34 @@ impl ModuleItem {
 ///
 /// The trait is object-safe: it can be stored as `Arc<dyn LanguageSpec>` in
 /// the [`LanguageRegistry`](crate::registry::LanguageRegistry).
+/// A component field visible to a template: its name and the span of its
+/// initializer in the file.
+pub type TemplateBinding = (String, (usize, usize));
+
+/// The fact languages a learned fact written under `language` also applies to.
+///
+/// A syntax family can carry more than one fact language because the pack keys
+/// its provider knowledge per dialect (JavaScript has its own section,
+/// TypeScript and the SFC dialects share another). A *learned* fact is a
+/// statement about the call shape of the shared syntax - `acme.rawQuery(x)` is
+/// the same call whether the file is `.js` or `.ts` - so a bundle taught from
+/// one member of the group must arm on the others. Without this, a `.js`-built
+/// bundle flagged `.js/.jsx/.mjs` and not `.ts/.tsx`, and a `.ts`-built bundle
+/// did the reverse: the same corpus, keyed by an accident of the fixture's
+/// extension.
+///
+/// Returns the group including `language` itself, or an empty slice when the
+/// language stands alone.
+#[must_use]
+pub fn fact_language_group(language: &str) -> &'static [&'static str] {
+    match language {
+        "javascript" | "typescript" => &["javascript", "typescript"],
+        _ => &[],
+    }
+}
+
 pub trait LanguageSpec: Send + Sync + 'static {
-    // ── Identity ─────────────────────────────────────────────────────────
+    // ── Identity ─────────────────────────────────────────────────────────────
 
     /// Canonical short name used in fingerprints and the FRC bundle.
     fn name(&self) -> &'static str;
@@ -481,18 +506,26 @@ pub trait LanguageSpec: Send + Sync + 'static {
     /// The tree-sitter `Language` object for parsing.
     fn tree_sitter_language(&self) -> tree_sitter::Language;
 
-    /// Rewrites the source into something the grammar can parse, run
-    /// immediately before lowering. The default is the identity: the
-    /// source is parsed as-is.
-    ///
-    /// **Position contract**: the rewrite MUST preserve every byte offset
-    /// — same total length, same newline layout — so tree-sitter nodes and
-    /// every line/column derived from them still point at the original
-    /// file. Single-file-container formats (Vue SFCs, and later Svelte or
-    /// Astro) use this to blank template markup into same-length runs of
-    /// spaces instead of extracting script text to a separate buffer.
+    /// Rewrites the source before parsing. Defaults to the identity.
+    /// **Position contract**: same byte length and newlines, so parse offsets
+    /// and derived line/columns still point at the original file.
     fn preprocess<'a>(&self, source: &'a str) -> std::borrow::Cow<'a, str> {
         std::borrow::Cow::Borrowed(source)
+    }
+
+    /// Unescaped template writes to lower and report; see `javascript::sfc`.
+    fn template_writes(&self, _source: &str) -> Vec<(usize, usize)> {
+        Vec::new()
+    }
+
+    /// Expressions lowered for analysis only, without a write sink.
+    fn template_expressions(&self, _source: &str) -> Vec<(usize, usize)> {
+        Vec::new()
+    }
+
+    /// Component fields an inline template can read (Angular).
+    fn template_bindings(&self, _source: &str) -> Vec<TemplateBinding> {
+        Vec::new()
     }
 
     /// The language key the FactTable and learned bundles key this spec's
@@ -508,19 +541,9 @@ pub trait LanguageSpec: Send + Sync + 'static {
 
     /// Classify a tree-sitter node kind into a [`NodeRole`].
     ///
-    /// This is the single hot-path entry point for all engine subsystems.
-    /// The returned variant carries the field names needed by the caller so
-    /// no second lookup is required.
-    ///
+    /// The single hot-path entry point for all engine subsystems.
     /// ```rust,ignore
-    /// match spec.classify(node.kind()) {
-    ///     NodeRole::Call { callee_field, args_field } => {
-    ///         let callee = node.child_by_field_name(callee_field);
-    ///         // …
-    ///     }
-    ///     NodeRole::Assignment { lhs_field, rhs_field } => { /* … */ }
-    ///     _ => {}
-    /// }
+    /// if let NodeRole::Call { callee_field, .. } = spec.classify(node.kind()) { /* … */ }
     /// ```
     fn classify(&self, kind: &str) -> NodeRole;
 
@@ -1212,159 +1235,4 @@ pub fn node_text<'s>(node: Node<'_>, source: &'s str) -> &'s str {
 
 // ── Helper: tree walk ─────────────────────────────────────────────────────────
 
-/// The binding identifiers of one parameter node, in declaration order.
-///
-/// Called through [`LanguageSpec::param_bindings`]; see that method for the
-/// per-grammar shapes.
-fn param_bindings<'t>(p: Node<'t>) -> Vec<Node<'t>> {
-    match p.kind() {
-        "required_parameter" | "optional_parameter" | "parameter" | "variadic_parameter" => {
-            param_binding(p).into_iter().collect()
-        }
-        "identifier" => vec![p],
-        "parameter_declaration" | "variadic_parameter_declaration" => {
-            if let Some(decl) = p.child_by_field_name("declarator") {
-                return find_param_identifier(decl).into_iter().collect();
-            }
-            let mut cursor = p.walk();
-            p.children_by_field_name("name", &mut cursor).collect()
-        }
-        "typed_parameter"
-        | "default_parameter"
-        | "typed_default_parameter"
-        | "list_splat_pattern"
-        | "dictionary_splat_pattern" => python_param_binding(p).into_iter().collect(),
-        _ => Vec::new(),
-    }
-}
-
-/// The binding node of a parameter: a plain identifier, or the INNER
-/// identifier of a wrapper-shaped pattern (`Query(p)`, `{ body }`, `&mut x`).
-fn param_binding<'t>(p: Node<'t>) -> Option<Node<'t>> {
-    let pattern = p.child_by_field_name("pattern").or_else(|| p.child(0))?;
-    // `...parts` wraps the name: the rest marker is not part of it. Binding
-    // the parameter under the text `...parts` leaves the body's `parts` an
-    // undeclared name, so a rest parameter's value never reaches its uses.
-    if pattern.kind() == "rest_pattern" {
-        return pattern.named_child(0);
-    }
-    Some(extractor_binding(pattern).unwrap_or(pattern))
-}
-
-/// The binding identifier of a Python parameter node.
-///
-/// Python wraps annotated and defaulted parameters: `typed_parameter` has no
-/// `name` field (its first child is the binding), while
-/// `default_parameter`/`typed_default_parameter` expose `name`. A splat
-/// parameter (`*args`, `**kwargs`, with or without an annotation) wraps the
-/// identifier in `list_splat_pattern`/`dictionary_splat_pattern`. Only an
-/// identifier is a binding: a tuple pattern (`def f((a, b))`) has no single
-/// name, and naming the parameter after the pattern text would bind a name the
-/// body never references.
-fn python_param_binding<'t>(p: Node<'t>) -> Option<Node<'t>> {
-    let binding = p.child_by_field_name("name").or_else(|| match p.kind() {
-        "list_splat_pattern" | "dictionary_splat_pattern" => p.named_child(0),
-        _ => p.child(0),
-    })?;
-    match binding.kind() {
-        "identifier" => Some(binding),
-        "list_splat_pattern" | "dictionary_splat_pattern" => {
-            let mut cursor = binding.walk();
-            let splat = binding
-                .named_children(&mut cursor)
-                .find(|c| c.kind() == "identifier");
-            splat
-        }
-        _ => None,
-    }
-}
-
-/// `Query(p)` (and `State(db)`, `Json(body)`) is a *named* pattern: it has a
-/// `type` field naming the wrapper plus one binding inside. The binding - not
-/// the wrapper - is what the body references, so the parameter is named after
-/// it. Any other pattern (plain identifier, a destructuring pattern with no
-/// `type` field, `&mut x`) is left alone.
-fn extractor_binding<'t>(pattern: Node<'t>) -> Option<Node<'t>> {
-    let wrapper = pattern.child_by_field_name("type")?;
-    let mut cursor = pattern.walk();
-    let mut inner = pattern
-        .named_children(&mut cursor)
-        .filter(|c| c.id() != wrapper.id());
-    let first = inner.next()?;
-    if first.kind() != "identifier" || inner.next().is_some() {
-        return None;
-    }
-    Some(first)
-}
-
-/// Walk a C declarator chain to find the leaf `identifier`.
-/// Handles `pointer_declarator`, `array_declarator`, etc.
-fn find_param_identifier<'t>(node: Node<'t>) -> Option<Node<'t>> {
-    match node.kind() {
-        "identifier" => Some(node),
-        _ => node
-            .child_by_field_name("declarator")
-            .and_then(find_param_identifier),
-    }
-}
-
-/// Visit every node of `root`, depth-first and in pre-order (a node before its
-/// children).
-///
-/// Every provider's import/export extractor wants the same thing — "look at
-/// each node, match on its kind" — and the cursor dance to do it
-/// (`goto_first_child` / `goto_next_sibling` / `goto_parent` with a labelled
-/// outer loop) is identical in all of them. Open-coding it once per grammar is
-/// pure repetition and easy to get subtly wrong (a missing `break 'outer`
-/// revisits the root forever).
-///
-/// It is `pub(crate)`, not `pub`: a provider implementation detail, not part of
-/// the contract downstream crates consume.
-pub(crate) fn walk_preorder<'tree>(root: Node<'tree>, mut visit: impl FnMut(Node<'tree>)) {
-    let mut cursor = root.walk();
-    'outer: loop {
-        visit(cursor.node());
-        if cursor.goto_first_child() {
-            continue;
-        }
-        loop {
-            if cursor.goto_next_sibling() {
-                break;
-            }
-            if !cursor.goto_parent() {
-                break 'outer;
-            }
-        }
-    }
-}
-
-/// Does a node's text look like a decorator or attribute definition
-/// (`@...` or `#[...]`) rather than ordinary statements? Purely textual,
-/// so placement styles differ per language without a kind table.
-#[inline]
-fn is_attribute_text(text: &str) -> bool {
-    let t = text.trim();
-    t.starts_with('@') || t.starts_with("#[")
-}
-
-/// Parse the call name out of decorator/attribute text:
-/// `"@app.route("/x")"` → `route`, `"#[ensure_owner]"` → `ensure_owner`.
-#[inline]
-fn decorator_call_name(text: &str) -> Option<&str> {
-    let t = text.trim();
-    let inner = match (t.strip_prefix('@'), t.strip_prefix("#[")) {
-        (Some(s), _) => s,
-        (_, Some(s)) => s,
-        (None, None) => return None,
-    };
-    let inner = inner.trim();
-    // Rust `#[...]` closes with `]`; the name is everything before the
-    // first paren or bracket.
-    let end = inner.find(['(', '[', '{', ']']).unwrap_or(inner.len());
-    let name = inner[..end].trim();
-    if name.is_empty() {
-        None
-    } else {
-        Some(call_last_segment(name))
-    }
-}
+pub(crate) use self::param_bindings::*;

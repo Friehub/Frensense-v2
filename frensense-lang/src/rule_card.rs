@@ -309,6 +309,23 @@ pub fn taint_class_for_cwe(cwe: &str) -> Option<(SinkRole, &'static str)> {
 /// The role a taint card's class implies. Classes with a dedicated role keep
 /// it; every other class is code/SQL/command/deserialization, i.e.
 /// `Execution`.
+/// The role and label slug a corpus class id names (`inj.sql` ->
+/// `(Execution, "sql")`).
+///
+/// A family declares its class id (`class: inj.sql`); the *card* the engine
+/// reports under is keyed by the id's last segment. Resolving it here keeps the
+/// bundler from inventing a class the registry does not have: an unknown id
+/// yields `None`, and the caller leaves the sink unclassified instead of
+/// guessing.
+#[must_use]
+pub fn taint_class_for_class_id(id: &str) -> Option<(SinkRole, &'static str)> {
+    let slug = id.rsplit('.').next()?;
+    TAINT
+        .iter()
+        .find(|(known, card)| *known == slug && !card.is_generic())
+        .map(|(known, _)| (taint_role_for_slug(known), *known))
+}
+
 fn taint_role_for_slug(slug: &str) -> SinkRole {
     match slug {
         "traversal" => SinkRole::Resource,
@@ -374,127 +391,7 @@ pub fn cwe_url(cwe: &str) -> String {
     let n = cwe.trim_start_matches("CWE-");
     format!("https://cwe.mitre.org/data/definitions/{n}.html")
 }
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_card_has_cwe_and_clean_id() {
-        for c in all_cards() {
-            assert!(!c.cwe.is_empty(), "{} has no CWE", c.id);
-            for w in c.cwe {
-                assert!(
-                    w.starts_with("CWE-") && w[4..].chars().all(|d| d.is_ascii_digit()),
-                    "{}: bad CWE {w}",
-                    c.id
-                );
-            }
-            assert!(
-                c.id.starts_with("taint.") || c.id.starts_with("check."),
-                "{}",
-                c.id
-            );
-            assert!(
-                c.id.chars()
-                    .all(|ch| ch.is_ascii_lowercase() || ch == '.' || ch == '-'),
-                "{} must be lowercase kebab",
-                c.id
-            );
-            assert!(!c.title.is_empty() && !c.why.is_empty() && !c.fix.is_empty());
-        }
-    }
-
-    #[test]
-    fn ids_are_unique() {
-        let mut seen = std::collections::HashSet::new();
-        for c in all_cards() {
-            assert!(seen.insert(c.id), "duplicate card id {}", c.id);
-        }
-    }
-
-    #[test]
-    fn unlabeled_sinks_still_resolve_a_cwe() {
-        for role in [
-            SinkRole::Execution,
-            SinkRole::Resource,
-            SinkRole::Storage,
-            SinkRole::Crypto,
-            SinkRole::Response,
-            SinkRole::Validation,
-            SinkRole::Xss,
-            SinkRole::Other,
-        ] {
-            assert!(!taint_card(None, role, false).cwe.is_empty());
-        }
-    }
-
-    #[test]
-    fn only_the_fallback_cards_are_generic() {
-        let generic: Vec<&str> = all_cards()
-            .filter(|c| c.is_generic())
-            .map(|c| c.id)
-            .collect();
-        assert_eq!(generic, ["taint.injection", "taint.untrusted-data"]);
-        for id in ["taint.sql-injection", "taint.ssrf", "check.weak-hash"] {
-            assert!(!card_by_id(id).expect(id).is_generic(), "{id}");
-        }
-    }
-
-    #[test]
-    fn historic_eval_slug_maps_to_code_injection() {
-        assert_eq!(
-            taint_card(Some("eval"), SinkRole::Execution, false).id,
-            "taint.code-injection"
-        );
-    }
-}
-
+mod cwe_class_tests;
 #[cfg(test)]
-mod cwe_class_tests {
-    use super::*;
-
-    #[test]
-    fn cwe_maps_to_the_taint_class_it_names() {
-        assert_eq!(taint_class_for_cwe("CWE-89").map(|c| c.1), Some("sql"));
-        assert_eq!(taint_class_for_cwe("CWE-564").map(|c| c.1), Some("sql"));
-        assert_eq!(
-            taint_class_for_cwe("CWE-22").map(|c| c.1),
-            Some("traversal")
-        );
-        assert_eq!(
-            taint_class_for_cwe("CWE-502").map(|c| c.1),
-            Some("deserialize")
-        );
-        assert_eq!(taint_class_for_cwe("cwe-89").map(|c| c.1), Some("sql"));
-    }
-
-    #[test]
-    fn cwe_roles_follow_the_class() {
-        assert_eq!(
-            taint_class_for_cwe("CWE-22").map(|c| c.0),
-            Some(SinkRole::Resource)
-        );
-        assert_eq!(
-            taint_class_for_cwe("CWE-79").map(|c| c.0),
-            Some(SinkRole::Xss)
-        );
-        assert_eq!(
-            taint_class_for_cwe("CWE-89").map(|c| c.0),
-            Some(SinkRole::Execution)
-        );
-    }
-
-    #[test]
-    fn unknown_cwe_names_no_class() {
-        assert!(taint_class_for_cwe("CWE-20").is_none());
-        assert!(taint_class_for_cwe("").is_none());
-    }
-
-    #[test]
-    fn classified_cwe_satisfies_the_reportability_predicate() {
-        let (role, slug) = taint_class_for_cwe("CWE-89").expect("sql class");
-        assert!(names_vulnerability_class(Some(slug), role, false));
-        assert!(!names_vulnerability_class(None, SinkRole::Other, false));
-    }
-}
+mod tests;

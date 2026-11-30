@@ -1,0 +1,384 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (c) 2024-2026 Friehub
+// Use in proprietary products without GPL obligations needs a separate license: https://friehub.cloud/licensing
+
+//! Spatial memory safety checker: buffer overflow and out-of-bounds (OOB) access
+//! over lowered IR using value lattice intervals and Steensgaard points-to classes.
+//!
+//! Catches spatial memory safety violations (Limitation M3):
+//! - Buffer write overflows (`StoreElement`, `memset`, `memcpy`, `strncpy`, `snprintf`, etc.)
+//! - Out-of-bounds reads (`LoadElement`, `memcpy` src, `memmove` src)
+//! - Negative index accesses (`buf[-1]`, `buf[idx]` where `idx < 0`)
+//! - Off-by-one errors (e.g. `idx <= size` guard instead of `idx < size`)
+//! - Aliased pointer buffer overflows tracked via Steensgaard points-to analysis
+//!
+//! Zero-FP by construction: only buffers with a provable allocation provenance
+//! in the same function (`malloc`, `calloc`, `realloc`, `aligned_alloc`, `valloc`, `alloca`)
+//! participate. Pointers from unprovable parameters or externals are skipped.
+
+use rustc_hash::{FxHashMap, FxHashSet};
+
+mod lattice;
+
+#[cfg(test)]
+mod tests;
+
+use crate::analysis::taint::facts::{BufferBuiltinSpec, FactTable};
+use crate::analysis::value::{self, ValueInfo};
+
+use self::lattice::*;
+use crate::checks::CheckerFinding;
+use crate::checks::last_segment;
+use crate::checks::memory_summary::MemorySummaryRegistry;
+use crate::graph::steensgaard::{ClassId, Steensgaard};
+use crate::ir::function::{BasicBlock, BlockId, FunctionIR, Instruction, Operand, VarId};
+
+/// Run spatial memory safety checks over one function with an
+/// interprocedural memory summary registry and the spec/bundle vocabulary
+/// (memory contracts, buffer builtins) resolved from `facts`.
+pub(crate) fn check_with_summaries(
+    ir: &FunctionIR,
+    summaries: &MemorySummaryRegistry,
+    facts: &FactTable,
+) -> Vec<CheckerFinding> {
+    // Buffer vocabulary: seeded via the default pack into
+    // `facts.buffer_builtins` (empty table = no vocabulary = no findings).
+    let buffer_builtins: &[BufferBuiltinSpec] = &facts.buffer_builtins;
+    let pts = Steensgaard::analyze(ir);
+    let val_info = value::analyze(ir);
+    let mut findings: Vec<CheckerFinding> = Vec::new();
+
+    #[allow(clippy::too_many_arguments)]
+    fn check_access(
+        ir: &FunctionIR,
+        findings: &mut Vec<CheckerFinding>,
+        base: VarId,
+        buf: &BufferInfo,
+        idx_lo: i64,
+        idx_hi: i64,
+        is_write: bool,
+        span: Option<(usize, usize)>,
+    ) {
+        let name = ir.var_name(base);
+        if idx_lo < 0 {
+            findings.push(finding(
+                ir,
+                Violation::OutOfBoundsAccess,
+                vec![("index", format_range(idx_lo, idx_hi)), ("buffer", name)],
+                span,
+            ));
+        } else if idx_hi >= buf.capacity_lo {
+            let violation = if is_write {
+                Violation::BufferOverflow
+            } else {
+                Violation::OutOfBoundsRead
+            };
+            findings.push(finding(
+                ir,
+                violation,
+                vec![
+                    ("index", format_range(idx_lo, idx_hi)),
+                    ("buffer", name),
+                    ("capacity", format_range(buf.capacity_lo, buf.capacity_hi)),
+                ],
+                span,
+            ));
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn visit_block(
+        ir: &FunctionIR,
+        pts: &Steensgaard,
+        val_info: &ValueInfo,
+        summaries: &MemorySummaryRegistry,
+        buffer_builtins: &[BufferBuiltinSpec],
+        findings: &mut Vec<CheckerFinding>,
+        mut ps: PathState,
+        block_id: BlockId,
+        block: &BasicBlock,
+    ) -> Option<PathState> {
+        for instr in &block.instructions {
+            match instr {
+                // --- Allocation provenance ---
+                Instruction::CallStatic {
+                    func,
+                    dest: Some(d),
+                    args,
+                    ..
+                } if summaries.returns_fresh(func) => {
+                    let fresh = ClassId(pts.members.len() + ps.generation.len() + d.0 + 1000);
+                    if let Some((cap_lo, cap_hi)) =
+                        eval_alloc_capacity(func, args, block_id, val_info, summaries)
+                    {
+                        ps.buffers.insert(
+                            fresh,
+                            BufferInfo {
+                                capacity_lo: cap_lo,
+                                capacity_hi: cap_hi,
+                                span: ir.var_span(*d),
+                            },
+                        );
+                    }
+                    ps.generation.insert(*d, fresh);
+                    ps.dead.remove(d);
+                }
+
+                // --- Freeing a buffer / Consumed parameters ---
+                Instruction::CallStatic { func, args, .. } => {
+                    let consumed_slots = summaries.consumes_params(func);
+                    for slot in consumed_slots {
+                        if let Some(Operand::Var(v)) = args.get(slot)
+                            && let Some(c) = ps.class_for(pts, *v)
+                        {
+                            ps.buffers.remove(&c);
+                            ps.dead.insert(*v);
+                        }
+                    }
+                    let seg = last_segment(func);
+                    if let Some(spec) = buffer_builtins.iter().find(|b| b.name == seg) {
+                        // Check destination write bounds
+                        if let Some(dst_idx) = spec.dst_arg
+                            && let Some(Operand::Var(dst_var)) = args.get(dst_idx)
+                            && let Some(c) = ps.class_for(pts, *dst_var)
+                            && let Some(buf) = ps.buffers.get(&c)
+                            && let Some(len_op) = args.get(spec.len_arg)
+                            && let Some((len_lo, len_hi)) = eval_range(len_op, block_id, val_info)
+                            && len_hi > buf.capacity_lo
+                        {
+                            let name = ir.var_name(*dst_var);
+                            let size_desc = format_range(len_lo, len_hi);
+                            let cap_desc = format_range(buf.capacity_lo, buf.capacity_hi);
+                            let span = ir.var_span(*dst_var).or_else(|| operand_span(ir, len_op));
+                            findings.push(finding(
+                                ir,
+                                Violation::BufferOverflow,
+                                vec![
+                                    ("size", size_desc),
+                                    ("buffer", name),
+                                    ("capacity", cap_desc),
+                                ],
+                                span,
+                            ));
+                        }
+
+                        // Check source read bounds
+                        if let Some(src_idx) = spec.src_arg
+                            && let Some(Operand::Var(src_var)) = args.get(src_idx)
+                            && let Some(c) = ps.class_for(pts, *src_var)
+                            && let Some(buf) = ps.buffers.get(&c)
+                            && let Some(len_op) = args.get(spec.len_arg)
+                            && let Some((len_lo, len_hi)) = eval_range(len_op, block_id, val_info)
+                            && len_hi > buf.capacity_lo
+                        {
+                            let name = ir.var_name(*src_var);
+                            let size_desc = format_range(len_lo, len_hi);
+                            let cap_desc = format_range(buf.capacity_lo, buf.capacity_hi);
+                            let span = ir.var_span(*src_var).or_else(|| operand_span(ir, len_op));
+                            findings.push(finding(
+                                ir,
+                                Violation::OutOfBoundsRead,
+                                vec![
+                                    ("size", size_desc),
+                                    ("buffer", name),
+                                    ("capacity", cap_desc),
+                                ],
+                                span,
+                            ));
+                        }
+                    }
+                }
+
+                // --- StoreElement / StoreField (numeric index): write to base[index] ---
+                Instruction::StoreElement {
+                    base, index, src, ..
+                } => {
+                    if let Some(c) = ps.class_for(pts, *base)
+                        && let Some(buf) = ps.buffers.get(&c)
+                        && let Some((idx_lo, idx_hi)) = eval_range(index, block_id, val_info)
+                    {
+                        let span = operand_span(ir, index)
+                            .or_else(|| ir.var_span(*base))
+                            .or_else(|| operand_span(ir, src));
+                        check_access(ir, findings, *base, buf, idx_lo, idx_hi, true, span);
+                    }
+                }
+
+                Instruction::StoreField {
+                    base, field, src, ..
+                } => {
+                    if let Ok(idx) = field.parse::<i64>()
+                        && let Some(c) = ps.class_for(pts, *base)
+                        && let Some(buf) = ps.buffers.get(&c)
+                    {
+                        let span = ir.var_span(*base).or_else(|| operand_span(ir, src));
+                        check_access(ir, findings, *base, buf, idx, idx, true, span);
+                    }
+                }
+
+                // --- LoadElement / LoadField (numeric index): read from base[index] ---
+                Instruction::LoadElement {
+                    dest, base, index, ..
+                } => {
+                    if let Some(c) = ps.class_for(pts, *base)
+                        && let Some(buf) = ps.buffers.get(&c)
+                        && let Some((idx_lo, idx_hi)) = eval_range(index, block_id, val_info)
+                    {
+                        let span = operand_span(ir, index)
+                            .or_else(|| ir.var_span(*base))
+                            .or_else(|| ir.var_span(*dest));
+                        check_access(ir, findings, *base, buf, idx_lo, idx_hi, false, span);
+                    }
+                }
+
+                Instruction::LoadField {
+                    dest, base, field, ..
+                } => {
+                    if let Ok(idx) = field.parse::<i64>()
+                        && let Some(c) = ps.class_for(pts, *base)
+                        && let Some(buf) = ps.buffers.get(&c)
+                    {
+                        let span = ir.var_span(*base).or_else(|| ir.var_span(*dest));
+                        check_access(ir, findings, *base, buf, idx, idx, false, span);
+                    }
+                }
+
+                // --- Pointer alias propagation ---
+                Instruction::Assign {
+                    dest,
+                    src: Operand::Var(src),
+                }
+                | Instruction::Cast {
+                    dest,
+                    src: Operand::Var(src),
+                    ..
+                } => {
+                    if let Some(c) = ps.class_for(pts, *src) {
+                        if ps.buffers.contains_key(&c) {
+                            ps.dead.remove(dest);
+                            ps.generation.insert(*dest, c);
+                        }
+                    } else {
+                        ps.generation.remove(dest);
+                        ps.dead.insert(*dest);
+                    }
+                }
+
+                // Dest overwritten with untracked non-var value
+                Instruction::Assign { dest, .. } | Instruction::Cast { dest, .. } => {
+                    ps.generation.remove(dest);
+                    ps.dead.insert(*dest);
+                }
+
+                _ => {}
+            }
+        }
+        Some(ps)
+    }
+
+    fn join_states(a: &PathState, b: &PathState) -> PathState {
+        let mut out = PathState::default();
+        for (c, bufa) in &a.buffers {
+            if let Some(bufb) = b.buffers.get(c) {
+                out.buffers.insert(
+                    *c,
+                    BufferInfo {
+                        capacity_lo: bufa.capacity_lo.min(bufb.capacity_lo),
+                        capacity_hi: bufa.capacity_hi.max(bufb.capacity_hi),
+                        span: bufa.span.or(bufb.span),
+                    },
+                );
+            }
+        }
+        for (v, ca) in &a.generation {
+            if b.generation.get(v) == Some(ca) {
+                out.generation.insert(*v, *ca);
+            }
+        }
+        out
+    }
+
+    // Reverse post-order traversal over the CFG reachable from entry.
+    let mut rpo: Vec<BlockId> = Vec::new();
+    {
+        enum Step {
+            Enter(BlockId),
+            Emit(BlockId),
+        }
+        let mut visited: FxHashSet<BlockId> = FxHashSet::default();
+        let mut stack: Vec<Step> = vec![Step::Enter(ir.entry_block)];
+        while let Some(step) = stack.pop() {
+            match step {
+                Step::Enter(b) => {
+                    if visited.insert(b) {
+                        stack.push(Step::Emit(b));
+                        let succs = ir
+                            .blocks
+                            .get(&b)
+                            .map(|bb| bb.successors.clone())
+                            .unwrap_or_default();
+                        for s in succs {
+                            stack.push(Step::Enter(s));
+                        }
+                    }
+                }
+                Step::Emit(b) => rpo.push(b),
+            }
+        }
+        rpo.reverse();
+    }
+
+    let mut in_states: FxHashMap<BlockId, Vec<PathState>> = FxHashMap::default();
+
+    if let Some(entry) = ir.blocks.get(&ir.entry_block)
+        && let Some(out) = visit_block(
+            ir,
+            &pts,
+            &val_info,
+            summaries,
+            buffer_builtins,
+            &mut findings,
+            PathState::default(),
+            ir.entry_block,
+            entry,
+        )
+    {
+        for &s in &entry.successors {
+            in_states.entry(s).or_default().push(out.clone());
+        }
+    }
+
+    for b in rpo.into_iter().skip(1) {
+        let Some(block) = ir.blocks.get(&b) else {
+            continue;
+        };
+        let Some(flows) = in_states.remove(&b) else {
+            continue;
+        };
+        let mut it = flows.into_iter();
+        let Some(first) = it.next() else {
+            continue;
+        };
+        let joined = it.fold(first, |acc, ps| join_states(&acc, &ps));
+        if let Some(out) = visit_block(
+            ir,
+            &pts,
+            &val_info,
+            summaries,
+            buffer_builtins,
+            &mut findings,
+            joined,
+            b,
+            block,
+        ) {
+            for &s in &block.successors {
+                in_states.entry(s).or_default().push(out.clone());
+            }
+        }
+    }
+
+    // Sorted for deterministic standalone output; dedup happens once, in
+    // `checks::check_all`, on the shared finding key.
+    findings.sort_by_key(|f| f.span.map(|s| s.0).unwrap_or(usize::MAX));
+    findings
+}

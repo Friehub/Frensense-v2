@@ -2,6 +2,10 @@
 // Copyright (c) 2024-2026 Friehub
 // Use in proprietary products without GPL obligations needs a separate license: https://friehub.cloud/licensing
 
+mod angular_graph;
+mod angular_scope;
+mod angular_syntax;
+mod bundle_scopes;
 pub(crate) mod runner;
 
 use crate::{FileId, Severity};

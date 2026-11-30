@@ -89,6 +89,13 @@ impl<'a> BackwardTaintEngine<'a> {
                     if let Some(pkg) = self.imported_symbol_package(last, file, armed) {
                         return Some(pkg);
                     }
+                    // Factory behind a local helper: `get_conn().execute_raw(q)`
+                    // where `get_conn` returns `acme_db2.connect()`. The
+                    // receiver is a local call, so no import table can name
+                    // it; the helper's own `return` still can.
+                    if let Some(pkg) = self.helper_return_package(func, file, depth, armed) {
+                        return Some(pkg);
+                    }
                 }
             }
         }
@@ -101,6 +108,60 @@ impl<'a> BackwardTaintEngine<'a> {
                     && *dest == var
                 {
                     return self.var_package_origin(ir, *src, file, depth - 1, armed);
+                }
+            }
+        }
+        None
+    }
+
+    /// Package origin of a locally-defined helper's returned value.
+    ///
+    /// `get_conn().execute_raw(q)` loses the origin at the call boundary: the
+    /// receiver is the result of a *local* call, and a local name is not an
+    /// import, so every package-scoped sink fact went inert on this shape (the
+    /// battery's `acme_db2` repro and vulpy's `conn.cursor()` both). The origin
+    /// lives in the helper's own `return` (`return acme_db2.connect()`), so
+    /// follow it one frame at a time.
+    ///
+    /// Bounded by `depth`: a helper chain is data flow, not a call graph, and
+    /// `depth == 0` stops a mutually recursive pair from looping. A helper with
+    /// several returns answers with the first one that resolves, which is the
+    /// recall-safe reading (any origin beats none; the sink fact still has to
+    /// match the call name).
+    pub(super) fn helper_return_package(
+        &self,
+        func: &str,
+        file: &str,
+        depth: u8,
+        armed: &impl Fn(&str) -> bool,
+    ) -> Option<String> {
+        if depth == 0 {
+            return None;
+        }
+        // `get_conn`, `obj.get_conn` and `mod:get_conn` all name a helper by
+        // its last segment; the file's own copy wins over a same-named one
+        // elsewhere, so a local helper never borrows a foreign origin.
+        let last = func.rsplit('.').next().unwrap_or(func);
+        let mut candidates: Vec<&crate::ir::function::FunctionIR> = Vec::new();
+        for f in &self.prog.functions {
+            let name = f.name.rsplit([':', '.']).next().unwrap_or(&f.name);
+            if name != last {
+                continue;
+            }
+            if self.fn_file.get(&f.name).map(String::as_str) == Some(file) {
+                candidates.insert(0, f.ir);
+            } else {
+                candidates.push(f.ir);
+            }
+        }
+        for ir in candidates {
+            for b in ir.blocks.values() {
+                if let Terminator::Return {
+                    src: Some(Operand::Var(v)),
+                } = &b.terminator
+                    && let Some(pkg) = self.var_package_origin(ir, *v, file, depth - 1, armed)
+                {
+                    return Some(pkg);
                 }
             }
         }
@@ -138,11 +199,23 @@ impl<'a> BackwardTaintEngine<'a> {
             .get(&recv)
             .and_then(|m| m.source_name.clone())?;
         for f in &self.prog.functions {
-            if (f.name == root
+            if self.fn_file.get(&f.name).map(|s| s.as_str()) != Some(file) {
+                continue;
+            }
+            // A declaration merged into the module IR is not named after its
+            // binding: resolve it by source name inside that one IR.
+            if f.name == crate::module_scope::MODULE_SCOPE_FN {
+                let pkg = super::module_scope_vars(f.ir, &root)
+                    .find_map(|v| self.var_package_origin(f.ir, v, file, 4, &armed));
+                if pkg.is_some() {
+                    return pkg;
+                }
+                continue;
+            }
+            if f.name == root
                 || f.name
                     .strip_suffix(root.as_str())
-                    .is_some_and(|p| p.ends_with(':')))
-                && self.fn_file.get(&f.name).map(|s| s.as_str()) == Some(file)
+                    .is_some_and(|p| p.ends_with(':'))
             {
                 for b in f.ir.blocks.values() {
                     for instr in &b.instructions {
@@ -222,6 +295,29 @@ impl<'a> BackwardTaintEngine<'a> {
         cf: usize,
         key: &crate::graph::svfg::NodeKey,
     ) -> Option<String> {
+        // Origin resolution is a pure function of the SVFG and the file's
+        // import table, and a sanitizer cut site is revisited once per sink
+        // walk that reaches it. One authoritative record per call site,
+        // computed once and memoised on `(fn, block, instruction)`.
+        let Some(idx) = key.instr_idx else {
+            return self.sanitizer_origin_package_uncached(cf, key);
+        };
+        let site = (cf, key.block.0, idx);
+        if let Some(hit) = self.call_site_origins.borrow().get(&site) {
+            return hit.clone();
+        }
+        let origin = self.sanitizer_origin_package_uncached(cf, key);
+        self.call_site_origins
+            .borrow_mut()
+            .insert(site, origin.clone());
+        origin
+    }
+
+    fn sanitizer_origin_package_uncached(
+        &self,
+        cf: usize,
+        key: &crate::graph::svfg::NodeKey,
+    ) -> Option<String> {
         let ir = self.prog.functions[cf].ir;
         let ins = ir
             .blocks
@@ -271,19 +367,96 @@ impl<'a> BackwardTaintEngine<'a> {
         }
     }
 
-    /// Does `name` resolve to a function defined in this program?
-    ///
-    /// Direct check via the call graph's exact-name index; the fallback
-    /// catches collision-rekeyed twins (`app/b.ts::helper`, built in
-    /// [`crate::scan::prepare_with_facts`]) and namespace-qualified keys.
-    /// Only absolute suffixes (a prefix ending in `:`) count, so
-    /// `execute_helper` is not a match for the name `helper`.
-    pub(super) fn is_program_local(&self, name: &str) -> bool {
-        if self.prog.function_index(name).is_some() {
-            return true;
+    /// Root of the factory call that produced `target`: `<root>.create(..)` /
+    /// `.extend(..)` in this function, then a module-level binding of the same
+    /// name (the factory that builds a shared client).
+    pub(super) fn factory_root_of(
+        &self,
+        ir: &crate::ir::function::FunctionIR,
+        target: VarId,
+        root_name: &str,
+        name: &str,
+    ) -> Option<String> {
+        if let Some(root) = self.factory_call_root(ir, target, name) {
+            return Some(root);
         }
-        self.prog.functions.iter().any(|f| {
-            f.name.ends_with(name) && f.name.strip_suffix(name).is_some_and(|p| p.ends_with(':'))
-        })
+        for f in &self.prog.functions {
+            // A declaration merged into the module IR is not named after its
+            // binding: resolve it by source name inside that one IR.
+            if f.name == crate::module_scope::MODULE_SCOPE_FN {
+                let root = super::module_scope_vars(f.ir, root_name)
+                    .find_map(|v| self.factory_call_root(f.ir, v, name));
+                if root.is_some() {
+                    return root;
+                }
+                continue;
+            }
+            let is_binding = f.name == root_name
+                || f.name
+                    .strip_suffix(root_name)
+                    .is_some_and(|p| p.ends_with(':'));
+            if !is_binding {
+                continue;
+            }
+            for b in f.ir.blocks.values() {
+                for instr in &b.instructions {
+                    if let Instruction::CallVirtual {
+                        method,
+                        receiver: Operand::Var(cr),
+                        ..
+                    } = instr
+                        && (method == "create" || method == "extend")
+                        && let Some(cr_root) = FactTable::receiver_root(f.ir, *cr)
+                        && self.root_arms(name, &cr_root)
+                    {
+                        return Some(cr_root);
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    /// A `<root>.create(..)` / `.extend(..)` call in `ir` whose result is
+    /// `target`, when the receiver root arms `name`.
+    fn factory_call_root(
+        &self,
+        ir: &crate::ir::function::FunctionIR,
+        target: VarId,
+        name: &str,
+    ) -> Option<String> {
+        for b in ir.blocks.values() {
+            for instr in &b.instructions {
+                match instr {
+                    Instruction::CallVirtual {
+                        dest: Some(d_var),
+                        method,
+                        receiver: Operand::Var(cr),
+                        ..
+                    } if *d_var == target && (method == "create" || method == "extend") => {
+                        if let Some(cr_root) = FactTable::receiver_root(ir, *cr)
+                            && self.root_arms(name, &cr_root)
+                        {
+                            return Some(cr_root);
+                        }
+                    }
+                    Instruction::CallStatic {
+                        dest: Some(d_var),
+                        func,
+                        ..
+                    } if *d_var == target
+                        && (func.ends_with(".create") || func.ends_with(".extend")) =>
+                    {
+                        if let Some(prefix) = func.split('.').next()
+                            && self.root_arms(name, prefix)
+                        {
+                            return Some(prefix.to_string());
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        None
     }
 }

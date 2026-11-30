@@ -6,93 +6,12 @@
 
 use crate::fact_extract::{extract_facts, group_families};
 use crate::format::{
-    write_bundle_pinned_with_trust, BundlePattern, BundlePayloadV8, BundleTrust, EngineRequirement,
+    write_bundle_pinned_with_trust, BundlePattern, BundlePayload, BundleTrust, EngineRequirement,
 };
-use frensense_engine::analysis::taint::config::TaintConfig;
-use frensense_engine::analysis::taint::facts::{
-    apply_language_entries, languages_for_exts, FactTable, LearnedFactEntry,
+use crate::sanitizer_qualification::{
+    sanitizer_arg_evidence, sanitizer_tables, verify_sanitizer_class_scope,
 };
-use frensense_engine::scan;
-
-/// The per-fact cross-class canary gate.
-///
-/// A learned sanitizer is proven for the classes it names. For every other
-/// class in which the same call is applied by a corpus family, the fact must
-/// leave that family's vulnerable negative alerting: if it silences it, the
-/// fact is cross-class and the build fails. This is the probe that would have
-/// caught both sanitizer-collapse incidents automatically.
-fn verify_sanitizer_class_scope(
-    families: &[crate::fact_extract::Family],
-    published: &[crate::fact_extract::LearnedFact],
-) -> Result<(), String> {
-    for fact in published {
-        let (entry, call, package) = match &fact.entry {
-            LearnedFactEntry::Sanitizer { call, package, .. }
-            | LearnedFactEntry::LanguageSanitizer { call, package, .. } => {
-                (&fact.entry, call, package)
-            }
-            _ => continue,
-        };
-        let classes = &fact.classes;
-        if classes.is_empty() {
-            return Err(format!(
-                "sanitizer `{call}` has no class scope; refusing to publish a cross-class fact"
-            ));
-        }
-        for family in families {
-            let Some(class) = family.metadata.class.as_deref() else {
-                continue;
-            };
-            if classes.iter().any(|c| c == class || c == "*") {
-                continue;
-            }
-            // Only families in which the sanitizer is actually applied can
-            // be a counter-probe, and only when the vulnerable twin would
-            // alert without the fact.
-            let applies = family
-                .negatives
-                .iter()
-                .any(|(_, src, _)| src.contains(call.as_str()));
-            if !applies {
-                continue;
-            }
-            let exts: Vec<&str> = family
-                .negatives
-                .iter()
-                .map(|(_, _, ext)| ext.as_str())
-                .chain(family.positives.iter().map(|(_, _, ext)| ext.as_str()))
-                .collect();
-            let langs = languages_for_exts(exts);
-            let mut config = TaintConfig::default();
-            let mut facts = FactTable::default();
-            apply_language_entries(
-                &mut config,
-                &mut facts,
-                &crate::format::default_pack().learned_facts,
-                &langs,
-            );
-            let baseline = scan::scan(&family.negatives, &config, &facts);
-            if !crate::extract::gate::alerts(&baseline) {
-                continue;
-            }
-            apply_language_entries(&mut config, &mut facts, &[entry.clone()], &langs);
-            // The trial table must apply the same class scope a consumer
-            // installs, or the probe would approve a fact that cuts another
-            // class once loaded.
-            facts.scope_sanitizer(call, package.as_deref(), classes);
-            let probed = scan::scan(&family.negatives, &config, &facts);
-            if !crate::extract::gate::alerts(&probed) {
-                return Err(format!(
-                    "cross-class sanitizer `{call}` (class(es): {}) silenced family `{}` \
-                     (class {class}); a class-scoped fact must leave every other class alerting",
-                    classes.join(", "),
-                    family.id
-                ));
-            }
-        }
-    }
-    Ok(())
-}
+use frensense_engine::analysis::taint::facts::LearnedFactEntry;
 
 /// §9 pipeline: corpus pairs → replay-verified learned facts → bundle bytes.
 ///
@@ -116,17 +35,106 @@ pub fn build_facts_bundle_with_trust(
         families.len(),
         corpus_dir.display()
     );
+    // A corpus that groups nothing is a broken corpus, not a bundle with no
+    // facts. Writing the empty `.frc` anyway made a mistyped directory name or
+    // an unsupported extension look exactly like a successful build.
+    if families.is_empty() {
+        return Err(format!(
+            "corpus {} groups no families: no <family>_positive/_negative pair is named \
+             after a supported language",
+            corpus_dir.display()
+        ));
+    }
 
-    let (learned_table, published) = extract_facts(&families);
-    verify_sanitizer_class_scope(&families, &published)?;
+    // A declared class is a contract with the registry: the sink role, the
+    // report card and the CLI's classification all come from it, so a typo
+    // would ship facts nothing downstream can name. Lint reports it too, but a
+    // build must not depend on lint having run, so the contract is enforced
+    // here for every caller.
+    if let Some(known) = crate::lint::declared_class_ids(corpus_dir, None)? {
+        let mut unknown: Vec<String> = families
+            .iter()
+            .filter_map(|f| f.metadata.class.clone())
+            .filter(|c| !known.contains(c))
+            .collect();
+        unknown.sort();
+        unknown.dedup();
+        if !unknown.is_empty() {
+            return Err(format!(
+                "unknown bug class {}: not declared in bug_classes.json",
+                unknown
+                    .iter()
+                    .map(|c| format!("`{c}`"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+        }
+    }
+
+    // Declarative facts (`facts.txt`): each line names the family that has to
+    // justify it. They enter the gate as that family's candidate, so a
+    // declaration is verified exactly like a mined fact and a line nothing
+    // supports publishes nothing.
+    let declared = crate::extract::facts_file::load(corpus_dir)?;
+    if !declared.is_empty() {
+        eprintln!("[facts] {} declared fact(s) from facts.txt", declared.len());
+    }
+
+    // The table is the gate's working set; the payload ships the entries.
+    let (_, published) = if declared.is_empty() {
+        extract_facts(&families)
+    } else {
+        let pairs: Vec<(String, crate::extract::Candidate)> = declared
+            .into_iter()
+            .map(|d| (d.family, d.candidate))
+            .collect();
+        crate::extract::extract_facts_with_declared(
+            &families,
+            &crate::extract::family_tables,
+            &pairs,
+        )
+    };
+    // Resolve every sanitizer's argument slots first: the canary below must
+    // replay the exact qualification the payload ships.
+    let evidence = sanitizer_arg_evidence(&families, &published);
+    verify_sanitizer_class_scope(&families, &published, &evidence)?;
 
     // Payload: one metadata pattern per family + the published facts.
     let mut entries: Vec<frensense_engine::analysis::taint::facts::LearnedFactEntry> =
         Vec::with_capacity(published.len());
     let mut policy_meta: Vec<crate::format::PolicyMeta> = Vec::new();
-    let mut sanitizer_scopes: Vec<crate::format::SanitizerScope> = Vec::new();
+    let (sanitizer_scopes, sanitizer_args) = sanitizer_tables(&published, &evidence);
+    // A learned sink is built neutral (`role: Other`, no label) and pack
+    // sanitizers are role-gated, so a sink shipped without a role is cut by
+    // nothing: the family whose negative proves `secure_filename` could never
+    // publish. The role comes from what the family declared - its `class:` or,
+    // failing that, its `cwe:`, the same pair the reporting path classifies by.
+    let mut sink_roles: Vec<crate::format::SinkRoleScope> = Vec::new();
     for f in &published {
-        entries.push(f.entry.clone());
+        let (call, package) = match &f.entry {
+            LearnedFactEntry::Sink { call, package, .. }
+            | LearnedFactEntry::LanguageSinkSlots { call, package, .. } => (call, package),
+            _ => continue,
+        };
+        let derived = f
+            .families
+            .iter()
+            .filter_map(|id| families.iter().find(|fam| &fam.id == id))
+            .find_map(|fam| crate::extract::sink_role_for_metadata(&fam.metadata));
+        let Some((role, label)) = derived else {
+            continue;
+        };
+        sink_roles.push(
+            crate::format::SinkRoleScope::new(call.clone(), package.clone(), role)
+                .with_label(label),
+        );
+    }
+    for f in &published {
+        // One entry per language in the fact's group: a `.js`-taught fact also
+        // arms on `.ts`/`.tsx`, and a `.ts`-taught fact on `.js`/`.jsx`, so the
+        // fixture's extension stops deciding which files the bundle covers.
+        entries
+            .extend(frensense_engine::analysis::taint::facts::distribute_fact_language(&f.entry));
         // A policy's tier/lifecycle are authored family metadata. They ride in
         // the payload's `policy_meta` table rather than in a wire variant, so
         // the engine's `PolicyFact` keeps its published shape.
@@ -144,22 +152,6 @@ pub fn build_facts_bundle_with_trust(
                     rule: rule.clone(),
                     tier: meta.tier.clone().unwrap_or_default(),
                     status: meta.status.clone().unwrap_or_default(),
-                });
-            }
-        }
-        // A sanitizer's class scope and teaching family ride in the payload's
-        // `sanitizer_scopes` table: the consumer applies the scope with
-        // `FactTable::scope_sanitizer`, so the fact itself keeps the engine's
-        // published shape.
-        if let LearnedFactEntry::Sanitizer { call, package, .. }
-        | LearnedFactEntry::LanguageSanitizer { call, package, .. } = &f.entry
-        {
-            if !f.classes.is_empty() || f.family.is_some() {
-                sanitizer_scopes.push(crate::format::SanitizerScope {
-                    call: call.clone(),
-                    package: package.clone(),
-                    classes: f.classes.clone(),
-                    family: f.family.clone(),
                 });
             }
         }
@@ -197,6 +189,15 @@ pub fn build_facts_bundle_with_trust(
     // can attach this metadata when one of those findings fires.
     let mut family_ids: Vec<String> = families.iter().map(|f| f.id.clone()).collect();
     family_ids.sort();
+    // Only families that published something ship a pattern. A pattern is an
+    // advisory join: its metadata is attached to the findings its `rules`
+    // cause, and a family the gate taught nothing from causes none. Shipping it
+    // anyway added report cards for defects the bundle can never report.
+    let teaching: std::collections::BTreeSet<&str> = published
+        .iter()
+        .flat_map(|f| f.families.iter().map(String::as_str))
+        .collect();
+    family_ids.retain(|id| teaching.contains(id.as_str()));
     let mut patterns: Vec<BundlePattern> = Vec::with_capacity(family_ids.len());
     let empty = crate::fact_extract::FamilyMetadata::default();
     for id in &family_ids {
@@ -223,15 +224,18 @@ pub fn build_facts_bundle_with_trust(
     }
 
     let count = entries.len().max(patterns.len()) as u32;
-    // v6 payload; package-qualified provenance facts for LTS 0.7.0.
-    let payload = BundlePayloadV8 {
+    // Current payload version (`format::BUNDLE_VERSION`); its shape is the
+    // `BundlePayload` alias, so the writer and the reader cannot drift.
+    let payload = BundlePayload {
         patterns,
         learned_facts: entries,
         policy_pack: Vec::new(),
         sanitizer_scopes,
         policy_meta,
+        sanitizer_args,
+        sink_base_kinds: Vec::new(),
+        sink_roles,
     };
-    let _ = learned_table;
 
     // A corpus bundle is meant to be handed to other people's scanners, so it
     // declares the engine series its families were replay-gated against.

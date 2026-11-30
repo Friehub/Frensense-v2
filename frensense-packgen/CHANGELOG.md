@@ -20,6 +20,23 @@ There is no semver contract here (nothing is published, and
 
 ### Added
 
+- **Browser DOM inputs are sources (`vocab/javascript/dom.rs`).** The JS/TS
+  vocabulary only knew server request shapes (`req.query`, `c.req.param`), so a
+  browser component had no reachable source: `document.referrer`,
+  `document.cookie`, `location.search`/`hash` (bare, `window.`- and
+  `document.`-qualified), `document.URL`/`documentURI`/`baseURI` and
+  `window.name` all fell through to `no-source`. Template sinks
+  (`{@html x}`, `bind:innerHTML={x}`, an Angular `bypassSecurityTrust…` in a
+  `[innerHTML]` binding) were therefore silent for DOM XSS even when the value
+  flowed straight from the address bar. Read-only surfaces only: `location.href`
+  is already a redirect sink, and listing it as a source would taint the sink's
+  own value reads.
+- **Python sink facts from the OWASP run (patch 0037).** `os.path.exists` joins
+  the path-traversal sinks, and `elementpath.select(root, expr)` is an XPath
+  sink at argument slot 1, alongside the existing `xpath` / `XPath` entries.
+  The two cover the misses where a joined path was only tested for existence
+  and where an ElementPath expression was evaluated instead of an lxml one.
+
 - **Framework-specific knowledge files for JavaScript and TypeScript.**
   Reorganized the JS/TS vocabulary out of a single monolithic table into
   per-framework modules:

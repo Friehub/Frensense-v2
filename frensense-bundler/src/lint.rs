@@ -51,20 +51,22 @@ pub const KNOWN_KEYS: &[&str] = &[
     "purpose",
     "shape",
     "source",
+    "source-call",
+    "propagator",
+    "origin",
     "expect",
     "sanitizer",
+    "sanitized-args",
     "policy",
+    "tier",
+    "status",
+    "weak-call",
 ];
 
 /// Keys every training positive must carry.
 const REQUIRED_KEYS: &[&str] = &["observation", "impact", "improvement", "cwe", "severity"];
 
 const PURPOSES: &[&str] = &["knowledge", "precision", "anchor"];
-
-const SUPPORTED_EXTS: &[&str] = &[
-    "ts", "tsx", "js", "jsx", "mjs", "cjs", "mts", "cts", "vue", "py", "go", "rs", "c", "cpp", "h",
-    "hpp",
-];
 
 /// Sanitizer names too common to be safe without a package or receiver
 /// scope. `isURL`, `quote` and `escape` mean different things in different
@@ -264,92 +266,14 @@ enum Kind {
     HeldoutNegative,
 }
 
-#[derive(Debug)]
-struct Block {
-    start_line: usize,
-    entries: Vec<(String, String, usize)>,
-}
-
-impl Block {
-    fn get(&self, key: &str) -> Option<&str> {
-        self.entries
-            .iter()
-            .find(|(k, _, _)| k == key)
-            .map(|(_, v, _)| v.as_str())
-    }
-}
-
-#[derive(Debug)]
 struct Variant {
     rel: String,
     ext: String,
-    lang: String,
     kind: Kind,
     source: String,
     block: Option<Block>,
     /// 1-based line of a `[frensense]` marker found anywhere in the file.
     marker_line: Option<usize>,
-}
-
-fn comment_prefixes(ext: &str) -> &'static [&'static str] {
-    if matches!(ext, "py" | "pyi" | "pyw") {
-        &["#", "//"]
-    } else {
-        &["//", "#"]
-    }
-}
-
-fn strip_comment<'a>(prefixes: &[&str], line: &'a str) -> Option<&'a str> {
-    let t = line.trim();
-    prefixes
-        .iter()
-        .find_map(|p| t.strip_prefix(p))
-        .map(str::trim)
-}
-
-/// Parse the `[frensense]` block the way the bundler does (first 30 lines,
-/// comment lines only, ends at the first non-comment line), but keep unknown
-/// keys so they can be reported.
-fn parse_block(source: &str, ext: &str) -> (Option<Block>, Option<usize>) {
-    let prefixes = comment_prefixes(ext);
-    let mut marker_line = None;
-    for (i, line) in source.lines().enumerate() {
-        if strip_comment(prefixes, line) == Some("[frensense]") {
-            marker_line = Some(i + 1);
-            break;
-        }
-    }
-    let mut block: Option<Block> = None;
-    let mut in_block = false;
-    for (i, line) in source.lines().take(30).enumerate() {
-        let Some(body) = strip_comment(prefixes, line) else {
-            if in_block {
-                break;
-            }
-            continue;
-        };
-        if body == "[frensense]" {
-            in_block = true;
-            block = Some(Block {
-                start_line: i + 1,
-                entries: Vec::new(),
-            });
-            continue;
-        }
-        if !in_block {
-            continue;
-        }
-        if let Some((k, v)) = body.split_once(':') {
-            let v = v.trim();
-            if !v.is_empty() {
-                if let Some(b) = block.as_mut() {
-                    b.entries
-                        .push((k.trim().to_ascii_lowercase(), v.to_string(), i + 1));
-                }
-            }
-        }
-    }
-    (block, marker_line)
 }
 
 fn classify(name: &str) -> Option<(String, Kind)> {
@@ -683,6 +607,26 @@ impl FamilyGroup {
     }
 }
 
+/// The class ids the corpus's registry declares, or `None` when no registry can
+/// be found next to it.
+///
+/// Lint itself refuses a corpus without a registry, because checking a corpus
+/// against the bug taxonomy is its job. A *build* only needs to validate the
+/// declarations it reads, and corpora predating the registry requirement must
+/// keep building, so a missing registry means "nothing to check against"
+/// rather than "broken corpus".
+pub fn declared_class_ids(
+    corpus: &Path,
+    classes: Option<&Path>,
+) -> Result<Option<std::collections::BTreeSet<String>>, String> {
+    let classes = classes.map(PathBuf::from);
+    let Ok(path) = find_registry(corpus, &classes) else {
+        return Ok(None);
+    };
+    let registry = load_registry(&path)?;
+    Ok(Some(registry.keys().cloned().collect()))
+}
+
 /// Run the lint over `corpus`.
 pub fn run(corpus: &Path, opts: &Options) -> Result<Report, String> {
     let registry = load_registry(&find_registry(corpus, &opts.classes)?)?;
@@ -693,14 +637,12 @@ pub fn run(corpus: &Path, opts: &Options) -> Result<Report, String> {
         let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
             continue;
         };
-        let ext = path
-            .extension()
-            .and_then(|e| e.to_str())
-            .unwrap_or("")
-            .to_string();
-        if !SUPPORTED_EXTS.contains(&ext.as_str()) {
+        // The registry's own key, not `path.extension()`: compound
+        // extensions (`component.html`) are how Angular templates are
+        // claimed, and lint must group the same files the build does.
+        let Some(ext) = crate::extract::family::registry_ext(&path).map(str::to_string) else {
             continue;
-        }
+        };
         let Some((stem, kind)) = classify(name) else {
             continue;
         };
@@ -723,7 +665,6 @@ pub fn run(corpus: &Path, opts: &Options) -> Result<Report, String> {
             .push(Variant {
                 rel,
                 ext,
-                lang,
                 kind,
                 source,
                 block,
@@ -1069,7 +1010,15 @@ pub fn run(corpus: &Path, opts: &Options) -> Result<Report, String> {
                 "precision" => v.neg,
                 _ => false,
             };
-            if premise_holds {
+            // `expect: none` is the author saying the positive reports nothing,
+            // so teaching nothing is the family's job, not a defect: `--strict`
+            // must not fail it for that alone.
+            let expects_none = positives
+                .first()
+                .and_then(|p| p.block.as_ref())
+                .and_then(|b| b.get("expect"))
+                .is_some_and(|v| v.split(',').any(|t| t.trim().eq_ignore_ascii_case("none")));
+            if premise_holds && !expects_none {
                 if let Some(why) = v.teachability_gap() {
                     cx.warn(
                         "PU004",
@@ -1867,6 +1816,13 @@ fn usage_error(msg: &str) -> i32 {
     2
 }
 
+#[path = "lint_block.rs"]
+mod block;
+use block::{parse_block, Block};
+
+#[cfg(test)]
+#[path = "lint_advisory_tests.rs"]
+mod advisory_tests;
 #[cfg(test)]
 #[path = "lint_tests.rs"]
 mod tests;
