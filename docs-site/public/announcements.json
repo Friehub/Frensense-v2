@@ -5,7 +5,7 @@
       "display": "bar",
       "tone": "brand",
       "title": "Frensense v0.9.3 is out",
-      "message": "A scan now says what it read, what it skipped, and which values a component is handed, so a result can be checked instead of taken on faith.",
+      "message": "Every scan now explains itself from a report that never leaves your machine, and Angular and Svelte templates see the values their scripts, parents and call sites actually supply.",
       "link": { "text": "See what's new", "href": "/whats-new" }
     }
   ]

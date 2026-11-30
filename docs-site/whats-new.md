@@ -9,17 +9,35 @@ A quick look at what changed in each release, written for everyone (no compiler 
 
 ---
 
-## 0.9.3 - Scans You Can Audit
+## 0.9.3 - Local Telemetry, and Real Angular and Svelte Coverage
 
-**A scan now says what it read, what it skipped, and which values a component is handed, so a result can be checked instead of taken on faith.**
+**Every scan now explains itself from a report that never leaves your machine, and Angular and Svelte templates see the values their scripts, parents and call sites actually supply.**
 
-A static analysis can only be judged by what it looked at. This release makes that visible: the machine-readable report describes itself, files the default rules skip are reported instead of vanishing, and Angular templates see the values their parents and call sites actually supply.
+### Local telemetry you can trust
 
-- **The report explains the scan.** The `analysis` block now records the path that was scanned, that the collection happened locally, and how much of a path was kept, under its own schema version that changes when a key is added. A separate profile file, the JSON report and the MCP analysis block are now built by one component, so they agree field for field. `FRENSENSE_TELEMETRY_PATHS=absolute|relative|basename` chooses how much of a path is recorded; the default is unchanged.
-- **A text scan says what it records.** One line on stderr names the report payload and the redaction switch, silent under `--json`/`--sarif`/`--github` and when stderr is redirected. `docs/TELEMETRY.md` explains what is never sent anywhere and how to redact a profile before sharing it.
-- **Skipped files are part of the result.** Directories such as `build`, `vendor`, `out` and `cache`, large files and minified bundles were silently dropped, so a project could read as fully scanned with most of its code never read. Those files are now counted in `coverage.files_excluded`, a scan that skipped source is reported as `partial`, and `--include-dir <name>` or `--no-default-excludes` scans what the defaults skip.
-- **Angular templates see supplied values.** An `@Input()` set by `<app-hero [raw]="req.query.q">`, or a constructor property filled by `new HeroComponent(san, req.query.q)`, used to be lowered against its own benign default, so a real flaw stayed silent. Bindings and construction arguments now widen the scope the template is analysed with, and the chain is followed across more than one component level, while a constant binding and an unused component keep their safe default.
-- **Findings that cannot be located are counted.** A finding whose file was unknown was dropped without a trace in two places; it is now reported in `analysis.suppressed`, so a total never quietly disagrees with the list behind it.
+A scan records enough about itself to be checkable, and nothing about it is transmitted. The same description is now produced by one component for the JSON report, a `--profile-out` file and the MCP analysis block, so those three can no longer disagree.
+
+- **The report describes the scan.** `analysis` records the path that was scanned, states that collection happened locally, and carries its own schema version that changes when a key is added. A committed key inventory fails the build when a field is added without updating it.
+- **Paths are redacted before you share them.** `FRENSENSE_TELEMETRY_PATHS=absolute|relative|basename` chooses how much of a path is kept; the default is unchanged and an unrecognized value falls back to the safest reading, never a wider one. Nothing is sent anywhere: `docs/TELEMETRY.md` and the README say so plainly and show how to redact a profile before attaching it to a bug report.
+- **A text scan says what it records.** One line on stderr names the payload and the switch, and stays silent under `--json`/`--sarif`/`--github`, when stderr is redirected, or with `--no-progress`. The scan summary carries a `Telemetry:` block, and `Telemetry File:` names the `--profile-out` path so it is never mistaken for the report.
+
+### Angular templates get the values they are handed
+
+Angular templates were analysed against their component's own initializers, so a value supplied from outside looked like the benign default.
+
+- **Inline and external templates link to their component.** Backtick, single- and double-quoted `@Component({ template: … })` blocks are recognised, external template files are linked to the class, and fields assigned in a constructor, a getter or any method body (`this.raw = …`, including under an `if`) count as template values, with the last write in source order winning.
+- **Parents and construction sites supply values.** `<app-hero [raw]="req.query.q">` and `new HeroComponent(san, req.query.q)` now widen the scope the template is analysed with, and the chain is followed across more than one component level: `shell -> root -> hero` reaches the field even when `root`'s value came from `shell`. A constant binding, and a component nothing supplies, keep their safe default.
+
+### Svelte components are analysed as one file
+
+A `.svelte` component is a script and markup in one file, and the template now sees what the script assigns.
+
+- **Raw-HTML writes are covered in every spelling.** `{@html x}`, `innerHTML={x}`, `bind:innerHTML={x}` and `<svelte:element this="div" innerHTML={x}>` all reach a template sink; a dynamic `this` stays unclaimed because it may name a component rather than an element.
+- **Script assignments reach the template.** A module binding written inside a function (`let html = ''; function load() { html = req.query.q }`) or from a reactive `$:` label is visible at the write instead of reading its initializer, and percent-encoding (`encodeURIComponent`, `quote_plus`) now clears an XSS sink the way it clears the others.
+
+### Nothing skipped is silent
+
+Directories such as `build`, `vendor`, `out` and `cache`, large files and minified bundles used to be dropped without a trace, so a project could read as fully scanned with most of its code never read. They are now counted in `coverage.files_excluded`, a scan that skipped source is reported as `partial`, and `--include-dir <name>` or `--no-default-excludes` scans what the defaults skip. A finding that cannot be located is counted in `analysis.suppressed` instead of vanishing from the totals.
 
 Reports change shape at `analysis.schema_version` 3: `timings` is now `phases`, `truncations` is `caps`, `coverage.files_scanned` is `coverage.files_analyzed`, and the sampled arrays say `*_sample` in their names.
 
