@@ -230,7 +230,7 @@ fn extract_facts_with(
     extract_facts_with_declared(families, tables_for, &[])
 }
 
-/// [`extract_facts_with`] plus author-declared facts (`facts.txt`): each line
+/// `extract_facts_with` plus author-declared facts (`facts.txt`): each line
 /// names the family that justifies the fact, and the fact enters the vote map
 /// as that family's candidate. Declaration is not publication - the replay gate
 /// still has to prove the family separates under it.
