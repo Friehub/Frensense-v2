@@ -93,6 +93,31 @@ jobs:
           rm -rf deploy/v1/.git
           rm -f deploy/v1/CNAME
 
+      - name: Re-root the v1 archive under /v1/
+        # The frozen v1 build hard-codes root-absolute URLs (`/assets/...`,
+        # `href="/"`), which resolve to the v2 site once the archive is served
+        # from a subdirectory: every stylesheet and script 404s and the pages
+        # render unstyled. Prefix the roots the build actually emits, leaving
+        # already-relative imports alone.
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          roots = ("/assets/", "/frensense-paper/", "/blog/", "/vp-icons.css", "/favicon.png", "/hashmap.json")
+          suffixes = {".html", ".js", ".css", ".json"}
+
+          for path in Path("deploy/v1").rglob("*"):
+              if not path.is_file() or path.suffix not in suffixes:
+                  continue
+              text = path.read_text(encoding="utf-8", errors="surrogateescape")
+              rewritten = text.replace('href="/"', 'href="/v1/"')
+              rewritten = rewritten.replace("url(/assets/", "url(/v1/assets/")
+              for root in roots:
+                  rewritten = rewritten.replace(f'"{root}', f'"/v1{root}')
+              if rewritten != text:
+                  path.write_text(rewritten, encoding="utf-8", errors="surrogateescape")
+          PY
+
       - name: Assemble deployment
         run: |
           mkdir -p deploy-root
