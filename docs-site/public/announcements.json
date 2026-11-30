@@ -1,11 +1,11 @@
 {
   "announcements": [
     {
-      "id": "release-v0.9.2",
+      "id": "release-v0.9.3",
       "display": "bar",
       "tone": "brand",
-      "title": "Frensense v0.9.2 is out",
-      "message": "A scan now reports what it found and what it covered, and never calls your code clean.",
+      "title": "Frensense v0.9.3 is out",
+      "message": "A scan now says what it read, what it skipped, and which values a component is handed, so a result can be checked instead of taken on faith.",
       "link": { "text": "See what's new", "href": "/whats-new" }
     }
   ]

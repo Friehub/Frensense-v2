@@ -87,6 +87,12 @@ given - `.` for `frensense .` - under the same redaction policy, so a profile is
 - **Home page.** The install cards have copy buttons. The "SLSA L3 provenance"
   claim is removed from the GitHub Releases card, and the installation page no
   longer promises a provenance file, until the release assets are checked.
+- **The v1 documentation archive renders under `/v1/` again.** The frozen v1
+  build hard-codes root-absolute URLs (`/assets/...`, `href="/"`), so every
+  stylesheet, script and in-page link resolved to the v2 site once the archive
+  was served from a subdirectory and the pages rendered unstyled. The deploy
+  now re-roots the roots the v1 build emits, and the release note for this
+  version is written in `docs-site/whats-new.md`.
 
 ### Fixed
 
