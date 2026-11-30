@@ -116,6 +116,13 @@ given - `.` for `frensense .` - under the same redaction policy, so a profile is
   Class(...)` arguments - and widens the scope it hands the lowering engine, so
   both shapes flag while a constant binding, and a component nothing supplies,
   keep their safe default.
+- **A value passes down more than one component level.** The widening read
+  only the parent class's own fields, so `shell -> root -> hero` stopped at
+  `root` when `root`'s `url` was itself supplied by
+  `<app-root [url]="req.query.q">`. The scan now follows the chain: for every
+  identifier a binding expression reads it also looks up the bindings on that
+  component's selector, recursing until a component repeats, so a value three
+  levels deep reaches the field that reads it.
 
 ## [0.9.2]
 
