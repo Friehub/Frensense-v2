@@ -150,37 +150,24 @@ impl FamilyMetadata {
     /// `key: value` lines inside it fill the fields. Only positives
     /// should carry the block, but parsing is variant-agnostic.
     pub fn parse(source: &str, ext: &str, head_lines: usize) -> Self {
-        let hash_style = ext == "py" || ext == "pyi" || ext == "pyw";
-        let prefixes: &[&str] = if hash_style {
-            &["#", "//"]
-        } else {
-            &["//", "#"]
-        };
-        fn strip<'a>(prefixes: &[&'a str], line: &'a str) -> Option<&'a str> {
-            let t = line.trim();
-            prefixes
-                .iter()
-                .find_map(|p| t.strip_prefix(p))
-                .map(|s| s.trim())
-        }
-
         let mut meta = Self::default();
         let mut in_block = false;
-        for line in source.lines().take(head_lines) {
-            let Some(body) = strip(prefixes, line) else {
-                // A non-comment line ends the block once it has started.
-                if in_block {
-                    break;
-                }
-                continue;
-            };
+        let mut previous: Option<usize> = None;
+        for (line_no, body) in comment_bodies(source, ext, head_lines) {
             if body == "[frensense]" {
                 in_block = true;
+                previous = Some(line_no);
                 continue;
             }
             if !in_block {
                 continue;
             }
+            // Code between two advisory lines ends the block; a comment line
+            // before it (a `<script>` opener above a Svelte block) does not.
+            if previous.is_some_and(|p| line_no != p + 1) {
+                break;
+            }
+            previous = Some(line_no);
             let Some((key, value)) = body.split_once(':') else {
                 // Unknown line inside the block (e.g. `check-call:`) -
                 // other parsers consume it; skip here.
@@ -323,6 +310,59 @@ mod tests {
         let meta = FamilyMetadata::parse(src, "ts", 30);
         assert_eq!(meta.sanitized_args, vec![0]);
     }
+}
+
+/// Every comment body in a file's first `head_lines` lines, with its 1-based
+/// line number.
+///
+/// One reader for the three comment syntaxes the corpus writes:
+///
+/// * `#` line comments (Python and the shell family), `//` everywhere else;
+/// * single-line HTML comments (`<!-- class: web.xss -->`);
+/// * multi-line HTML comments (`<!--` … `-->`), which is how a template writes
+///   an advisory block - an Angular template has no script block to hold a
+///   `//` block, and Svelte's sits outside its `<script>`.
+///
+/// The extension is the registry's key, so a compound one (`component.html`)
+/// selects the HTML form by suffix.
+pub(crate) fn comment_bodies(source: &str, ext: &str, head_lines: usize) -> Vec<(usize, String)> {
+    let hash_style = matches!(ext, "py" | "pyi" | "pyw");
+    let line_prefixes: &[&str] = if hash_style {
+        &["#", "//"]
+    } else {
+        &["//", "#"]
+    };
+    let mut out = Vec::new();
+    let mut in_html = false;
+    for (i, raw) in source.lines().take(head_lines).enumerate() {
+        let t = raw.trim();
+        if in_html {
+            let (body, closes) = match t.strip_suffix("-->") {
+                Some(rest) => (rest.trim(), true),
+                None => (t, false),
+            };
+            if !body.is_empty() {
+                out.push((i + 1, body.to_string()));
+            }
+            in_html = !closes;
+            continue;
+        }
+        if let Some(rest) = t.strip_prefix("<!--") {
+            let (body, closes) = match rest.trim().strip_suffix("-->") {
+                Some(b) => (b.trim(), true),
+                None => (rest.trim(), false),
+            };
+            if !body.is_empty() {
+                out.push((i + 1, body.to_string()));
+            }
+            in_html = !closes;
+            continue;
+        }
+        if let Some(rest) = line_prefixes.iter().find_map(|p| t.strip_prefix(p)) {
+            out.push((i + 1, rest.trim().to_string()));
+        }
+    }
+    out
 }
 
 /// Parse a declared slot list (`sanitized-args: 1, 2`): non-numbers are

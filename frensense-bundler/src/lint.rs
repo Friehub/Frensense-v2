@@ -68,16 +68,6 @@ const REQUIRED_KEYS: &[&str] = &["observation", "impact", "improvement", "cwe", 
 
 const PURPOSES: &[&str] = &["knowledge", "precision", "anchor"];
 
-/// Whether the corpus may hold a file with this extension.
-///
-/// The registry is the single source of truth: `frensense-lang` owns every
-/// extension the runner can scan, and the bundler's grouping uses the same
-/// `spec_for_ext` gate. A private list here drifted from both (it accepted
-/// `.mjs`/`.cjs` the bundler skipped, and skipped `.svelte` the runner reads).
-fn supported_ext(ext: &str) -> bool {
-    frensense_lang::spec_for_ext(ext).is_some()
-}
-
 /// Sanitizer names too common to be safe without a package or receiver
 /// scope. `isURL`, `quote` and `escape` mean different things in different
 /// libraries; an unscoped fact keyed on one of them silences unrelated code.
@@ -276,21 +266,6 @@ enum Kind {
     HeldoutNegative,
 }
 
-#[derive(Debug)]
-struct Block {
-    entries: Vec<(String, String, usize)>,
-}
-
-impl Block {
-    fn get(&self, key: &str) -> Option<&str> {
-        self.entries
-            .iter()
-            .find(|(k, _, _)| k == key)
-            .map(|(_, v, _)| v.as_str())
-    }
-}
-
-#[derive(Debug)]
 struct Variant {
     rel: String,
     ext: String,
@@ -299,66 +274,6 @@ struct Variant {
     block: Option<Block>,
     /// 1-based line of a `[frensense]` marker found anywhere in the file.
     marker_line: Option<usize>,
-}
-
-fn comment_prefixes(ext: &str) -> &'static [&'static str] {
-    if matches!(ext, "py" | "pyi" | "pyw") {
-        &["#", "//"]
-    } else {
-        &["//", "#"]
-    }
-}
-
-fn strip_comment<'a>(prefixes: &[&str], line: &'a str) -> Option<&'a str> {
-    let t = line.trim();
-    prefixes
-        .iter()
-        .find_map(|p| t.strip_prefix(p))
-        .map(str::trim)
-}
-
-/// Parse the `[frensense]` block the way the bundler does (first 30 lines,
-/// comment lines only, ends at the first non-comment line), but keep unknown
-/// keys so they can be reported.
-fn parse_block(source: &str, ext: &str) -> (Option<Block>, Option<usize>) {
-    let prefixes = comment_prefixes(ext);
-    let mut marker_line = None;
-    for (i, line) in source.lines().enumerate() {
-        if strip_comment(prefixes, line) == Some("[frensense]") {
-            marker_line = Some(i + 1);
-            break;
-        }
-    }
-    let mut block: Option<Block> = None;
-    let mut in_block = false;
-    for (i, line) in source.lines().take(30).enumerate() {
-        let Some(body) = strip_comment(prefixes, line) else {
-            if in_block {
-                break;
-            }
-            continue;
-        };
-        if body == "[frensense]" {
-            in_block = true;
-            block = Some(Block {
-                entries: Vec::new(),
-            });
-            continue;
-        }
-        if !in_block {
-            continue;
-        }
-        if let Some((k, v)) = body.split_once(':') {
-            let v = v.trim();
-            if !v.is_empty() {
-                if let Some(b) = block.as_mut() {
-                    b.entries
-                        .push((k.trim().to_ascii_lowercase(), v.to_string(), i + 1));
-                }
-            }
-        }
-    }
-    (block, marker_line)
 }
 
 fn classify(name: &str) -> Option<(String, Kind)> {
@@ -722,14 +637,12 @@ pub fn run(corpus: &Path, opts: &Options) -> Result<Report, String> {
         let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
             continue;
         };
-        let ext = path
-            .extension()
-            .and_then(|e| e.to_str())
-            .unwrap_or("")
-            .to_string();
-        if !supported_ext(&ext) {
+        // The registry's own key, not `path.extension()`: compound
+        // extensions (`component.html`) are how Angular templates are
+        // claimed, and lint must group the same files the build does.
+        let Some(ext) = crate::extract::family::registry_ext(&path).map(str::to_string) else {
             continue;
-        }
+        };
         let Some((stem, kind)) = classify(name) else {
             continue;
         };
@@ -1903,6 +1816,13 @@ fn usage_error(msg: &str) -> i32 {
     2
 }
 
+#[path = "lint_block.rs"]
+mod block;
+use block::{parse_block, Block};
+
+#[cfg(test)]
+#[path = "lint_advisory_tests.rs"]
+mod advisory_tests;
 #[cfg(test)]
 #[path = "lint_tests.rs"]
 mod tests;

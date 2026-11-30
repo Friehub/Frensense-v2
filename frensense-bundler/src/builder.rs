@@ -35,6 +35,16 @@ pub fn build_facts_bundle_with_trust(
         families.len(),
         corpus_dir.display()
     );
+    // A corpus that groups nothing is a broken corpus, not a bundle with no
+    // facts. Writing the empty `.frc` anyway made a mistyped directory name or
+    // an unsupported extension look exactly like a successful build.
+    if families.is_empty() {
+        return Err(format!(
+            "corpus {} groups no families: no <family>_positive/_negative pair is named \
+             after a supported language",
+            corpus_dir.display()
+        ));
+    }
 
     // A declared class is a contract with the registry: the sink role, the
     // report card and the CLI's classification all come from it, so a typo

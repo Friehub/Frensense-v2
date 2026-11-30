@@ -50,14 +50,47 @@ pub struct Family {
 }
 
 impl Family {
-    /// The language name of this family, derived from its variant extensions.
+    /// The language key this family's facts are published under, derived from
+    /// its variant extensions.
+    ///
+    /// The key is the spec's `fact_language`, not its `name`: a Vue, Svelte or
+    /// Angular file is parsed by its own dialect but its knowledge lives in the
+    /// `typescript` section, which is the section the engine arms. Publishing
+    /// `LanguageSinkSlots { language: "angular" }` would ship a fact no scan
+    /// ever installs.
     pub fn language(&self) -> Option<&'static str> {
         self.positives
             .first()
             .or_else(|| self.negatives.first())
             .and_then(|(_, _, ext)| frensense_lang::spec_for_ext(ext))
-            .map(|s| s.name())
+            .map(|s| s.fact_language())
     }
+}
+
+/// The language registry's extension key for a corpus file.
+///
+/// Registered extensions may be compound (`component.html` for Angular
+/// templates), so the bare `path.extension()` is the wrong question: `html`
+/// names no spec, while the file is a perfectly good Angular template. The
+/// registry answers by longest suffix (`LanguageRegistry::for_path`), and the
+/// key it matched is what the family tuple has to carry - the engine is keyed
+/// by that same string (`spec_for_ext("component.html")`), including for
+/// language tables (`fact_language()`).
+///
+/// `None` when no spec claims the path, which is the only case the corpus
+/// walker skips.
+pub fn registry_ext(path: &Path) -> Option<&'static str> {
+    let spec = frensense_lang::spec_for_path(path)?;
+    let name = path.file_name()?.to_str()?.to_ascii_lowercase();
+    spec.extensions()
+        .iter()
+        .copied()
+        .filter(|ext| {
+            name.len() > ext.len()
+                && name.ends_with(ext)
+                && name.as_bytes().get(name.len() - ext.len() - 1) == Some(&b'.')
+        })
+        .max_by_key(|ext| ext.len())
 }
 
 /// Group a corpus directory into families by filename convention
@@ -114,23 +147,22 @@ pub fn group_families(corpus_dir: &Path) -> Result<Vec<Family>, String> {
         let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
             continue;
         };
-        let ext = path
-            .extension()
-            .and_then(|e| e.to_str())
-            .unwrap_or("")
-            .to_string();
         // One extension table for the whole toolchain: `frensense-lang` owns
         // the specs the runner scans, so grouping asks the registry instead of
         // keeping a second list that drifts (that list skipped `.mjs`, `.cjs`,
         // `.mts`, `.cts`, `.vue` and `.svelte`, which lint and the runner both
-        // accept - a family in one of those was dropped without a word).
-        if frensense_lang::spec_for_ext(&ext).is_none() {
+        // accept - a family in one of those was dropped without a word). The
+        // registry match is the *registered* key, not `path.extension()`:
+        // Angular templates are claimed as `component.html`, and asking for
+        // `html` dropped every family of them.
+        let Some(ext) = registry_ext(&path).map(str::to_string) else {
+            let bare = path.extension().and_then(|e| e.to_str()).unwrap_or("");
             eprintln!(
-                "[facts] skip {}: extension `.{ext}` has no language spec",
+                "[facts] skip {}: extension `.{bare}` has no language spec",
                 path.display()
             );
             continue;
-        }
+        };
 
         let (family, variant) = if let Some(i) = name.find("_positive") {
             (name[..i].to_string(), "positive")
