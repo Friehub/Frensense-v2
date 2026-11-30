@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796043149598,
+  "lastUpdate": 1796044768826,
   "repoUrl": "https://github.com/Friehub/Frensense-v2",
   "entries": {
     "Benchmark": [
@@ -3652,6 +3652,55 @@ window.BENCHMARK_DATA = {
           "url": "https://github.com/Friehub/Frensense-v2/commit/241197de68794484d060f691b0eaab54cf284cf7"
         },
         "date": 1796043148399,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "OWASP Benchmark Score (TPR - FPR)",
+            "value": 50.1,
+            "unit": "%"
+          },
+          {
+            "name": "OWASP Benchmark True Positive Rate (TPR)",
+            "value": 52.4,
+            "unit": "%"
+          },
+          {
+            "name": "OWASP Benchmark False Positive Rate (FPR)",
+            "value": 2.3,
+            "unit": "%"
+          },
+          {
+            "name": "OWASP Benchmark True Positives (TP)",
+            "value": 237,
+            "unit": "cases"
+          },
+          {
+            "name": "OWASP Benchmark False Positives (FP)",
+            "value": 18,
+            "unit": "cases"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "76975899+0xademola@users.noreply.github.com",
+            "name": "0xademola",
+            "username": "0xademola"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "0f4953ed1ed4cc102707159621fdf74d6679940e",
+          "message": "Merge pull request #234 from Friehub/fix/rustdoc-frensense-lang\n\nfix(docs): resolve rustdoc error and warnings in frensense-lang",
+          "timestamp": "2026-11-30T14:17:22+01:00",
+          "tree_id": "dcb81cd939c8f463085eaa7e163548fbb8de901b",
+          "url": "https://github.com/Friehub/Frensense-v2/commit/0f4953ed1ed4cc102707159621fdf74d6679940e"
+        },
+        "date": 1796044766397,
         "tool": "customBiggerIsBetter",
         "benches": [
           {
