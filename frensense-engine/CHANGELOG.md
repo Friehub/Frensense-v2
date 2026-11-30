@@ -21,6 +21,19 @@ what this crate does.
   reached those paths, and `unreachable_pub` allows narrowing rather than a
   re-export (AGENTS.md §7.1). A narrowed surface takes the middle number.
 
+### Changed
+
+- **Each check and its tests are one module directory.** The checks were flat
+  `checks/<name>.rs` files with a separate `<name>_tests.rs` sibling, and
+  several had grown past the 500-line ceiling the repository's file-size
+  ratchet enforces. Every check now owns `checks/<name>/` with its tests beside
+  it, and the four largest (`guard_bypass`, `leak`, `oob`, `policy`) split by
+  responsibility: guard/allowlist vs credential policy, the leak lattice vs its
+  transfer functions, the overflow lattice vs the check driver, and policy
+  triggers vs requirement evaluation. `learned` and the language-keyed fact
+  installer (`analysis::taint::facts::config`) split the same way. No rule,
+  vocabulary or public signature changed.
+
 ### Added
 
 - `SanitizerFact::sanitizes_args` is enforced by the guard map. The field was
