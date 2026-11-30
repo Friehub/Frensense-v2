@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796042296960,
+  "lastUpdate": 1796043149598,
   "repoUrl": "https://github.com/Friehub/Frensense-v2",
   "entries": {
     "Benchmark": [
@@ -3603,6 +3603,55 @@ window.BENCHMARK_DATA = {
           "url": "https://github.com/Friehub/Frensense-v2/commit/9a0775ead1536389930de3d2ea92c34c13b20a07"
         },
         "date": 1796042295268,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "OWASP Benchmark Score (TPR - FPR)",
+            "value": 50.1,
+            "unit": "%"
+          },
+          {
+            "name": "OWASP Benchmark True Positive Rate (TPR)",
+            "value": 52.4,
+            "unit": "%"
+          },
+          {
+            "name": "OWASP Benchmark False Positive Rate (FPR)",
+            "value": 2.3,
+            "unit": "%"
+          },
+          {
+            "name": "OWASP Benchmark True Positives (TP)",
+            "value": 237,
+            "unit": "cases"
+          },
+          {
+            "name": "OWASP Benchmark False Positives (FP)",
+            "value": 18,
+            "unit": "cases"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "76975899+0xademola@users.noreply.github.com",
+            "name": "0xademola",
+            "username": "0xademola"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "241197de68794484d060f691b0eaab54cf284cf7",
+          "message": "Merge pull request #233 from Friehub/fix/docs-0.9.3-note-and-v1-archive\n\nfix(docs): write the 0.9.3 release note and restore the v1 archive",
+          "timestamp": "2026-11-30T13:51:28+01:00",
+          "tree_id": "f1372f1b709d4b32d30cfd10dbe66a2766d5793c",
+          "url": "https://github.com/Friehub/Frensense-v2/commit/241197de68794484d060f691b0eaab54cf284cf7"
+        },
+        "date": 1796043148399,
         "tool": "customBiggerIsBetter",
         "benches": [
           {
