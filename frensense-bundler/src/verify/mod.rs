@@ -34,8 +34,8 @@ use std::path::{Path, PathBuf};
 
 use frensense_engine::analysis::taint::config::TaintConfig;
 use frensense_engine::analysis::taint::facts::{
-    apply_language_entries, fact_table_from_entries_with, languages_for_exts, tables_from_exts,
-    FactTable, Provenance,
+    apply_language_entries, fact_table_from_entries_with, languages_for_exts,
+    tables_from_exts_with_pack, FactTable, Provenance,
 };
 use frensense_engine::analysis::taint::role::SinkRole;
 

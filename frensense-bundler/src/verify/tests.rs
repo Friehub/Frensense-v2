@@ -113,6 +113,42 @@ fn a_malformed_expectation_file_is_an_error() {
     assert!(verify(dir.path(), &bundle, &Options::default()).is_err());
 }
 
+/// A family whose positive only the embedded default pack flags: the engine's
+/// built-in path-traversal taint rule, with no learned fact behind it.
+fn builtin_rule(dir: &TempDir) {
+    std::fs::write(
+        dir.path().join("b_positive.py"),
+        "def handle(req):\n    filename = req.args.get('path')\n    return open(filename)\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join("b_negative.py"),
+        "def handle(req):\n    return open('fixed.txt')\n",
+    )
+    .unwrap();
+}
+
+#[test]
+fn the_embedded_pack_is_part_of_the_replayed_tables() {
+    let dir = TempDir::new().unwrap();
+    builtin_rule(&dir);
+    let bundle = dir.path().join("out.frc");
+    build(&dir, &bundle);
+    let report = verify(dir.path(), &bundle, &Options::default()).unwrap();
+    let positive = report
+        .cases
+        .iter()
+        .find(|c| c.name == "b:positive")
+        .expect("the family's positive must be replayed");
+    assert_eq!(
+        positive.observed,
+        Expectation::Alerts,
+        "the built-in rule must fire during replay: {:?}",
+        report.failures()
+    );
+    assert_eq!(report.failed, 0, "{:?}", report.failures());
+}
+
 #[test]
 fn renaming_the_binding_keeps_the_fact_but_the_decoy_package_does_not() {
     let dir = TempDir::new().unwrap();

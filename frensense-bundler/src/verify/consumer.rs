@@ -84,16 +84,24 @@ pub(super) fn consumer_tables(loaded: &LoadedBundle, f: &Family) -> (TaintConfig
 /// [`consumer_tables`] for an explicit extension set (held-out files are not
 /// part of a family).
 ///
-/// Mirrors the consumer's join exactly (`src/engine/project/bundle_scopes.rs`):
-/// language-keyed entries, sanitizer class/slot scopes, sink roles, store-sink
-/// base kinds, then the learned source patterns widened into the config. A
-/// verification that skipped one of these would pass a bundle the CLI drops
-/// half of.
+/// Mirrors the consumer's join exactly (`src/engine/project/runner.rs`): the
+/// embedded default pack's language-agnostic and language-keyed entries at
+/// [`Provenance::Spec`], its store-sink base kinds, then the bundle's facts and
+/// side tables last-wins, then the learned source patterns widened into the
+/// config. Without the pack, built-in taint rules never arm here and every
+/// family whose positive the engine already flags replays as a false failure.
 pub(super) fn consumer_tables_for(
     loaded: &LoadedBundle,
     exts: &[&str],
 ) -> (TaintConfig, FactTable) {
-    let (mut config, mut facts) = tables_from_exts(exts.iter().copied());
+    let pack = crate::format::default_pack();
+    let (mut config, mut facts) =
+        tables_from_exts_with_pack(exts.iter().copied(), pack.learned_facts.as_slice());
+    facts.apply_sink_base_kinds(
+        pack.sink_base_kinds
+            .iter()
+            .map(|s| (s.call.as_str(), s.package.as_deref(), s.kinds.as_slice())),
+    );
     let entries = loaded.effective_learned_facts();
     facts.merge(&fact_table_from_entries_with(&entries, Provenance::Learned));
     apply_language_entries(

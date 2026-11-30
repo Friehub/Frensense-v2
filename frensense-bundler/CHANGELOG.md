@@ -61,6 +61,16 @@ artifact compatibility.
   factory, the candidate applier and the V4 payload types are likewise
   submodules of their parents. No behaviour or bundle-format change.
 
+### Fixed
+
+- `bundle verify` now rebuilds consumer tables in the same order the scan
+  runner does: the embedded default pack's entries and store-sink base kinds
+  at `Spec`, then the bundle's facts and side tables last-wins. It previously
+  started from the empty spec seed and joined only the bundle, so a positive
+  that the engine's built-in rules already flag replayed as quiet and every
+  such family failed verification (V001/V002) even though the CLI alerts on
+  it. The replay now matches the consumer path it claims to mirror.
+
 ## [0.9.0]
 
 ### Breaking
