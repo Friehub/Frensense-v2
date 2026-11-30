@@ -58,6 +58,8 @@ mod probes;
 mod regression_gate_tests;
 pub mod scan;
 #[cfg(test)]
+mod sfc_binding_tests;
+#[cfg(test)]
 mod store_sink_base_tests;
 pub mod telemetry;
 #[cfg(test)]

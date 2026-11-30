@@ -101,7 +101,9 @@ pub(crate) fn lower_source_detailed(
     // A template's component fields live in this file (inline template) or in
     // the companion component file. A `templateUrl` component's fields belong
     // to the external template, so binding them here would report it twice.
-    let inline = !template_expressions.is_empty() && !template_bindings.is_empty();
+    // Writes count as well as expressions: a Svelte template has writes only.
+    let template_present = !template_writes.is_empty() || !template_expressions.is_empty();
+    let inline = template_present && !template_bindings.is_empty();
     let fields = companion.or_else(|| inline.then_some((original, template_bindings.as_slice())));
 
     let mut parser = tree_sitter::Parser::new();

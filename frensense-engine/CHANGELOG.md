@@ -48,6 +48,17 @@ what this crate does.
 
 ### Fixed
 
+- A component's template skips the binding channel when its spec reports
+  writes but no analysis-only expressions. The harness only treated a file as
+  an inline template (`template_bindings` in scope) when
+  `template_expressions` was non-empty, and a Svelte component has only
+  `template_writes`. `SvelteSpec::template_bindings` therefore never reached
+  the lowering, so a module binding the script filled in a function
+  (`let html = ''; function load() { html = req.query.q }`) stayed `''` at the
+  template write. A write now counts as a template too, so the reported
+  bindings are appended after the script body and the write reads the assigned
+  value. Angular behaviour is unchanged: its inline templates have
+  expressions, and an external template's fields arrive as the companion set.
 - Dispatch resolution no longer reads a file qualifier as a class. Lowered
   names are file-qualified (`app.ts::main`), and splitting such a name on `.`
   fabricated a class `app`, which made the unknown-receiver arm unreachable for
