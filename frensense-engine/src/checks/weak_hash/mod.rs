@@ -18,6 +18,9 @@
 //! parallel.
 
 use crate::analysis::taint::facts::FactTable;
+#[cfg(test)]
+mod tests;
+
 use crate::checks::CheckerFinding;
 use crate::checks::Provenance;
 use crate::checks::last_segment;

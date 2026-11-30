@@ -18,6 +18,9 @@
 
 use rustc_hash::{FxHashMap, FxHashSet};
 
+#[cfg(test)]
+mod tests;
+
 use crate::analysis::taint::facts::{BufferBuiltinSpec, FactTable};
 use crate::analysis::value::{self, ValueInfo};
 use crate::checks::CheckerFinding;

@@ -76,7 +76,6 @@ pub(crate) fn check_with_limit(ir: &FunctionIR, max: usize) -> Vec<CheckerFindin
 }
 
 #[cfg(test)]
-#[path = "health_tests.rs"]
 mod tests;
 
 #[cfg(test)]

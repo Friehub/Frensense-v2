@@ -14,6 +14,9 @@
 
 use rustc_hash::{FxHashMap, FxHashSet};
 
+#[cfg(test)]
+mod tests;
+
 use crate::analysis::value;
 use crate::checks::last_segment;
 use crate::ir::function::{FunctionIR, Instruction, Operand, Terminator, VarId};

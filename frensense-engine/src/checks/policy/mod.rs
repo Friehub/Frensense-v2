@@ -17,6 +17,9 @@
 
 use rustc_hash::FxHashMap;
 
+#[cfg(test)]
+mod tests;
+
 use super::CheckerFinding;
 use super::Provenance;
 use super::learned::{call_segments, is_range_guarded};

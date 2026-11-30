@@ -21,6 +21,9 @@ use crate::checks::last_segment;
 use crate::ir::function::{FunctionIR, Instruction, Operand, Terminator, VarId};
 use rustc_hash::FxHashSet;
 
+#[cfg(test)]
+mod tests;
+
 /// Rule 1: substring-containment guard. Fires on `includes`/`indexOf` calls
 /// where the receiver OR the argument is a function parameter named like a
 /// URL/redirect target (`url`, `toUrl`, `redirect`, ...), the shape of an

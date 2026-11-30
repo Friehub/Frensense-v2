@@ -23,6 +23,9 @@ pub(crate) mod uninit;
 /// Backward SVFG traversal for provenance and free-site discovery.
 pub(crate) mod walker;
 
+#[cfg(test)]
+mod tests;
+
 use rustc_hash::FxHashMap;
 
 use crate::analysis::forward::ProgramSvfg;

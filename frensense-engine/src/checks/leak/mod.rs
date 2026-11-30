@@ -58,6 +58,11 @@
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::checks::CheckerFinding;
+#[cfg(test)]
+mod doc_tests;
+#[cfg(test)]
+mod tests;
+
 use crate::checks::Provenance;
 use crate::checks::last_segment;
 use crate::checks::memory_summary::MemorySummaryRegistry;

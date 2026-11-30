@@ -31,6 +31,9 @@
 use rustc_hash::FxHashSet;
 
 use crate::analysis::taint::facts::FactTable;
+#[cfg(test)]
+mod tests;
+
 use crate::analysis::value::{self, ValueInfo};
 use crate::checks::CheckerFinding;
 use crate::checks::Provenance;

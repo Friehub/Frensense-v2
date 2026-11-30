@@ -15,6 +15,9 @@
 //! which bounds matter is corpus-refinable via learned checks.
 
 use crate::analysis::taint::facts::FactTable;
+#[cfg(test)]
+mod tests;
+
 use crate::checks::CheckerFinding;
 use crate::checks::Provenance;
 use crate::ir::function::{FunctionIR, Instruction, Operand};
