@@ -5,17 +5,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Frensense Rust API documentation</title>
 <style>
-  :root { color-scheme: light dark; --fg:#1f2328; --bg:#fff; --muted:#59636e; --line:#d1d9e0; --brand:#17a046; }
-  @media (prefers-color-scheme: dark) { :root { --fg:#e6edf3; --bg:#0d1117; --muted:#9198a1; --line:#30363d; --brand:#1cc858; } }
+  :root { color-scheme: light dark; --fg:#1f2328; --bg:#fff; --muted:#59636e; --line:#d1d9e0; --brand:#17a046; --chip:#f6f8fa; }
+  @media (prefers-color-scheme: dark) { :root { --fg:#e6edf3; --bg:#0d1117; --muted:#9198a1; --line:#30363d; --brand:#1cc858; --chip:#161b22; } }
   body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif; }
-  main { max-width:44rem; margin:0 auto; padding:48px 16px; }
+  main { max-width:46rem; margin:0 auto; padding:48px 16px; }
   h1 { font-size:1.8rem; margin:0 0 8px; letter-spacing:-0.02em; }
-  p { color:var(--muted); margin:0 0 24px; }
+  p { color:var(--muted); margin:0 0 20px; }
+  .tip { padding:12px 14px; border:1px solid var(--line); border-radius:10px; background:var(--chip); font-size:0.92rem; margin:0 0 24px; color:var(--muted); }
+  .tip strong { color:var(--fg); }
   ul { list-style:none; padding:0; margin:0; display:grid; gap:12px; }
-  li a { display:block; padding:14px 16px; border:1px solid var(--line); border-radius:10px; text-decoration:none; color:inherit; }
-  li a:hover, li a:focus-visible { border-color:var(--brand); }
-  li strong { display:block; }
-  li span { color:var(--muted); font-size:0.92rem; }
+  li.card { padding:14px 16px; border:1px solid var(--line); border-radius:10px; }
+  li.card:hover { border-color:var(--brand); }
+  .card-head { display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap; }
+  .card-title { font-weight:600; font-size:1.05rem; color:var(--fg); text-decoration:none; }
+  .card-title:hover, .card-title:focus-visible { color:var(--brand); text-decoration:underline; }
+  .card-desc { color:var(--muted); font-size:0.92rem; margin-top:4px; }
+  .card-links { display:flex; flex-wrap:wrap; gap:10px; margin-top:10px; font-size:0.86rem; }
+  .card-links a { color:var(--brand); text-decoration:none; padding:2px 8px; border:1px solid var(--line); border-radius:6px; background:var(--chip); }
+  .card-links a:hover, .card-links a:focus-visible { border-color:var(--brand); }
+  code, kbd { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:0.88em; }
+  kbd { padding:1px 5px; border:1px solid var(--line); border-radius:4px; background:var(--bg); color:var(--fg); }
   footer { margin-top:32px; font-size:0.9rem; color:var(--muted); }
   footer a { color:var(--brand); }
 </style>
@@ -23,13 +32,58 @@
 <body>
 <main>
   <h1>Frensense Rust API documentation</h1>
-  <p>Generated from the source on <code>main</code>. Only public items are documented.</p>
+  <p>Generated from <code>main</code> for the four publishable crates (public items only).</p>
+
+  <div class="tip">
+    <strong>Quick navigation:</strong> Press <kbd>s</kbd> or <kbd>/</kbd> inside any crate to search all types, traits, and functions.
+    For humans and AI agents wanting a single-file overview without crawling HTML or source, use the flat <code>api/*.txt</code> snapshots linked on each card.
+  </div>
+
   <ul>
-    <li><a href="frensense/index.html"><strong>frensense</strong><span>The CLI and the library behind it: reporting, policy, project scanning.</span></a></li>
-    <li><a href="frensense_engine/index.html"><strong>frensense-engine</strong><span>IR, program graphs, taint analysis, checks and the <code>scan</code> API.</span></a></li>
-    <li><a href="frensense_lang/index.html"><strong>frensense-lang</strong><span>Language specs, rule cards, severities and CWE tables.</span></a></li>
-    <li><a href="frensense_bundler/index.html"><strong>frensense-bundler</strong><span>The <code>.frc</code> bundle format, corpus compiler and lint.</span></a></li>
+    <li class="card">
+      <div class="card-head">
+        <a class="card-title" href="frensense/index.html">frensense</a>
+      </div>
+      <div class="card-desc">The CLI and library behind it: reporting, policy, project scanning, and MCP/LSP entry points.</div>
+      <div class="card-links">
+        <a href="frensense/index.html">Rustdoc</a>
+        <a href="api/frensense.txt">Public API (.txt)</a>
+      </div>
+    </li>
+    <li class="card">
+      <div class="card-head">
+        <a class="card-title" href="frensense_engine/index.html">frensense-engine</a>
+      </div>
+      <div class="card-desc">IR, program graphs, taint analysis, checkers, and the <code>scan</code> API.</div>
+      <div class="card-links">
+        <a href="frensense_engine/index.html">Rustdoc</a>
+        <a href="frensense_engine/scan/fn.scan.html">Entry: scan()</a>
+        <a href="api/frensense-engine.txt">Public API (.txt)</a>
+      </div>
+    </li>
+    <li class="card">
+      <div class="card-head">
+        <a class="card-title" href="frensense_lang/index.html">frensense-lang</a>
+      </div>
+      <div class="card-desc">Language specs, rule cards, severities, and CWE tables.</div>
+      <div class="card-links">
+        <a href="frensense_lang/index.html">Rustdoc</a>
+        <a href="frensense_lang/registry/struct.LanguageRegistry.html">Entry: LanguageRegistry</a>
+        <a href="api/frensense-lang.txt">Public API (.txt)</a>
+      </div>
+    </li>
+    <li class="card">
+      <div class="card-head">
+        <a class="card-title" href="frensense_bundler/index.html">frensense-bundler</a>
+      </div>
+      <div class="card-desc">The <code>.frc</code> bundle format, corpus compiler, and lint.</div>
+      <div class="card-links">
+        <a href="frensense_bundler/index.html">Rustdoc</a>
+        <a href="api/frensense-bundler.txt">Public API (.txt)</a>
+      </div>
+    </li>
   </ul>
+
   <footer>Back to the <a href="/">Frensense documentation</a>. Published versions are also on <a href="https://docs.rs/frensense">docs.rs</a>.</footer>
 </main>
 </body>

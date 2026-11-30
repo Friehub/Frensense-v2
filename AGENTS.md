@@ -83,7 +83,11 @@ of crawling the source** to learn what already exists: `rg -n "<concept>" api/`.
 Regenerate and commit them whenever you change a `pub` item; CI's `public-api`
 job fails when they are stale, and the diff of `api/` is the reviewer's list of
 what your change added or removed. Never edit them by hand.
-`frensense-engine/AGENTS.md` describes the engine's module layout.
+`frensense-engine/AGENTS.md` describes the engine's module layout (individual
+crates may also have their own `AGENTS.md` and `README.md`). Hosted rustdoc and
+the same `api/*.txt` snapshots are published from `main` at
+`https://frensense.friehub.cloud/rustdoc/` and
+`https://frensense.friehub.cloud/rustdoc/api/<crate>.txt`.
 
 ## 1B. Public API discipline (every change)
 
