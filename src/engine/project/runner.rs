@@ -184,7 +184,7 @@ impl Engine {
         );
         let mut result = scan::ScanResult::default();
         let observer = std::sync::Mutex::new(observer);
-        let sources: &[(String, String, String)] = &files;
+        let graph = &angular_scope::graph(&files);
         for group in groups.values() {
             // Built-in config + fact table from the language spec present.
             let (mut config, mut facts) = build_spec_tables(group);
@@ -245,8 +245,7 @@ impl Engine {
                                     errors,
                                 );
                             }
-                            let report =
-                                angular_scope::add_file(&mut builder, file, &facts, sources);
+                            let report = angular_scope::add_file(&mut builder, file, &facts, graph);
                             if report.error.is_some() {
                                 errors += 1;
                             }

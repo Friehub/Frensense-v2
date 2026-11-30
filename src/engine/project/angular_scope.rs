@@ -2,61 +2,78 @@
 // Copyright (c) 2024-2026 Friehub
 // Use in proprietary products without GPL obligations needs a separate license: https://friehub.cloud/licensing
 
-//! Companion component sources for external Angular templates.
+//! Angular component scope for template lowering.
 //!
-//! An external `*.component.html` reads its component instance's fields, and
-//! those live in the sibling `*.component.ts`. Lowering the template alone
-//! leaves every field reference unbound, so a sanitizer bypass that reads a
-//! field cannot link to the value the class assigned. This module finds the
-//! sibling, asks the TypeScript spec for the component's field values, and
-//! hands both to the template's lowering.
-
-use std::path::Path;
+//! A template reads its component instance's fields, and those live in the
+//! component class (`*.component.ts` for an external template, the decorated
+//! class itself for an inline one). Lowering the template alone leaves every
+//! field reference unbound, so a sanitizer bypass that reads a field cannot
+//! link to the value the class assigned.
+//!
+//! The class only names defaults, though: an `@Input()` field is filled by the
+//! parent's `<app-hero [raw]="…">` and a constructor parameter property by the
+//! `new HeroComponent(…)` call site. [`super::angular_graph`] supplies both,
+//! and this module hands the combined scope to the lowering.
 
 use frensense_engine::analysis::taint::facts::FactTable;
 use frensense_engine::scan::{FileReport, ProgramBuilder};
 use frensense_lang::spec::TemplateBinding;
 use frensense_lang::spec_for_path;
+use std::path::Path;
 
-/// A source the scan already read: its path, text and extension.
-type ScannedSource = (String, String, String);
+use super::angular_graph::{Graph, ScannedSource};
 
-/// Lower `file` with its Angular component fields in scope when it is an
-/// external template, and without them otherwise.
+/// Index the scanned sources for the component graph.
+pub(super) fn graph(sources: &[ScannedSource]) -> Graph<'_> {
+    Graph::new(sources)
+}
+
+/// Lower `file` with the fields its component class declares and the values
+/// its parents and construction sites supply.
 pub(super) fn add_file<'a>(
     builder: &mut ProgramBuilder<'a>,
     file: &'a ScannedSource,
     facts: &FactTable,
-    sources: &[ScannedSource],
+    graph: &Graph<'_>,
 ) -> FileReport {
     let (path, source, ext) = file;
-    let scope = companion_scope(path, sources);
+    let scope = component_scope(path, source, graph);
     let companion = scope
         .as_ref()
         .map(|(text, bindings)| (text.as_str(), bindings.as_slice()));
     builder.add_file_with_companion(path, source, ext, Some(facts), companion)
 }
 
-/// The sibling component's source and field values, when `path` is an external
-/// Angular template with a component that exposes any.
+/// The component scope for a file, when it is an Angular template or a class
+/// with an inline one.
 ///
-/// The suffix (not the collected extension) identifies the template: the
-/// walker records `component.html` as an `html` file, while the spec is
-/// resolved from the path. The scan's own file set is consulted first so a
-/// template links to the component exactly as it was read; the disk read is
-/// only a fallback for a template whose component the scan did not include
-/// (for example, an explicitly named file).
-fn companion_scope(
+/// The returned text starts with the component's own source (which the spans
+/// index) followed by every file that contributes a value.
+fn component_scope(
     path: &str,
-    sources: &[ScannedSource],
+    source: &str,
+    graph: &Graph<'_>,
 ) -> Option<(String, Vec<TemplateBinding>)> {
-    let companion_path = format!("{}component.ts", path.strip_suffix("component.html")?);
-    let source = sources
-        .iter()
-        .find(|(scanned, _, _)| scanned == &companion_path)
-        .map(|(_, text, _)| text.clone())
-        .or_else(|| std::fs::read_to_string(&companion_path).ok())?;
-    let spec = spec_for_path(Path::new(&companion_path))?;
-    let bindings = spec.template_bindings(&source);
-    (!bindings.is_empty()).then_some((source, bindings))
+    let (component, spec_path) = if path.ends_with("component.html") {
+        let sibling = sibling_component(path)?;
+        let text = graph
+            .source_text(&sibling)
+            .map(str::to_string)
+            .or_else(|| std::fs::read_to_string(&sibling).ok())?;
+        (text, sibling)
+    } else if source.contains("@Component") {
+        (source.to_string(), path.to_string())
+    } else {
+        return None;
+    };
+    let spec = spec_for_path(Path::new(&spec_path))?;
+    let fields = spec.template_bindings(&component);
+    let (scope, bindings) = graph.widen(&component, fields);
+    (!bindings.is_empty()).then_some((scope, bindings))
+}
+
+/// The sibling TypeScript file of an external template.
+fn sibling_component(path: &str) -> Option<String> {
+    path.strip_suffix("component.html")
+        .map(|base| format!("{base}component.ts"))
 }

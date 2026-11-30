@@ -106,6 +106,16 @@ given - `.` for `frensense .` - under the same redaction policy, so a profile is
   places in the runner discarded a finding without a trace when its file was
   unknown; they now add to `analysis.suppressed` under `unlocated-finding`
   (see the engine changelog).
+- **Angular templates see the values their parents and construction sites
+  supply (gap issues 20 and 21).** A template was lowered with only its
+  component class's defaults, so an `@Input()` field set by
+  `<app-hero [raw]="req.query.q">` or a constructor parameter property filled by
+  `new HeroComponent(san, req.query.q)` linked to a benign default and a
+  sanitizer bypass on it stayed silent. `src/engine/project` now indexes the
+  scanned files once - selector to class, `[field]="expr"` bindings, `new
+  Class(...)` arguments - and widens the scope it hands the lowering engine, so
+  both shapes flag while a constant binding, and a component nothing supplies,
+  keep their safe default.
 
 ## [0.9.2]
 
