@@ -48,30 +48,9 @@ pub struct BundlePattern {
     pub rules: Vec<String>,
 }
 
-/// The v4 payload shape: patterns plus learned facts, no `policy_pack`.
-/// Read-only since v5 - kept so v4 bundles keep loading through the
-/// version-branched load in [`load_bundle`].
-#[derive(serde::Serialize, serde::Deserialize, Debug)]
-struct V4Payload {
-    pub patterns: Vec<V4Pattern>,
-    #[serde(default)]
-    pub learned_facts: Vec<LearnedFactEntryV5>,
-}
+mod legacy;
 
-/// The v4 per-family advisory shape, frozen: bincode is positional, so
-/// widening [`BundlePattern`] (the `rules` join) must not touch bytes
-/// v4 bundles already shipped with.
-#[derive(serde::Serialize, serde::Deserialize, Debug)]
-struct V4Pattern {
-    id: String,
-    observation: Option<String>,
-    impact: Option<String>,
-    improvement: Option<String>,
-    cwe: Option<String>,
-    cvss: Option<f32>,
-    owasp: Option<String>,
-    severity: Option<String>,
-}
+use legacy::*;
 
 impl From<V4Pattern> for BundlePattern {
     fn from(p: V4Pattern) -> Self {

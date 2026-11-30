@@ -52,6 +52,15 @@ artifact compatibility.
 - `SanitizerArgScope` and `BundlePayloadV9` payload types,
   `EffectiveSanitizerScope`, and `LoadedBundle::sanitizer_args`.
 
+### Changed
+
+- The extraction pipeline is split by responsibility: the joint sink/sanitizer
+  pass lives in `extract/joint.rs`, the vote map and declared-fact folding in
+  `extract/votes.rs`, the call names a candidate depends on in
+  `extract/scope.rs`, and the proposal passes in `extract/propose/`. The
+  factory, the candidate applier and the V4 payload types are likewise
+  submodules of their parents. No behaviour or bundle-format change.
+
 ## [0.9.0]
 
 ### Breaking

@@ -388,3 +388,25 @@ fn split_csv_keys(rest: &str) -> Vec<String> {
         .map(str::to_string)
         .collect()
 }
+
+/// The sink role and label slug a family's declaration implies.
+///
+/// A learned sink is published without a class of its own, and pack sanitizers
+/// are role-gated, so the role has to come from what the family declared: its
+/// `class:` (a `bug_classes.json` id) or, failing that, its `cwe:`. Both are
+/// resolved through the card table the reporting path uses, so a sink cannot
+/// be classified one way by the gate and another by the CLI. `None` means the
+/// family names no resolvable class, and the sink stays unclassified rather
+/// than guessing a role.
+pub fn sink_role_for_metadata(meta: &FamilyMetadata) -> Option<(String, Option<String>)> {
+    let resolved = meta
+        .class
+        .as_deref()
+        .and_then(frensense_lang::rule_card::taint_class_for_class_id)
+        .or_else(|| {
+            meta.cwe
+                .as_deref()
+                .and_then(frensense_lang::rule_card::taint_class_for_cwe)
+        })?;
+    Some((resolved.0.tag().to_string(), Some(resolved.1.to_string())))
+}

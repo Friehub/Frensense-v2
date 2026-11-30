@@ -22,12 +22,15 @@ pub mod candidate;
 pub mod facts_file;
 pub mod family;
 pub mod gate;
+mod joint;
 mod learn_report;
 pub mod metadata;
 pub mod noise;
 pub mod propose;
+mod scope;
 mod shape;
 mod trial_cache;
+mod votes;
 
 #[cfg(test)]
 mod expect_identity_tests;
@@ -48,35 +51,13 @@ pub use candidate::{apply_candidate, fact_key, Candidate};
 pub use facts_file::DeclaredFact;
 pub use family::{group_families, Family, FamilyMetadata, LearnedFact};
 pub use gate::{alerts, alerts_with_cwe, scan_variant, separates, PreparedFamily};
+pub use metadata::sink_role_for_metadata;
 pub use noise::{guard_priority, is_exception_name, looks_taint_relevant};
 pub use propose::{propose, propose_with_trace};
 
-/// The sink role and label slug a family's declaration implies.
-///
-/// A learned sink is published without a class of its own, and pack sanitizers
-/// are role-gated, so the role has to come from what the family declared: its
-/// `class:` (a `bug_classes.json` id) or, failing that, its `cwe:`. Both are
-/// resolved through the card table the reporting path uses, so a sink cannot
-/// be classified one way by the gate and another by the CLI. `None` means the
-/// family names no resolvable class, and the sink stays unclassified rather
-/// than guessing a role.
-pub fn sink_role_for_metadata(meta: &FamilyMetadata) -> Option<(String, Option<String>)> {
-    let resolved = meta
-        .class
-        .as_deref()
-        .and_then(frensense_lang::rule_card::taint_class_for_class_id)
-        .or_else(|| {
-            meta.cwe
-                .as_deref()
-                .and_then(frensense_lang::rule_card::taint_class_for_cwe)
-        })?;
-    Some((resolved.0.tag().to_string(), Some(resolved.1.to_string())))
-}
-
+use crate::parallel;
 use learn_report::{emit_learn_report, Baseline, CandidateReport};
 use trial_cache::TrialCache;
-
-use crate::parallel;
 
 /// Full extraction: propose per family -> replay-gate -> merged learned table.
 ///
@@ -270,15 +251,7 @@ pub fn extract_facts_with_declared(
     // `support` counts families, `cells` counts independent witnesses: two
     // families that differ only in names, literals or formatting are one
     // witness, so only the cell count may confirm a fact.
-    let mut votes: FxHashMap<
-        String,
-        (
-            Candidate,
-            u32,
-            Vec<String>,
-            std::collections::BTreeSet<String>,
-        ),
-    > = FxHashMap::default();
+    let mut votes: FxHashMap<String, votes::VoteEntry> = FxHashMap::default();
     // Guard alternatives per `check:{rule}:{call}` key: families sharing a
     // trigger verb propose the check with the helper THEIR negatives use;
     // a union lets one fact accept every voting family's guard shape.
@@ -336,58 +309,7 @@ pub fn extract_facts_with_declared(
         }
     }
 
-    // Declarative facts: a `facts.txt` line names the family that justifies
-    // it, and it enters the same vote map as a proposed candidate. It is
-    // still only a hypothesis - the replay gate below decides, exactly as it
-    // does for a fact the delta derived.
-    for (fam_id, cand) in declared {
-        let Some(family) = families.iter().find(|f| &f.id == fam_id) else {
-            eprintln!(
-                "[facts] declared fact for unknown family `{fam_id}`: {} ignored",
-                vote_key(cand)
-            );
-            continue;
-        };
-        // A declared sink states its slots; its role and label still come
-        // from the class the family declares, exactly as a mined sink does -
-        // the file says what the call is, the family says how it is reported.
-        let cand = match cand {
-            Candidate::Sink {
-                call,
-                package,
-                dangerous,
-                binding_args_safe,
-                ..
-            } => {
-                let (role, label) = sink_role_for_metadata(&family.metadata)
-                    .unwrap_or_else(|| ("other".to_string(), None));
-                Candidate::Sink {
-                    call: call.clone(),
-                    package: package.clone(),
-                    dangerous: dangerous.clone(),
-                    role,
-                    label,
-                    binding_args_safe: *binding_args_safe,
-                }
-            }
-            other => other.clone(),
-        };
-        let key = vote_key(&cand);
-        let cell = shape::family_cell(family);
-        let entry = votes.entry(key).or_insert_with(|| {
-            (
-                cand.clone(),
-                0,
-                Vec::new(),
-                std::collections::BTreeSet::new(),
-            )
-        });
-        entry.1 += 1;
-        if !entry.2.contains(fam_id) {
-            entry.2.push(fam_id.clone());
-        }
-        entry.3.insert(cell.id.clone());
-    }
+    votes::add_declared(families, declared, &mut votes);
 
     // Guard-union consolidation: several families can propose the same
     // check fact with DIFFERENT enforcement helpers (each learned from its
@@ -509,10 +431,7 @@ pub fn extract_facts_with_declared(
     if std::env::var("FXDBG").is_ok() {
         for p in &prepared {
             if let Some(b) = baseline.get(&p.id) {
-                eprintln!(
-                    "[facts] family {}: baseline positive_alerts={} negative_alerts={} separates={}",
-                    p.id, b.positive_alerts, b.negative_alerts, b.separates
-                );
+                eprintln!("[facts] {} baseline {b:?}", p.id);
             }
         }
     }
@@ -622,61 +541,7 @@ pub fn extract_facts_with_declared(
         // Candidate call names (trigger + guard), a family whose variants
         // never call any of them cannot change separation under this fact,
         // so keep its baseline verdict without re-scanning.
-        let cand_calls: Vec<&str> = match &cand {
-            Candidate::Sink { call, .. } => vec![call.as_str()],
-            Candidate::Source { pattern, .. } => vec![pattern.as_str()],
-            Candidate::Propagator { call, .. } => vec![call.as_str()],
-            Candidate::Sanitizer { call, .. } => vec![call.as_str()],
-            Candidate::Check {
-                call, unless_guard, ..
-            } => match unless_guard {
-                Some(g) => vec![call.as_str(), g.as_str()],
-                None => vec![call.as_str()],
-            },
-            // Trigger plus every requirement's call names: a family whose
-            // variants never touch any of them cannot change separation.
-            Candidate::Policy { call, require, .. } => {
-                let mut calls = vec![call.as_str()];
-                for req in require {
-                    for name in req.call_names() {
-                        if !calls.contains(&name) {
-                            calls.push(name);
-                        }
-                    }
-                }
-                calls
-            }
-            Candidate::MemoryContract { name, .. } => vec![name.as_str()],
-            Candidate::WeakCrypto { fact } => vec![fact.call.as_str()],
-            Candidate::GuardBypass { fact } => {
-                let mut calls = Vec::new();
-                for c in &fact.containment_callees {
-                    calls.push(c.as_str());
-                }
-                for s in &fact.credential_sinks {
-                    calls.push(s.as_str());
-                }
-                calls
-            }
-            Candidate::SchemaPolicy { fact } => {
-                let mut calls = Vec::new();
-                for b in &fact.builders {
-                    calls.push(b.as_str());
-                }
-                for e in &fact.enforcers {
-                    calls.push(e.as_str());
-                }
-                for k in &fact.bound_keywords {
-                    calls.push(k.as_str());
-                }
-                calls
-            }
-            // The prover rule fires on allocation shapes, not a named call:
-            // empty = always relevant, every family re-checked for
-            // regression under this fact.
-            Candidate::IntegerOverflowRule { .. } => Vec::new(),
-        };
-
+        let cand_calls = scope::candidate_calls(&cand);
         let mut reject: Option<String> = None;
         // Existential vote: at least one voting family must separate under
         // the fact. The old rule required EVERY voting family to separate
@@ -961,108 +826,13 @@ pub fn extract_facts_with_declared(
     // and neither fact is wrong - only the context was. Trialing the pair is
     // the one shape that can prove either.
     if !rejected.is_empty() {
-        let mut jointed: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
-        let mut family_ids: Vec<String> = families.iter().map(|f| f.id.clone()).collect();
-        family_ids.sort();
-        for fam_id in &family_ids {
-            let sinks: Vec<(String, Candidate, u32, u32, Vec<String>)> = rejected
-                .iter()
-                .filter(|(_, c, _, _, fams)| {
-                    fams.contains(fam_id) && matches!(c, Candidate::Sink { .. })
-                })
-                .cloned()
-                .collect();
-            let sanitizers: Vec<(String, Candidate, u32, u32, Vec<String>)> = rejected
-                .iter()
-                .filter(|(_, c, _, _, fams)| {
-                    fams.contains(fam_id) && matches!(c, Candidate::Sanitizer { .. })
-                })
-                .cloned()
-                .collect();
-            for (sink_key, sink, sink_support, sink_cells, sink_fams) in &sinks {
-                for (san_key, san, san_support, san_cells, san_fams) in &sanitizers {
-                    if jointed.contains(sink_key) || jointed.contains(san_key) {
-                        continue;
-                    }
-                    // A class-scoped sanitizer is mandatory in every path: the
-                    // engine would otherwise fall back to the legacy
-                    // cross-class cut.
-                    if let Candidate::Sanitizer { classes, .. } = san {
-                        if classes.is_empty() {
-                            continue;
-                        }
-                    }
-                    let pair = [sink.clone(), san.clone()];
-                    let mut separated = false;
-                    let mut regressed = false;
-                    for p in &prepared {
-                        let (f_config, f_builtin) = &fam_tables[&p.id];
-                        let mut base_trial = f_builtin.clone();
-                        for pc in &published_cands {
-                            apply_candidate(&mut base_trial, pc);
-                        }
-                        let (base_pos, base_neg) = p.alert_flags(f_config, &base_trial);
-                        let mut trial = base_trial.clone();
-                        for c in &pair {
-                            apply_candidate(&mut trial, c);
-                        }
-                        let (pos_alerts, neg_alerts) = p.alert_flags(f_config, &trial);
-                        if !base_neg && neg_alerts {
-                            regressed = true;
-                            break;
-                        }
-                        if &p.id != fam_id && base_pos && !(pos_alerts && !neg_alerts) {
-                            regressed = true;
-                            break;
-                        }
-                        if &p.id == fam_id && pos_alerts && !neg_alerts {
-                            separated = true;
-                        }
-                    }
-                    if regressed || !separated {
-                        continue;
-                    }
-                    for (cand, support, cells, fams) in [
-                        (sink, *sink_support, *sink_cells, sink_fams),
-                        (san, *san_support, *san_cells, san_fams),
-                    ] {
-                        publish_fact(
-                            cand,
-                            support,
-                            cells,
-                            fams,
-                            families,
-                            &mut learned,
-                            &mut published_cands,
-                            &mut published,
-                        );
-                    }
-                    jointed.insert(sink_key.clone());
-                    jointed.insert(san_key.clone());
-                    for (key, other) in [(sink_key, san_key), (san_key, sink_key)] {
-                        candidate_reports.push(CandidateReport {
-                            key: key.clone(),
-                            support: if key == sink_key {
-                                *sink_support
-                            } else {
-                                *san_support
-                            },
-                            cells: if key == sink_key { *sink_cells } else { *san_cells },
-                            voted_by: if key == sink_key {
-                                sink_fams.clone()
-                            } else {
-                                san_fams.clone()
-                            },
-                            verdict: "published",
-                            reason: Some(format!(
-                                "joint trial with `{other}`: neither fact separates the family alone, \
-                                 the pair does"
-                            )),
-                        });
-                    }
-                }
-            }
-        }
+        let mut out = joint::Outputs {
+            learned: &mut learned,
+            published: &mut published,
+            published_cands: &mut published_cands,
+            reports: &mut candidate_reports,
+        };
+        joint::joint_pass(&rejected, families, &prepared, &fam_tables, &mut out);
     }
 
     emit_learn_report(
