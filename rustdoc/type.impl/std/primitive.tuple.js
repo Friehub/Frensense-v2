@@ -1,9 +1,9 @@
 (function() {
-    var type_impls = Object.fromEntries([["frensense",[]]]);
+    var type_impls = Object.fromEntries([["frensense",[]],["frensense_lang",[]]]);
     if (window.register_type_impls) {
         window.register_type_impls(type_impls);
     } else {
         window.pending_type_impls = type_impls;
     }
 })()
-//{"start":55,"fragment_lengths":[16]}
+//{"start":55,"fragment_lengths":[16,22]}

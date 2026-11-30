@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["format_rss","peak_rss_kb"],"struct":["NoopObserver","ProgressReporter"],"trait":["ScanObserver"]};
+window.SIDEBAR_ITEMS = {"fn":["announce_telemetry","format_rss","peak_rss_kb"],"struct":["NoopObserver","ProgressReporter"],"trait":["ScanObserver"]};

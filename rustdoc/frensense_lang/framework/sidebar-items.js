@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["ROUTE_KINDS"],"enum":["FileKind","FileMatch"],"fn":["framework_packages","is_route_file","resolve_file"],"static":["FRAMEWORKS"],"struct":["FileRule","Framework","ResolvedFile"]};

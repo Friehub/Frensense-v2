@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"mod":["callgraph","heap","module","svfg"]};
+window.SIDEBAR_ITEMS = {"mod":["svfg"]};

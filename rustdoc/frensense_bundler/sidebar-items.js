@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"mod":["builder","extract","fact_extract","format","lint","pipeline"]};
+window.SIDEBAR_ITEMS = {"mod":["builder","extract","fact_extract","format","lint","mine","pipeline","verify"]};

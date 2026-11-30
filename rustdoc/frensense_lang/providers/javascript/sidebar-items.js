@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"enum":["JsDialect"],"struct":["JavaScriptSpec","TypeScriptSpec","VueSpec"],"trait":["JsFamily"]};
+window.SIDEBAR_ITEMS = {"enum":["JsDialect"],"struct":["AngularSpec","AstroSpec","JavaScriptSpec","SvelteSpec","TypeScriptSpec","VueSpec"],"trait":["JsFamily"]};

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["LeadSource","Verdict"],"fn":["accepted_facts_txt","cli","leads_from_bundle","mine","parse_leads"],"struct":["Lead","MinedLead","Report"]};

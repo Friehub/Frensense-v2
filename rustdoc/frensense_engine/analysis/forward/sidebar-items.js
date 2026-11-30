@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"mod":["bindings","edges","predicates","summaries"],"struct":["FunctionEntry","ProgramSvfg"]};
+window.SIDEBAR_ITEMS = {"struct":["FunctionEntry","ProgramSvfg","SinkAlert"]};

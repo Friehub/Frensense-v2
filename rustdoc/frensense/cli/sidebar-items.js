@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"mod":["engine_setup","git","options","progress","reporting","watch"]};
+window.SIDEBAR_ITEMS = {"mod":["capabilities","engine_setup","env_config","git","options","probe","progress","reporting","telemetry","watch"]};

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["PATHS_ENV","TELEMETRY_SCHEMA_VERSION"],"fn":["write_profile"]};

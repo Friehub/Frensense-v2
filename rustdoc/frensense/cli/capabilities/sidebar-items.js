@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["cwe_entry","render","report"]};

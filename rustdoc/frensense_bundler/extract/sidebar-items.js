@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["extract_facts","extract_facts_with_tables","family_tables"],"mod":["call_analysis","candidate","family","gate","noise","propose"]};
+window.SIDEBAR_ITEMS = {"fn":["extract_facts","extract_facts_with_declared","extract_facts_with_tables","family_tables"],"mod":["call_analysis","candidate","facts_file","family","gate","metadata","noise","propose"]};

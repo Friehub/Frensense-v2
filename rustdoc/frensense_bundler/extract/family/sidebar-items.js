@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["group_families"],"struct":["Family","FamilyMetadata","LearnedFact"]};
+window.SIDEBAR_ITEMS = {"fn":["group_families","registry_ext"],"struct":["Family","LearnedFact"]};
