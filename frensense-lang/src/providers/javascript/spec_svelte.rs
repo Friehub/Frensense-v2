@@ -13,10 +13,14 @@
 //!
 //! - `{@html expression}` - the raw-HTML tag;
 //! - `innerHTML={expression}` on a plain HTML element - Svelte assigns the
-//!   DOM property, which parses the string as markup. A component
-//!   (`<Widget innerHTML={…}>`, capitalised tag) receives a *prop* instead;
-//!   that is not a sink unless the component renders it, and if it does the
-//!   sink is its own `{@html}` which this spec already reports.
+//!   DOM property, which parses the string as markup. Its two-way spelling
+//!   `bind:innerHTML={expression}` assigns the same property and is a write
+//!   too, and `<svelte:element this="div" innerHTML={…}>` renders an element
+//!   whenever `this` is a static tag name. A component (`<Widget
+//!   innerHTML={…}>`, capitalised tag) receives a *prop* instead; that is not
+//!   a sink unless the component renders it, and if it does the sink is its
+//!   own `{@html}` which this spec already reports. A dynamic `this` may name
+//!   a component, so it is treated as one.
 //!
 //! Everything else is escaped or inert: `{value}` interpolations, `{@render
 //! snippet()}`, `{@const …}` and `{@debug …}` produce text or run code, not
@@ -42,8 +46,8 @@ use std::borrow::Cow;
 
 use super::family::{JsDialect, JsFamily};
 use super::sfc::{
-    blank_scripts, braced_end, comment_ranges, complement, in_ranges, script_body_ranges,
-    starts_with_ci,
+    blank_scripts, braced_end, comment_ranges, complement, find_bytes, in_ranges,
+    script_body_ranges, starts_with_ci,
 };
 
 /// Marker that opens a Svelte raw-HTML tag, including its `{`.
@@ -51,6 +55,9 @@ const RAW_HTML: &[u8] = b"{@html";
 
 /// The DOM property Svelte assigns when written as an element attribute.
 const INNER_HTML: &[u8] = b"innerHTML";
+
+/// Prefix of a two-way property binding (`bind:innerHTML={…}`).
+const BIND: &[u8] = b"bind:";
 
 /// A `.svelte` component whose script blocks are parsed with the TypeScript/TSX
 /// grammar after its `preprocess` blanks the markup in place.
@@ -137,19 +144,22 @@ fn prop_writes(
             continue;
         }
         let marker_end = i + INNER_HTML.len();
-        if !is_word_start(bytes, i)
-            || bytes.get(marker_end).copied().is_some_and(is_word_byte)
+        let Some(attr_start) = attribute_start(bytes, i) else {
+            i = marker_end;
+            continue;
+        };
+        if bytes.get(marker_end).copied().is_some_and(is_word_byte)
             || in_ranges(scripts, i)
             || in_ranges(comments, i)
         {
             i = marker_end;
             continue;
         }
-        let Some(tag) = element_tag_before(bytes, i) else {
+        let Some((tag_start, tag)) = element_tag_before(bytes, attr_start) else {
             i = marker_end;
             continue;
         };
-        if !is_html_element(tag) {
+        if !is_html_element(bytes, tag_start, tag, attr_start) {
             i = marker_end;
             continue;
         }
@@ -210,8 +220,23 @@ fn is_word_start(bytes: &[u8], pos: usize) -> bool {
     pos == 0 || !bytes.get(pos - 1).copied().is_some_and(is_word_byte)
 }
 
-/// The tag name of the element whose opening `<` precedes `pos`, if any.
-fn element_tag_before(bytes: &[u8], pos: usize) -> Option<&[u8]> {
+/// The attribute the `innerHTML` token at `at` belongs to: the token itself,
+/// or the whole `bind:innerHTML` when it is a two-way binding.
+///
+/// Both spellings assign the DOM property. `bind:` is only accepted as an
+/// exact prefix at a word boundary, so `unbind:innerHTML` stays invisible.
+fn attribute_start(bytes: &[u8], at: usize) -> Option<usize> {
+    if is_word_start(bytes, at) {
+        return Some(at);
+    }
+    let prefix = at.checked_sub(BIND.len())?;
+    (bytes.get(prefix..at)?.eq_ignore_ascii_case(BIND) && is_word_start(bytes, prefix))
+        .then_some(prefix)
+}
+
+/// The start of the tag name of the element whose opening `<` precedes `pos`,
+/// and the name itself, if any.
+fn element_tag_before(bytes: &[u8], pos: usize) -> Option<(usize, &[u8])> {
     let mut i = pos;
     while i > 0 {
         i -= 1;
@@ -222,12 +247,13 @@ fn element_tag_before(bytes: &[u8], pos: usize) -> Option<&[u8]> {
                 let rest = rest.strip_prefix(b"/").unwrap_or(rest);
                 let rest = rest.strip_prefix(b"!").unwrap_or(rest);
                 let skip = rest.iter().position(|b| !b.is_ascii_whitespace())?;
+                let name_start = i + 1 + (pos - (i + 1) - rest.len()) + skip;
                 let rest = rest.get(skip..)?;
                 let end = rest
                     .iter()
                     .position(|b| !(b.is_ascii_alphanumeric() || matches!(b, b'-' | b':' | b'.')))
                     .unwrap_or(rest.len());
-                return rest.get(..end);
+                return rest.get(..end).map(|tag| (name_start, tag));
             }
             _ => {}
         }
@@ -237,10 +263,49 @@ fn element_tag_before(bytes: &[u8], pos: usize) -> Option<&[u8]> {
 
 /// Whether `tag` is a plain HTML element rather than a component.
 ///
-/// Svelte components are capitalised (or namespaced, e.g. `svelte:element`);
-/// HTML elements are lowercase.
-fn is_html_element(tag: &[u8]) -> bool {
+/// Svelte components are capitalised; HTML elements are lowercase.
+/// `svelte:element` is the explicit "render an element" tag - but only when
+/// its `this` is a static tag name: a dynamic `this` may hold a component.
+fn is_html_element(bytes: &[u8], tag_start: usize, tag: &[u8], attr_at: usize) -> bool {
+    if tag.eq_ignore_ascii_case(b"svelte:element") {
+        return static_this_attribute(bytes, tag_start + tag.len(), attr_at);
+    }
     tag.first().is_some_and(u8::is_ascii_lowercase) && !tag.starts_with(b"svelte:")
+}
+
+/// Whether `this` is bound to a static quoted tag name between `from` and
+/// `to` - `<svelte:element this="div">` renders a `div`, while
+/// `<svelte:element this={tag}>` may render a component.
+fn static_this_attribute(bytes: &[u8], from: usize, to: usize) -> bool {
+    let Some(region) = bytes.get(from..to) else {
+        return false;
+    };
+    let mut i = 0;
+    while let Some(rel) = find_bytes(region.get(i..).unwrap_or_default(), b"this") {
+        let at = i + rel;
+        i = at + "this".len();
+        let inside_word = region.get(i).copied().is_some_and(is_word_byte)
+            || region
+                .get(at.wrapping_sub(1))
+                .copied()
+                .is_some_and(is_word_byte);
+        if inside_word {
+            continue;
+        }
+        let Some(eq) = skip_spaces(region, i) else {
+            return false;
+        };
+        if region.get(eq) != Some(&b'=') {
+            continue;
+        }
+        let Some(quote) = skip_spaces(region, eq + 1) else {
+            return false;
+        };
+        if matches!(region.get(quote), Some(b'"' | b'\'')) {
+            return true;
+        }
+    }
+    false
 }
 
 #[cfg(test)]
@@ -304,7 +369,38 @@ mod tests {
 
     #[test]
     fn inner_html_on_a_component_is_not_a_write() {
-        let src = "<Widget innerHTML={markup} />\n<svelte:element this=\"div\" innerHTML={x} />\n";
+        let src = "<Widget innerHTML={markup} />\n<svelte:element this={tag} innerHTML={x} />\n";
+        assert!(SvelteSpec.template_writes(src).is_empty());
+    }
+
+    /// `bind:innerHTML` assigns the same DOM property as `innerHTML=`.
+    #[test]
+    fn bind_inner_html_is_a_write() {
+        let src = "<div bind:innerHTML={markup}></div>\n";
+        let writes = SvelteSpec.template_writes(src);
+        assert_eq!(writes.len(), 1, "one write: {writes:?}");
+        assert_eq!(&src[writes[0].0..writes[0].1], "markup");
+    }
+
+    #[test]
+    fn bind_inner_html_on_a_component_is_not_a_write() {
+        let src = "<Widget bind:innerHTML={markup} />\n";
+        assert!(SvelteSpec.template_writes(src).is_empty());
+    }
+
+    /// A static `this` makes `svelte:element` a real element.
+    #[test]
+    fn svelte_element_with_a_static_tag_is_a_write() {
+        let src = "<svelte:element this=\"div\" innerHTML={markup}></svelte:element>\n";
+        let writes = SvelteSpec.template_writes(src);
+        assert_eq!(writes.len(), 1, "one write: {writes:?}");
+        assert_eq!(&src[writes[0].0..writes[0].1], "markup");
+    }
+
+    /// A role attribute named `this` on another namespace is not the tag name.
+    #[test]
+    fn other_namespaced_tags_stay_components() {
+        let src = "<svelte:component this={widget} innerHTML={markup} />\n";
         assert!(SvelteSpec.template_writes(src).is_empty());
     }
 

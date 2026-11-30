@@ -110,6 +110,33 @@ fn template_url_component_fields_are_still_exposed() {
     assert_eq!(&src[fields[0].1 .0..fields[0].1 .1], "process.argv[2]");
 }
 
+/// Angular metadata commonly uses single quotes for the template, so the
+/// body's `"` attribute quotes need no escaping and the binding scanner can
+/// read them exactly as it reads a backtick template.
+#[test]
+fn single_quoted_inline_template_is_scanned() {
+    let src = "@Component({ selector: 'x', template: '<div [innerHTML]=\"san.bypassSecurityTrustHtml(v)\"></div>' })\nexport class A {}\n";
+    let spans = inline_binding_spans(src);
+    assert_eq!(spans.len(), 1, "{spans:?}");
+    assert_eq!(
+        &src[spans[0].0..spans[0].1],
+        "san.bypassSecurityTrustHtml(v)"
+    );
+    let out = blank_component_decorators(src);
+    assert_eq!(out.len(), src.len());
+    assert!(!out.contains("[innerHTML]"), "the template must be blanked");
+    assert_eq!(out.as_bytes()[spans[0].1], b';');
+}
+
+/// A double-quoted template escapes its attribute quotes, so the scanner
+/// cannot tell where a binding ends; it must not claim one.
+#[test]
+fn double_quoted_inline_template_is_not_claimed() {
+    let src = "@Component({ template: \"<div [innerHTML]=\\\"x\\\"></div>\" })\nclass A {}\n";
+    assert!(inline_binding_spans(src).is_empty());
+    assert!(matches!(blank_component_decorators(src), Cow::Borrowed(_)));
+}
+
 #[test]
 fn escaped_backtick_does_not_end_the_template() {
     let src = "@Component({ template: `<p>\\`x\\`</p><div [innerHTML]=\"san.bypassSecurityTrustHtml(v)\"></div>` })\nclass A {}\n";

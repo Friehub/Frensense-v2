@@ -115,10 +115,10 @@ pub(super) struct InlineTemplate {
 
 /// Every inline-template decorator in a TypeScript file, in source order.
 ///
-/// Only backtick-delimited templates are recognised: they are the only form
-/// that can hold a multi-line template without escaping its own attribute
-/// quotes, and escaped-quote templates would make the binding scanner misread
-/// the template's boundaries.
+/// A backtick template holds the markup verbatim, and a single-quoted one
+/// carries its attribute quotes as plain `"`, so both can be scanned by the
+/// same reader. A double-quoted template escapes those quotes (`\"`), which
+/// the binding scanner cannot see through, so it is not claimed.
 #[must_use]
 pub(super) fn inline_templates(bytes: &[u8]) -> Vec<InlineTemplate> {
     component_decorators(bytes)
@@ -385,10 +385,13 @@ fn template_body(bytes: &[u8], decorator: (usize, usize)) -> Option<(usize, usiz
         let Some(open) = skip_spaces(bytes, colon + 1, decorator.1) else {
             return None;
         };
-        if bytes.get(open) != Some(&b'`') {
+        // Both delimiters keep the template's `"` attribute quotes readable;
+        // a double-quoted template escapes them and is therefore not claimed.
+        let quote = *bytes.get(open)?;
+        if quote != b'`' && quote != b'\'' {
             return None;
         }
-        let close = quoted_end(bytes, open, b'`')?;
+        let close = quoted_end(bytes, open, quote)?;
         return Some((open + 1, close));
     }
     None
