@@ -6,6 +6,7 @@
 //!
 //! Framework-specific knowledge lives in dedicated modules:
 //! - `core.rs`: Generic DOM, Node.js, and core JavaScript/TypeScript APIs.
+//! - `dom.rs`: Browser inputs (URL, referrer, cookie) a page hands to a component.
 //! - `angular.rs`: DomSanitizer bypass sinks (templates are sanitized).
 //! - `nextjs.rs`: Next.js App Router and Pages Router (`next/server`, `next/navigation`, `next/headers`, `next/cache`).
 //! - `vue.rs`: Vue 3, Vue Router (`vue-router`), and Pinia reactivity/routing.
@@ -18,6 +19,7 @@
 
 mod angular;
 mod core;
+mod dom;
 mod nestjs;
 mod nextjs;
 mod nuxt;
@@ -90,6 +92,7 @@ static SHARED_TABLES: LazyLock<SharedJsVocabTables> = LazyLock::new(|| {
 
     let mut source_patterns = Vec::new();
     source_patterns.extend_from_slice(core::JS_SOURCE_PATTERNS);
+    source_patterns.extend_from_slice(dom::DOM_SOURCE_PATTERNS);
     source_patterns.extend_from_slice(nextjs::NEXTJS_SOURCE_PATTERNS);
     source_patterns.extend_from_slice(vue::VUE_SOURCE_PATTERNS);
     source_patterns.extend_from_slice(nuxt::NUXT_SOURCE_PATTERNS);
