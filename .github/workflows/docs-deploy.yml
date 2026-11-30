@@ -1,9 +1,10 @@
 name: Deploy Docs (v2 + v1 archive)
 
 # Builds the frensense-v2 docs site and publishes it to the gh-pages branch:
-#   /        -> v2 docs (this repo's docs-site)
-#   /rustdoc/ -> `cargo doc` for the four publishable crates (current main)
-#   /v1/     -> frozen copy of the legacy v1 site (Friehub/Frensense gh-pages)
+#   /              -> v2 docs (this repo's docs-site)
+#   /rustdoc/      -> `cargo doc` for the four publishable crates (current main)
+#   /rustdoc/api/  -> flat public API snapshots (`api/*.txt`) for quick lookup
+#   /v1/           -> frozen copy of the legacy v1 site (Friehub/Frensense gh-pages)
 #   CNAME    -> frensense.friehub.cloud
 #
 # GitHub Pages for this repository is configured with the gh-pages branch as
@@ -26,6 +27,7 @@ on:
       - 'frensense-engine/**'
       - 'frensense-lang/**'
       - 'frensense-bundler/**'
+      - 'api/*.txt'
       - 'Cargo.toml'
       - 'Cargo.lock'
   workflow_dispatch:
@@ -128,8 +130,9 @@ jobs:
           echo "frensense.friehub.cloud" > deploy-root/CNAME
           # Rust API docs: one directory per crate plus our own landing page
           # (cargo doc does not write a workspace index).
-          mkdir -p deploy-root/rustdoc
+          mkdir -p deploy-root/rustdoc/api
           cp -r target/doc/. deploy-root/rustdoc/
+          cp api/*.txt deploy-root/rustdoc/api/
           cp .github/pages/rustdoc-index.html deploy-root/rustdoc/index.html
           touch deploy-root/.nojekyll
 

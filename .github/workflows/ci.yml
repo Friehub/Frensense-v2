@@ -63,8 +63,8 @@ jobs:
       - name: Enforce Style (rustfmt)
         run: cargo fmt --all -- --check
 
-      - name: Check engine rustdoc
-        run: RUSTDOCFLAGS="-D rustdoc::broken_intra_doc_links -D rustdoc::private_intra_doc_links" cargo doc -p frensense-engine --all-features --no-deps
+      - name: Check workspace rustdoc
+        run: RUSTDOCFLAGS="-D rustdoc::broken_intra_doc_links -D rustdoc::private_intra_doc_links" cargo doc --no-deps --all-features -p frensense -p frensense-engine -p frensense-lang -p frensense-bundler
 
       - name: Check unused dependencies
         run: |
