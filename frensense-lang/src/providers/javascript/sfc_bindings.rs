@@ -10,7 +10,7 @@
 //! declares the binding empty and fills it later - an event handler, a `$:`
 //! reactive label, a `fetch` callback:
 //!
-//! ```ignore
+//! ```js
 //! let html = ''
 //! function load() { html = req.query.q }
 //! ```

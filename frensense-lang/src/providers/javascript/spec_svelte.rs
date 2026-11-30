@@ -65,7 +65,7 @@ const BIND: &[u8] = b"bind:";
 /// A `.svelte` component whose script blocks are parsed with the TypeScript/TSX
 /// grammar after its `preprocess` blanks the markup in place.
 ///
-/// Registered by [`LanguageRegistry::with_default_specs`]; consumers normally
+/// Registered by [`LanguageRegistry::with_default_specs`](crate::registry::LanguageRegistry::with_default_specs); consumers normally
 /// reach it through the registry rather than constructing it.
 #[derive(Debug)]
 #[non_exhaustive]

@@ -47,7 +47,7 @@
 //!    `JsDialect` must gain an arm; the compiler lists them.
 //! 2. **A spec.** Add `spec_<name>.rs` with a unit struct implementing
 //!    [`JsFamily`], naming the dialect. Override `preprocess_source` to blank
-//!    markup via [`sfc`] (use `extract_script_blocks` when the format has an
+//!    markup via `sfc` (use `extract_script_blocks` when the format has an
 //!    explicit template tag, `blank_scripts` when markup is implicit,
 //!    `frontmatter_span` for a fenced code block, and no kept region when the
 //!    file is pure markup) and `template_writes_source` to report the
