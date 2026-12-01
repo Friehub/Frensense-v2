@@ -116,7 +116,7 @@ impl<'a> BackwardTaintEngine<'a> {
         // when findings become advisories - it must never gate the analysis
         // itself, or no bundle knowledge can ever unblock a sink the built-in
         // tables happen to rank low.
-        let origin_package = call.origin.as_deref();
+        let origin_package = call.origin.package();
         let triplets = sink_triplets(block, idx, receiver, args);
         let site = SinkSite {
             name,
@@ -281,24 +281,27 @@ impl<'a> BackwardTaintEngine<'a> {
         pkg_name: Option<&str>,
         receiver_root: Option<&str>,
         factory_origin: Option<String>,
-    ) -> Option<String> {
+    ) -> Origin {
         if let Some(pkg) = pkg_name {
-            return Some(pkg.to_string());
+            return Origin::Resolved(pkg.to_string());
         }
         if let Some(root) = receiver_root {
             if let Some((pkg, _)) = self.import_of(fi, root) {
-                return Some(pkg);
+                return Origin::Resolved(pkg);
             }
+            // A root written exactly like a declared package key: a useful
+            // way to arm `sqlite3.execute(..)`, but only the receiver's
+            // spelling, so it may never suppress a fact.
             if self
                 .facts
                 .scoped_sink_signatures
                 .keys()
                 .any(|(pkg, _)| pkg == root)
             {
-                return Some(root.to_string());
+                return Origin::Inferred(root.to_string());
             }
         }
-        factory_origin
+        factory_origin.map_or(Origin::Unknown, Origin::Resolved)
     }
 
     /// Whether the configured sink facts arm this call at all.
@@ -310,39 +313,65 @@ impl<'a> BackwardTaintEngine<'a> {
     /// [`Self::arms_sink`] for one candidate name (the imported symbol first,
     /// then the source-level call name).
     fn arms_sink_named(&self, last: &str, call: &SinkCall<'_>) -> bool {
-        self.facts.is_recv_sink_call_scoped(
-            last,
-            call.receiver_root.as_deref(),
-            call.origin.as_deref(),
-            call.language,
-            call.has_receiver,
-        )
+        let armed = |origin: Option<&str>| {
+            self.facts.is_recv_sink_call_scoped(
+                last,
+                call.receiver_root.as_deref(),
+                origin,
+                call.language,
+                call.has_receiver,
+            )
+        };
+        if armed(call.origin.package()) {
+            return true;
+        }
+        // An inferred origin that missed is a guess about the receiver's
+        // spelling, not evidence about the package: retry as unknown so the
+        // name's universal twin still arms (#241). A resolved miss stays a
+        // miss - that is what makes scoping able to suppress.
+        if !call.origin.is_resolved() && call.origin.package().is_some() {
+            return armed(None);
+        }
+        false
     }
 
     /// Receiver-scoped role and label of the armed sink, resolved under the
     /// imported symbol first and the source-level call name second.
     fn sink_role_label(&self, call: &SinkCall<'_>) -> (SinkRole, Option<String>) {
-        let scoped = |last: &str| {
+        let scoped = |last: &str, origin: Option<&str>| {
             (
                 self.facts.role_for_call_scoped(
                     last,
                     call.receiver_root.as_deref(),
-                    call.origin.as_deref(),
+                    origin,
                     call.language,
                 ),
                 self.facts.label_for_call_scoped(
                     last,
                     call.receiver_root.as_deref(),
-                    call.origin.as_deref(),
+                    origin,
                     call.language,
                 ),
             )
         };
-        let (role, label) = scoped(call.effective_name);
+        // The role must be answered under the same origin decision that armed
+        // the call: an inferred origin that missed is re-asked as unknown, so
+        // the label describes the signature that actually armed (#241).
+        let resolve = |last: &str| {
+            let (role, label) = scoped(last, call.origin.package());
+            if role.is_some() || label.is_some() || call.origin.is_resolved() {
+                return (role, label);
+            }
+            if call.origin.package().is_some() {
+                return scoped(last, None);
+            }
+            (role, label)
+        };
+        let (role, label) = resolve(call.effective_name);
         let (fallback_role, fallback_label) = if call.effective_name == call.name {
             (None, None)
         } else {
-            scoped(call.name)
+            resolve(call.name)
         };
         // Last resort: the package's own category. A call the fact layer gave
         // no role ranks by what the language knows the package does - except
@@ -354,7 +383,7 @@ impl<'a> BackwardTaintEngine<'a> {
         let category_role = (!is_idor_finder)
             .then(|| {
                 call.language
-                    .zip(call.origin.as_deref())
+                    .zip(call.origin.package())
                     .and_then(|(language, origin)| category_sink_role(language, origin))
             })
             .flatten();
@@ -362,6 +391,46 @@ impl<'a> BackwardTaintEngine<'a> {
             role.or(fallback_role).or(category_role).unwrap_or_default(),
             label.or(fallback_label),
         )
+    }
+}
+
+/// What a call site's origin resolution concluded, with its provenance.
+///
+/// The fact layer only receives `Option<&str>` — a package, or nothing — so it
+/// cannot tell an import that named a real package from a receiver that merely
+/// *reads* like one. Provenance is what decides whether "the origin is not
+/// this fact's package" is evidence or a guess (#241):
+///
+/// - [`Origin::Resolved`] is import/factory resolution. A resolved package that
+///   misses a name's scoped fact is evidence that the fact does not apply, so
+///   the name's universal twin must not resurrect it.
+/// - [`Origin::Inferred`] is a receiver root whose own spelling matches a
+///   declared package key (`sqlite3.execute(..)` on the `sqlite3` binding).
+///   It may still arm a fact by name, but a miss there is a guess, so the
+///   unknown-origin path stays available and nothing is suppressed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Origin {
+    /// Nothing resolved.
+    Unknown,
+    /// Import or factory resolution named a package.
+    Resolved(String),
+    /// The receiver's own name matched a declared package key.
+    Inferred(String),
+}
+
+impl Origin {
+    /// The package this resolution names, for the fact layer.
+    fn package(&self) -> Option<&str> {
+        match self {
+            Self::Unknown => None,
+            Self::Resolved(pkg) | Self::Inferred(pkg) => Some(pkg.as_str()),
+        }
+    }
+
+    /// Whether the package came from resolution rather than the receiver's
+    /// spelling.
+    fn is_resolved(&self) -> bool {
+        matches!(self, Self::Resolved(_))
     }
 }
 
@@ -374,8 +443,8 @@ struct SinkCall<'a> {
     effective_name: &'a str,
     /// Resolved receiver root, if the call had a receiver.
     receiver_root: Option<String>,
-    /// Resolved package origin of the call.
-    origin: Option<String>,
+    /// Resolved package origin of the call, with its provenance.
+    origin: Origin,
     /// Source language of the call site.
     language: Option<&'a str>,
     /// Whether the call had a receiver operand.

@@ -170,6 +170,56 @@ function handler(req, res) {
         );
     }
 
+    /// The real driver package, not the framework adapter the fact names: the
+    /// language classifies both as NoSQL, so the fact generalises to the
+    /// driver it wraps. Without the category the origin is a *resolved
+    /// different* package and the call would go silent.
+    const FIND_SIBLING_PACKAGE: &str = r#"
+const mongoose = require('mongoose');
+
+function handler(req, res) {
+  return mongoose.find(req.query.q);
+}
+"#;
+
+    /// A receiver merely *named* like a declared package (`nuxt` is a scoped
+    /// package key; here the binding is a local factory result): the origin is
+    /// the receiver's spelling, not resolution, so it may arm a fact by name
+    /// but must never suppress one - the bare twin still applies. The same
+    /// body with a *resolved* different package is the silent row above.
+    const INFERRED_ORIGIN: &str = r#"
+function makeClient() {
+  return {};
+}
+
+function handler(req, res) {
+  const nuxt = makeClient();
+  return nuxt.revalidatePath(req.query.path);
+}
+"#;
+
+    fn has_find_finding(findings: &[crate::analysis::taint::engine::SinkFinding]) -> bool {
+        findings.iter().any(|f| f.sink.contains("find"))
+    }
+
+    #[test]
+    fn scoped_name_fires_for_a_sibling_package_of_the_same_category() {
+        let findings = run_js(FIND_SIBLING_PACKAGE);
+        assert!(
+            has_find_finding(&findings),
+            "mongoose is the driver @nestjs/mongoose wraps; the fact must generalise; got {findings:?}"
+        );
+    }
+
+    #[test]
+    fn inferred_origin_does_not_suppress_a_bare_twin() {
+        let findings = run_js(INFERRED_ORIGIN);
+        assert!(
+            has_revalidate_finding(&findings),
+            "a receiver named like a package is a guess, not an origin: it must not suppress; got {findings:?}"
+        );
+    }
+
     #[test]
     fn scoped_name_fires_when_no_origin_resolves() {
         let findings = run_js(REVALIDATE_NO_ORIGIN);

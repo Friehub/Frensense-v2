@@ -41,6 +41,11 @@ use crate::analysis::taint::role::SinkRole;
 /// no resolvable import (`sqlx::query(..)`, a receiver built by a helper) is a
 /// true positive today, and origin resolution has to stay conservative about
 /// claiming it knows better.
+///
+/// This layer sees only the package, so the walker sends `Some` for a
+/// *resolved* origin (an import or factory named it) and `None` for one that
+/// was merely inferred from the receiver's spelling; that provenance decision
+/// lives in `walk::sink::Origin` and is what keeps a guess from suppressing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SinkOrigin<'a> {
     /// No package resolved for this call or its extent.
