@@ -144,6 +144,19 @@ pub struct PolicyMeta {
     pub status: String,
 }
 
+impl PolicyMeta {
+    /// Build one metadata row. `#[non_exhaustive]` keeps a later payload free
+    /// to add a field without breaking authors, so authoring goes through here.
+    #[must_use]
+    pub fn new(rule: impl Into<String>, tier: impl Into<String>, status: impl Into<String>) -> Self {
+        Self {
+            rule: rule.into(),
+            tier: tier.into(),
+            status: status.into(),
+        }
+    }
+}
+
 /// The v8 payload: v6 facts plus the metadata tables that the engine's
 /// published fact types cannot carry.
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]

@@ -306,17 +306,27 @@ impl Engine {
             }
             // A policy's reporting tier and lifecycle ride in the bundle's
             // `policy_meta` table (v8+), not in the engine's `PolicyFact`: the
-            // runner stamps the tier the consumer's advisory path reads.
-            if let Some(loaded) = &loaded_bundle {
-                for c in &mut part.checker {
-                    if let Some(tier) = loaded.policy_tier(&c.rule) {
-                        c.params.push(("policy_tier", tier.to_string()));
-                    }
+            // runner stamps the tier the consumer's advisory path reads. The
+            // embedded default pack declares its tiers the same way, so it is
+            // consulted too - otherwise a pack policy fell back to the
+            // hardcoded two-entry match and every new policy was `Stable`
+            // whatever it declared (#243). A consumer bundle wins where both
+            // declare the same rule.
+            let tier_of = |rule: &str| -> Option<String> {
+                loaded_bundle
+                    .as_ref()
+                    .and_then(|b| b.policy_tier(rule))
+                    .or_else(|| frensense_bundler::format::default_pack().policy_tier(rule))
+                    .map(str::to_string)
+            };
+            for c in &mut part.checker {
+                if let Some(tier) = tier_of(&c.rule) {
+                    c.params.push(("policy_tier", tier));
                 }
-                for loc in &mut part.located_checker {
-                    if let Some(tier) = loaded.policy_tier(&loc.finding.rule) {
-                        loc.finding.params.push(("policy_tier", tier.to_string()));
-                    }
+            }
+            for loc in &mut part.located_checker {
+                if let Some(tier) = tier_of(&loc.finding.rule) {
+                    loc.finding.params.push(("policy_tier", tier));
                 }
             }
             result.findings.extend(part.findings);

@@ -53,6 +53,10 @@ pub(super) fn apply_sink_roles(facts: &mut FactTable, loaded: &LoadedBundle) {
 /// same table must be joined here as for a consumer bundle; skipping it leaves
 /// a bare `x.innerHTML = t` alerting on any receiver.
 pub(super) fn apply_pack(facts: &mut FactTable, pack: &LoadedBundle) {
+    // The embedded default pack ships package-scoped sink rows, whose slots
+    // entry carries no role: without this join a scoped name with no universal
+    // twin stays `Other`/unlabelled and the reporting gate drops it (#237).
+    apply_sink_roles(facts, pack);
     facts.apply_sink_base_kinds(
         pack.sink_base_kinds
             .iter()

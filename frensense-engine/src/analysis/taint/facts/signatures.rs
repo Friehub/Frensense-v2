@@ -250,6 +250,24 @@ impl FactTable {
             }
             return false;
         }
+        // A verb-named sink that the pack scopes to a package
+        // (`@nestjs/typeorm` `query`/`execute`, `net/http` `http.Head`) must
+        // consult that fact before the verb gating below: the verb branch only
+        // knows client roots and receiver pairs, so returning from it without
+        // this lookup made every verb-named scoped row dead (#238).
+        if let Some(sig) = self.sink_signature_scoped(last, origin_package, language) {
+            if sig.package.is_some() {
+                if sig.global_only && receiver_root.is_some() && origin_package.is_none() {
+                    return false;
+                }
+                if self.is_receiver_qualified_only(last)
+                    && !self.qualified_receiver_matches(last, receiver_root, origin_package)
+                {
+                    return false;
+                }
+                return true;
+            }
+        }
         match receiver_root {
             Some(root) => {
                 // A client root alone no longer arms every verb: `db` must

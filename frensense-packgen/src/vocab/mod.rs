@@ -266,6 +266,59 @@ pub(crate) fn entries_for_static(v: &'static LanguageVocab) -> Vec<LearnedFactEn
 
 /// Every vocabulary, in the pack's emission order (sorted by language
 /// name): c, go, javascript, python, rust, typescript.
+/// Sink roles and labels for every package-scoped row (#237).
+///
+/// A scoped sink installs from a slots entry, which has no role field, so its
+/// role is recovered from the universal table - and a scoped row with no
+/// universal twin recovers nothing: it lands as `SinkRole::Other` with no
+/// label, and the reporting gate drops every finding on it (`navigateTo`,
+/// `NextResponse.json`, `$fetch`, 21 of the 33 JS rows). The bundle's v11 side
+/// table exists for exactly this shape (a learned sink installed neutral), so
+/// the pack publishes its scoped rows there too.
+/// Declared policy metadata: the tier each policy says it belongs to (#243).
+///
+/// `PolicySpec.tier` was dead: it was read only by a test, never emitted, and
+/// the scanner fell back to a two-entry hardcoded match, so every default-pack
+/// policy was `Stable` no matter what it declared. The v8 `policy_meta` table
+/// is where a tier rides, and the runner already stamps what it finds there.
+pub(crate) fn default_policy_meta() -> Vec<frensense_bundler::format::PolicyMeta> {
+    let mut out: Vec<frensense_bundler::format::PolicyMeta> = Vec::new();
+    for v in all_vocab() {
+        for p in v.policies.iter() {
+            if out.iter().any(|m| m.rule == p.rule) {
+                continue;
+            }
+            out.push(frensense_bundler::format::PolicyMeta::new(
+                p.rule,
+                p.tier.as_str(),
+                "active",
+            ));
+        }
+    }
+    out
+}
+
+pub(crate) fn default_sink_roles() -> Vec<frensense_bundler::format::SinkRoleScope> {
+    let mut out: Vec<frensense_bundler::format::SinkRoleScope> = Vec::new();
+    for v in all_vocab() {
+        for (call, package, label) in v.package_scoped_sinks {
+            let mut scope = frensense_bundler::format::SinkRoleScope::new(
+                *call,
+                Some((*package).to_string()),
+                sink_role_for_label(*label).tag(),
+            );
+            scope.label = Some(label.slug().to_string());
+            if !out
+                .iter()
+                .any(|s| s.call == scope.call && s.package == scope.package)
+            {
+                out.push(scope);
+            }
+        }
+    }
+    out
+}
+
 pub(crate) fn all_vocab() -> Vec<&'static LanguageVocab> {
     vec![
         c::vocab(),

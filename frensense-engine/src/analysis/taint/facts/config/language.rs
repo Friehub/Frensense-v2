@@ -433,10 +433,20 @@ fn install_language_group(
             LearnedFactEntry::LanguageSource {
                 pattern, package, ..
             } => {
-                if let Some(pkg) = package {
-                    facts.scoped_sources.insert((pkg.clone(), pattern.clone()));
+                // A package-scoped source must not widen to the whole
+                // language: `only @acme/request's params` would otherwise seed
+                // every file, which is the over-approximating half of #239 (a
+                // taught fact that looks scoped and isn't). Until the reader
+                // lands, record it where it can be inspected and keep the
+                // language-wide set for unqualified entries only.
+                match package {
+                    Some(pkg) => {
+                        facts.scoped_sources.insert((pkg.clone(), pattern.clone()));
+                    }
+                    None => {
+                        config.sources.insert(pattern.clone());
+                    }
                 }
-                config.sources.insert(pattern.clone());
             }
             LearnedFactEntry::LanguageSanitizer {
                 call,
