@@ -22,10 +22,25 @@
 pub(super) fn this_class_of(fname: &str) -> Option<String> {
     let name = fname.rsplit_once("::").map_or(fname, |(_, name)| name);
     let (class, _method) = name.rsplit_once('.')?;
-    if class.is_empty() || class.contains(['.', '/', '\\']) {
+    // A class name is a plain identifier. Sheet names that are not - a
+    // synthetic handler key (`<routes.js:handler@42>`), a path, a byte-offset
+    // pseudo-name - are not classes, and reading one as a class fabricated a
+    // receiver that then bound by bare method name (#193).
+    if !is_identifier(class) {
         return None;
     }
     Some(class.to_string())
+}
+
+/// A plain identifier: a letter, `_` or `$` followed by word characters.
+/// Dots, slashes, angle brackets and `:` never appear in one.
+fn is_identifier(name: &str) -> bool {
+    let mut chars = name.chars();
+    match chars.next() {
+        Some(c) if c.is_alphabetic() || c == '_' || c == '$' => {}
+        _ => return false,
+    }
+    chars.all(|c| c.is_alphanumeric() || c == '_' || c == '$')
 }
 
 #[cfg(test)]

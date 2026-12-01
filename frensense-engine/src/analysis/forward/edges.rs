@@ -23,13 +23,18 @@ impl<'a> ProgramSvfg<'a> {
                 for &gi in &b.callees {
                     let ge = &self.functions[gi];
 
-                    let callee_has_recv = ge.ir.parameters.first().is_some_and(|&p| {
-                        ge.ir
-                            .var_metadata
-                            .get(&p)
-                            .and_then(|m| m.source_name.as_deref())
-                            .is_some_and(|name| facts.is_receiver_param(name))
-                    });
+                    // A method of a language that declares its receiver as an
+                    // ordinary first parameter has one whether or not the
+                    // parameter's name is in the receiver vocabulary (`cls`
+                    // is a classmethod's receiver, not an argument).
+                    let callee_has_recv = ge.ir.explicit_receiver
+                        || ge.ir.parameters.first().is_some_and(|&p| {
+                            ge.ir
+                                .var_metadata
+                                .get(&p)
+                                .and_then(|m| m.source_name.as_deref())
+                                .is_some_and(|name| facts.is_receiver_param(name))
+                        });
 
                     // Receiver passing: only if callee has a formal receiver parameter.
                     if callee_has_recv

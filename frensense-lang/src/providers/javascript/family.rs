@@ -446,6 +446,10 @@ impl<T: JsFamily> LanguageSpec for T {
         T::DIALECT.http_route_decorator(decorator_name)
     }
 
+    fn member_ownership(&self, fn_node: Node, source: &str) -> Option<(String, String)> {
+        super::ownership::member_ownership(fn_node, source)
+    }
+
     /// JS/TS `for … in` and `for … of` loops expose the iterable via the
     /// `right` field and the loop binding via the `left` field.
     ///

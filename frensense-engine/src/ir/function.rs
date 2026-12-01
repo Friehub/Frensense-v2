@@ -518,6 +518,22 @@ pub struct FunctionIR {
     /// Closure edges resolve free variables through this lexical chain.
     #[cfg_attr(feature = "serialize", serde(default))]
     pub enclosing_fn: Option<String>,
+    /// The class or object whose member this function's body defines (`Dao`
+    /// for `class Dao { get() {} }`), when lowering can name it. Call
+    /// dispatch resolves `recv.get(..)` through this pair, so a method reached
+    /// by its receiver - not by its bare name - still receives the caller's
+    /// arguments.
+    #[cfg_attr(feature = "serialize", serde(default))]
+    pub member_owner: Option<String>,
+    /// The member name this function's body defines (`get`), paired with
+    /// [`FunctionIR::member_owner`].
+    #[cfg_attr(feature = "serialize", serde(default))]
+    pub member_name: Option<String>,
+    /// This member declares its receiver as an ordinary first parameter
+    /// (`def get(self, u)`), so a call's arguments start at slot 1. False for
+    /// a language that binds the receiver implicitly (`class Dao { get(u) }`).
+    #[cfg_attr(feature = "serialize", serde(default))]
+    pub explicit_receiver: bool,
     /// Decorator / attribute call names applied to this function's
     /// definition (`@guard`, `#[guard]`). A decorator executes before ANY
     /// statement of the body, so policy guard requirements are satisfied
@@ -564,6 +580,9 @@ impl FunctionIR {
             var_metadata: FxHashMap::default(),
             language: String::new(),
             enclosing_fn: None,
+            member_owner: None,
+            member_name: None,
+            explicit_receiver: false,
             entry_guards: Vec::new(),
             is_static_data: false,
             analysis_incomplete: false,

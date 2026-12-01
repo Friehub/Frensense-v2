@@ -390,6 +390,44 @@ const RUST_CALL_QUERY: &str = r#"
 
 // ── LanguageSpec ────────────────────────────────────────────────────────────────
 
+/// The `impl` type a method belongs to, and the method's name.
+///
+/// A Rust method is an ordinary `function_item` inside an `impl_item`; its
+/// lowered name is the bare method name, so this pair is the only link from
+/// `d.run(..)` to the body that serves it (the Rust analogue of a class
+/// method's owner).
+fn rust_member_ownership(fn_node: Node, source: &str) -> Option<(String, String)> {
+    if fn_node.kind() != "function_item" {
+        return None;
+    }
+    let member = fn_node
+        .child_by_field_name("name")
+        .map(|n| node_text(n, source).to_string())?;
+    let mut cur = fn_node.parent();
+    while let Some(node) = cur {
+        match node.kind() {
+            "impl_item" => {
+                let owner = node.child_by_field_name("type")?;
+                return Some((rust_type_name(node_text(owner, source)), member));
+            }
+            // A trait's default body has no implementing type here; nested
+            // functions and closures are not members of the `impl`.
+            "trait_item" | "function_item" | "closure_expression" => return None,
+            _ => cur = node.parent(),
+        }
+    }
+    None
+}
+
+/// `Foo<T>` / `&Foo` / `a::Foo` → `Foo`: a receiver is written under the
+/// type's plain name.
+fn rust_type_name(text: &str) -> String {
+    let t = text.trim().trim_start_matches('&').trim();
+    let t = t.strip_prefix("mut ").map_or(t, str::trim);
+    let t = t.split('<').next().unwrap_or(t).trim();
+    t.rsplit("::").next().unwrap_or(t).trim().to_string()
+}
+
 /// [`LanguageSpec`] for Rust (`.rs`).
 ///
 /// Covers `field_expression`/`method_call_expression` property access, the
@@ -429,6 +467,24 @@ impl LanguageSpec for RustSpec {
     /// `&self` / `&mut self`. The receiver binds the keyword, not its text.
     fn is_self_parameter(&self, kind: &str) -> bool {
         kind == "self_parameter"
+    }
+
+    fn member_ownership(&self, fn_node: Node, source: &str) -> Option<(String, String)> {
+        rust_member_ownership(fn_node, source)
+    }
+
+    /// A Rust method declares `&self` / `&mut self` as an ordinary first
+    /// parameter, so a call's arguments start at slot 1. An associated
+    /// function without a receiver takes its arguments from slot 0.
+    fn declares_receiver_param(&self, fn_node: Node, _source: &str) -> bool {
+        let Some(params) = self.function_params(fn_node) else {
+            return false;
+        };
+        let mut cursor = params.walk();
+        let has_self = params
+            .children(&mut cursor)
+            .any(|p| p.kind() == "self_parameter");
+        has_self
     }
 
     fn is_match_guard(&self, kind: &str) -> bool {
@@ -510,6 +566,15 @@ impl LanguageSpec for RustSpec {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A receiver is written under the type's plain name; generics and paths
+    /// are the same type to a call site.
+    #[test]
+    fn rust_type_names_are_plain() {
+        assert_eq!(rust_type_name("Dao"), "Dao");
+        assert_eq!(rust_type_name("Foo<T>"), "Foo");
+        assert_eq!(rust_type_name("&mut foo::Bar"), "Bar");
+    }
 
     /// Owned extractors are attacker input; a borrowed `&Path` is
     /// `std::path::Path`, and treating it as an axum extractor turned every

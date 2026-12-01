@@ -168,6 +168,107 @@ pub(super) mod callgraph_tests {
     }
 
     // -------------------------------------------------------------------
+    // 2a. Method dispatch through the owner lowering recorded. A lowered
+    // method body is keyed by its bare member name (`get`); the only link
+    // from `d.get(..)` to that body is the class or object recorded as the
+    // body's owner. Receiver dispatch must use it, so a method reached by
+    // its receiver receives the caller's arguments (the NodeGoat DAO shape).
+    // -------------------------------------------------------------------
+    fn owner_method(key: &str, owner: &str, member: &str) -> FunctionIR {
+        let mut ir = FunctionIR::new(key.into());
+        ir.member_owner = Some(owner.into());
+        ir.member_name = Some(member.into());
+        ir.set_terminator(ir.entry_block, Terminator::Return { src: None });
+        ir
+    }
+
+    fn caller_calling_get_on(producer: &str) -> FunctionIR {
+        let mut caller = FunctionIR::new("routes.js::<handler>".into());
+        let b = caller.entry_block;
+        let m0 = caller.initial_memory_state;
+        // `const d = <producer>()`
+        let d = caller.new_var(dummy_meta("d"));
+        let produced = caller.new_var(dummy_meta("tmp"));
+        let m1 = caller.new_var(dummy_meta("m1"));
+        caller.push_instruction(
+            b,
+            Instruction::CallStatic {
+                dest: Some(produced),
+                mem_out: m1,
+                mem_in: m0,
+                func: producer.into(),
+                args: Vec::new(),
+                arg_names: Vec::new(),
+            },
+        );
+        caller.push_instruction(
+            b,
+            Instruction::Assign {
+                dest: d,
+                src: Operand::Var(produced),
+            },
+        );
+        // `d.get(u)`
+        let u = caller.new_var(dummy_meta("u"));
+        let res = caller.new_var(dummy_meta("res"));
+        let m2 = caller.new_var(dummy_meta("m2"));
+        caller.push_instruction(
+            b,
+            Instruction::CallVirtual {
+                dest: Some(res),
+                mem_out: m2,
+                mem_in: m1,
+                receiver: Operand::Var(d),
+                method: "get".into(),
+                args: vec![Operand::Var(u)],
+                arg_names: vec![String::new()],
+            },
+        );
+        caller.set_terminator(b, Terminator::Return { src: None });
+        caller
+    }
+
+    #[test]
+    fn test_method_dispatch_via_declared_member_owner() {
+        let get = owner_method("get", "Dao", "get");
+        let caller = caller_calling_get_on("Dao");
+        let irs = build_graph(vec![get, caller]);
+        let cg = CallGraphBuilder::new(&irs).build();
+
+        let sites = cg.targets_at(
+            "routes.js::<handler>",
+            irs["routes.js::<handler>"].entry_block.0,
+            2,
+        );
+        assert!(
+            sites.contains(&CallTarget::Function("get".into())),
+            "a receiver produced by the owner's constructor must reach that\n\
+             owner's method body; got {:?}",
+            sites
+        );
+    }
+
+    #[test]
+    fn test_member_owner_does_not_bind_an_unrelated_producer() {
+        let get = owner_method("get", "Dao", "get");
+        // `d` comes from a different factory: not an instance of `Dao`.
+        let caller = caller_calling_get_on("makeClient");
+        let irs = build_graph(vec![get, caller]);
+        let cg = CallGraphBuilder::new(&irs).build();
+
+        let sites = cg.targets_at(
+            "routes.js::<handler>",
+            irs["routes.js::<handler>"].entry_block.0,
+            2,
+        );
+        assert!(
+            sites.is_empty(),
+            "an unrelated producer must not reach Dao.get; got {:?}",
+            sites
+        );
+    }
+
+    // -------------------------------------------------------------------
     // 2b. Unknown receiver: `client.get(...)` must NOT bind to an
     // unrelated program function that merely shares the bare method name.
     // The bare-name binding fabricated interprocedural edges into

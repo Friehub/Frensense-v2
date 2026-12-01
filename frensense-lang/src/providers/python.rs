@@ -110,6 +110,7 @@ fn classify_python(kind: &str) -> NodeRole {
 
         // ── Supplementary structural roles ───────────────────────────────
         "parameters"
+        | "lambda_parameters"
         | "parameter"
         | "default_parameter"
         | "typed_parameter"
@@ -416,6 +417,63 @@ const PYTHON_CALL_QUERY: &str = r#"
 
 // ── PythonSpec ────────────────────────────────────────────────────────────────
 
+/// The name of the class that lexically contains `node`.
+fn enclosing_class_name(node: Node, source: &str) -> Option<String> {
+    let mut cur = node.parent();
+    while let Some(n) = cur {
+        if n.kind() == "class_definition" {
+            return n
+                .child_by_field_name("name")
+                .map(|x| node_text(x, source).to_string());
+        }
+        cur = n.parent();
+    }
+    None
+}
+
+/// The name of the function that lexically contains `node`.
+fn enclosing_function_name(node: Node, source: &str) -> Option<String> {
+    let mut cur = node.parent();
+    while let Some(n) = cur {
+        if matches!(n.kind(), "function_definition" | "async_function_definition") {
+            return n
+                .child_by_field_name("name")
+                .map(|x| node_text(x, source).to_string());
+        }
+        cur = n.parent();
+    }
+    None
+}
+
+/// The class or object that owns the member `fn_node` defines: a method of a
+/// `class_definition`, or a `self.<name> = lambda …` attribute.
+fn python_member_ownership(fn_node: Node, source: &str) -> Option<(String, String)> {
+    // `self.get = lambda u: …` inside a class method.
+    let owner_assignment = fn_node.parent().filter(|parent| {
+        parent.kind() == "assignment" && parent.child_by_field_name("right") == Some(fn_node)
+    });
+    if let Some(parent) = owner_assignment {
+        let left = parent.child_by_field_name("left")?;
+        if left.kind() != "attribute" {
+            return None;
+        }
+        let member = left
+            .child_by_field_name("attribute")
+            .map(|n| node_text(n, source).to_string())?;
+        let owner = enclosing_class_name(parent, source)
+            .or_else(|| enclosing_function_name(parent, source))?;
+        return Some((owner, member));
+    }
+    if !matches!(fn_node.kind(), "function_definition" | "async_function_definition") {
+        return None;
+    }
+    let member = fn_node
+        .child_by_field_name("name")
+        .map(|n| node_text(n, source).to_string())?;
+    let owner = enclosing_class_name(fn_node, source)?;
+    Some((owner, member))
+}
+
 /// [`LanguageSpec`] for Python (`.py`, `.pyi`, `.pyw`).
 ///
 /// Covers the grammar's `call`/`attribute` node spellings, its annotated,
@@ -442,6 +500,46 @@ impl LanguageSpec for PythonSpec {
 
     fn classify(&self, kind: &str) -> NodeRole {
         classify_python(kind)
+    }
+
+    fn member_ownership(&self, fn_node: Node, source: &str) -> Option<(String, String)> {
+        python_member_ownership(fn_node, source)
+    }
+
+    /// A Python method declares its receiver as an ordinary first parameter
+    /// (`self`, `cls`), so a call's arguments start at slot 1. A
+    /// `@staticmethod` has no receiver at all: its first parameter is the
+    /// caller's first argument.
+    fn declares_receiver_param(&self, fn_node: Node, source: &str) -> bool {
+        // Only a class-level `def` has a receiver. A lambda or function value
+        // assigned to an attribute (`self.get = lambda u: …`) takes only its
+        // own parameters, even though a method of the class owns it.
+        if !matches!(
+            fn_node.kind(),
+            "function_definition" | "async_function_definition"
+        ) {
+            return false;
+        }
+        let mut cur = fn_node.parent();
+        while let Some(node) = cur {
+            match node.kind() {
+                "decorated_definition" => {
+                    let mut c = node.walk();
+                    let has_static = node
+                        .children(&mut c)
+                        .filter(|n| n.kind() == "decorator")
+                        .any(|d| node_text(d, source).contains("staticmethod"));
+                    if has_static {
+                        return false;
+                    }
+                }
+                "block" => {}
+                "class_definition" => return true,
+                _ => return false,
+            }
+            cur = node.parent();
+        }
+        false
     }
 
     // tree-sitter-python: `attribute` nodes hold the property name in a plain

@@ -171,6 +171,25 @@ impl<'a> CallGraphBuilder<'a> {
         let facts = facts::per_function_facts(self.irs, &fn_set);
         let called_params = facts::called_parameters(self.irs);
 
+        // Program-wide member index: `(owner, member) → defining keys`.
+        // Lowering names a method by its bare member name, so this is the
+        // only link between a call site's receiver and the body that serves
+        // it (`dao.get(..)` → the `get` defined on `dao`).
+        let members = member_index(self.irs);
+        // What a function yields: a constructor/factory whose only returned
+        // value is a call result names the owner of that result
+        // (`def mk(): return Dao()` → `mk` yields `Dao`).
+        let returns_owner = returns_owner_index(self.irs, &facts);
+        // Module-scope bindings and the owner that produced them
+        // (`const d = new Dao()` at file scope, used inside a handler).
+        let scope_owners = scope_binding_owners(self.irs, &facts, &returns_owner);
+        // A file-scope binding holding the function a factory returns
+        // (`g = mk()` where `mk` returns a closure).
+        let returns_fn = returns_fn_index(self.irs, &facts);
+        let scope_fns = scope_binding_fns(self.irs, &facts, &returns_fn);
+        // Function-pointer members assigned per scope: `d.run = dao_run`.
+        let scope_fields = scope_field_stores(&facts);
+
         // ---- Pass 3: resolve every call site -------------------------------
         let mut graph = CallGraph {
             functions,
@@ -191,6 +210,26 @@ impl<'a> CallGraphBuilder<'a> {
                             let resolved_func = self.resolve_call_alias(fname, func);
                             if self.irs.contains_key(resolved_func) {
                                 targets.push(CallTarget::Function(resolved_func.to_string()));
+                            } else if let Some((owner, member)) = resolved_func.rsplit_once("::")
+                                && !self
+                                    .member_targets(fname, &members, owner, member)
+                                    .is_empty()
+                            {
+                                // An associated call names its owner itself
+                                // (`Dao::load`), which is how Rust and C++
+                                // write a member that takes no receiver.
+                                targets.extend(
+                                    self.member_targets(fname, &members, owner, member)
+                                        .into_iter()
+                                        .map(CallTarget::Function),
+                                );
+                            } else if let Some(inner) =
+                                self.scoped_fn(&scope_fns, fname, resolved_func)
+                            {
+                                // A file-scope binding holding the function a
+                                // factory returns (`g = mk()`), called from a
+                                // scope that does not shadow the name.
+                                targets.push(CallTarget::Function(inner.clone()));
                             } else {
                                 external_name = Some(resolved_func.to_string());
                             }
@@ -210,6 +249,48 @@ impl<'a> CallGraphBuilder<'a> {
                                 })
                             {
                                 targets.push(CallTarget::Function(target));
+                                targets.sort();
+                                targets.dedup();
+                                graph.sites.insert(site_key, targets);
+                                continue;
+                            }
+                            // Method dispatch through a program-declared
+                            // owner: the receiver's own root name
+                            // (`dao.get`, `Dao.get`), or the class/factory
+                            // that produced it (`const d = new Dao()`). A
+                            // named lookup - the owner is a class or binding
+                            // this program declares - never the bare method
+                            // name the unknown-receiver arm refuses to bind.
+                            let mut owner_hit = false;
+                            for owner in
+                                self.receiver_owners(fname, ir, f, &returns_owner, &scope_owners, receiver)
+                            {
+                                let keys =
+                                    self.member_targets(fname, &members, &owner, resolved_method);
+                                if keys.is_empty() {
+                                    continue;
+                                }
+                                targets.extend(keys.into_iter().map(CallTarget::Function));
+                                owner_hit = true;
+                            }
+                            if !owner_hit {
+                                // A function-pointer member assigned in this
+                                // scope or an enclosing one: in C (and in plain
+                                // JS objects) the stored function is the body
+                                // that serves the call.
+                                for name in self.receiver_root_names(ir, f, receiver) {
+                                    for target in self.field_targets(
+                                        &scope_fields,
+                                        fname,
+                                        &name,
+                                        resolved_method,
+                                    ) {
+                                        targets.push(CallTarget::Function(target));
+                                        owner_hit = true;
+                                    }
+                                }
+                            }
+                            if owner_hit {
                                 targets.sort();
                                 targets.dedup();
                                 graph.sites.insert(site_key, targets);
@@ -236,6 +317,17 @@ impl<'a> CallGraphBuilder<'a> {
                                             class: c,
                                             method: resolved_method.to_string(),
                                         });
+                                    } else if !self
+                                        .member_targets(fname, &members, &c, resolved_method)
+                                        .is_empty()
+                                    {
+                                        // The class is known but its methods are
+                                        // keyed by bare member name.
+                                        targets.extend(
+                                            self.member_targets(fname, &members, &c, resolved_method)
+                                                .into_iter()
+                                                .map(CallTarget::Function),
+                                        );
                                     } else if self.irs.contains_key(resolved_method) {
                                         // Unqualified registration fallback. The
                                         // push makes the site internal, so no
@@ -537,6 +629,489 @@ impl<'a> CallGraphBuilder<'a> {
             hops += 1;
         }
     }
+
+    /// Owners bound to `binding` in this scope, an enclosing scope, or the
+    /// file's module scope.
+    fn scope_owners_of(
+        &self,
+        scopes: &FxHashMap<String, FxHashMap<String, Vec<String>>>,
+        fname: &str,
+        binding: &str,
+    ) -> Vec<String> {
+        let mut owners: Vec<String> = Vec::new();
+        let mut cur = Some(fname.to_string());
+        for _ in 0..32 {
+            let Some(scope) = cur else { break };
+            if let Some(found) = scopes.get(&scope).and_then(|m| m.get(binding)) {
+                owners.extend(found.iter().cloned());
+            }
+            cur = self.irs.get(&scope).and_then(|ir| ir.enclosing_fn.clone());
+        }
+        if owners.is_empty() {
+            let file = self.fn_file.and_then(|m| m.get(fname));
+            for (scope, m) in scopes {
+                if !is_module_scope(scope) {
+                    continue;
+                }
+                if self.fn_file.and_then(|fm| fm.get(scope)) != file {
+                    continue;
+                }
+                if let Some(found) = m.get(binding) {
+                    owners.extend(found.iter().cloned());
+                }
+            }
+        }
+        owners.sort();
+        owners.dedup();
+        owners
+    }
+
+    /// The program function a binding holds, through the scope chain or the
+    /// file's module scope.
+    fn scoped_fn(
+        &self,
+        scopes: &FxHashMap<String, FxHashMap<String, Option<String>>>,
+        fname: &str,
+        binding: &str,
+    ) -> Option<String> {
+        let mut cur = Some(fname.to_string());
+        for _ in 0..32 {
+            let Some(scope) = cur else { break };
+            if let Some(found) = scopes.get(&scope).and_then(|m| m.get(binding)) {
+                return found.clone();
+            }
+            // A scope that declares the name itself shadows every outer
+            // binding: a parameter named like a factory's result is not it.
+            if self.irs.get(&scope).is_some_and(|ir| defines_name(ir, binding)) {
+                return None;
+            }
+            cur = self.irs.get(&scope).and_then(|ir| ir.enclosing_fn.clone());
+        }
+        let file = self.fn_file.and_then(|m| m.get(fname));
+        for (scope, m) in scopes {
+            if !is_module_scope(scope) || self.fn_file.and_then(|fm| fm.get(scope)) != file {
+                continue;
+            }
+            if let Some(found) = m.get(binding) {
+                return found.clone();
+            }
+        }
+        None
+    }
+
+    /// Program keys defining `member` on `owner`, preferring the caller's own
+    /// file when several files declare the same owner name. A receiver is
+    /// matched to an owner by name, so the owner must be a class or binding
+    /// the program declares - never a bare method name.
+    fn member_targets(
+        &self,
+        fname: &str,
+        members: &FxHashMap<(String, String), Vec<String>>,
+        owner: &str,
+        member: &str,
+    ) -> Vec<String> {
+        let Some(keys) = members.get(&(owner.to_string(), member.to_string())) else {
+            return Vec::new();
+        };
+        let caller_file = self.fn_file.and_then(|m| m.get(fname));
+        let same_file: Vec<String> = keys
+            .iter()
+            .filter(|key| {
+                caller_file.is_some() && self.fn_file.and_then(|m| m.get(*key)) == caller_file
+            })
+            .cloned()
+            .collect();
+        if same_file.is_empty() {
+            keys.clone()
+        } else {
+            same_file
+        }
+    }
+
+    /// The owner names a receiver either is written under or was produced by:
+    /// its own root name, plus the constructor/factory that yielded it.
+    fn receiver_owners(
+        &self,
+        fname: &str,
+        ir: &FunctionIR,
+        f: &FnFacts,
+        returns_owner: &FxHashMap<String, String>,
+        scope_owners: &FxHashMap<String, FxHashMap<String, Vec<String>>>,
+        receiver: &Operand,
+    ) -> Vec<String> {
+        let Operand::Var(v) = receiver else {
+            return Vec::new();
+        };
+        let mut owners: Vec<String> = Vec::new();
+        if let Some(name) = ir.var_metadata.get(v).and_then(|m| m.source_name.as_deref())
+            && name != "this"
+            && !name.is_empty()
+        {
+            owners.push(name.to_string());
+            // A name the program binds in this scope or an enclosing one (or
+            // at file scope): the enclosing function that defines it names
+            // the owner, through the same lexical chain closure edges use.
+            owners.extend(self.scope_owners_of(scope_owners, fname, name));
+        }
+        // The value the receiver was copied from: `let d = Dao; d.run(..)`
+        // reads the type's name, not the binding's.
+        owners.extend(self.receiver_root_names(ir, f, receiver));
+        owners.extend(produced_owners(f, returns_owner, *v));
+        owners.sort();
+        owners.dedup();
+        owners
+    }
+
+    /// Every name the receiver is written under, following SSA alias copies
+    /// back to the value it came from (`d = Dao`, `a = obj`).
+    fn receiver_root_names(
+        &self,
+        ir: &FunctionIR,
+        f: &FnFacts,
+        receiver: &Operand,
+    ) -> Vec<String> {
+        let Operand::Var(v) = receiver else {
+            return Vec::new();
+        };
+        let mut names: Vec<String> = Vec::new();
+        let mut cur = *v;
+        for _ in 0..32 {
+            if let Some(name) = ir.var_metadata.get(&cur).and_then(|m| m.source_name.as_deref())
+                && name != "this"
+                && !name.is_empty()
+            {
+                names.push(name.to_string());
+            }
+            match f.aliases.get(&cur) {
+                Some(next) if next != &cur => cur = *next,
+                _ => break,
+            }
+        }
+        names.sort();
+        names.dedup();
+        names
+    }
+
+    /// Program functions assigned to the member `member` of a receiver named
+    /// `binding`, in this scope, an enclosing one, or the module.
+    fn field_targets(
+        &self,
+        scopes: &FxHashMap<String, FxHashMap<(String, String), Vec<String>>>,
+        fname: &str,
+        binding: &str,
+        member: &str,
+    ) -> Vec<String> {
+        let key = (binding.to_string(), member.to_string());
+        let mut targets: Vec<String> = Vec::new();
+        let mut cur = Some(fname.to_string());
+        for _ in 0..32 {
+            let Some(scope) = cur else { break };
+            if let Some(found) = scopes.get(&scope).and_then(|m| m.get(&key)) {
+                targets.extend(found.iter().cloned());
+                break;
+            }
+            if self.irs.get(&scope).is_some_and(|ir| defines_name(ir, binding)) {
+                break;
+            }
+            cur = self.irs.get(&scope).and_then(|ir| ir.enclosing_fn.clone());
+        }
+        if targets.is_empty() {
+            let file = self.fn_file.and_then(|m| m.get(fname));
+            for (scope, m) in scopes {
+                if !is_module_scope(scope) || self.fn_file.and_then(|fm| fm.get(scope)) != file {
+                    continue;
+                }
+                if let Some(found) = m.get(&key) {
+                    targets.extend(found.iter().cloned());
+                }
+            }
+        }
+        targets.retain(|t| self.irs.contains_key(t));
+        targets.sort();
+        targets.dedup();
+        targets
+    }
+}
+
+/// The owner names a variable was produced by: the constructor or factory
+/// whose call result it holds, followed through SSA alias copies.
+fn produced_owners(
+    f: &FnFacts,
+    returns_owner: &FxHashMap<String, String>,
+    var: VarId,
+) -> Vec<String> {
+    let mut owners = Vec::new();
+    let mut cur = var;
+    for _ in 0..32 {
+        if let Some(callee) = f.call_results.get(&cur) {
+            let owner = last_segment(callee).to_string();
+            if let Some(next) = returns_owner.get(&owner) {
+                owners.push(next.clone());
+            }
+            owners.push(owner);
+            break;
+        }
+        match f.aliases.get(&cur) {
+            Some(next) if next != &cur => cur = *next,
+            _ => break,
+        }
+    }
+    owners.sort();
+    owners.dedup();
+    owners
+}
+
+/// Per-scope binding → the owner that produced it, keyed by the scope's
+/// function. A receiver read as a free variable inside a handler still
+/// reaches its class or object (`const d = new Dao()` at file scope,
+/// `d.get(..)` in a route), by the lexical chain closure edges use.
+fn scope_binding_owners(
+    irs: &FxHashMap<String, &FunctionIR>,
+    facts: &FxHashMap<&str, FnFacts>,
+    returns_owner: &FxHashMap<String, String>,
+) -> FxHashMap<String, FxHashMap<String, Vec<String>>> {
+    let mut index: FxHashMap<String, FxHashMap<String, Vec<String>>> = FxHashMap::default();
+    for (name, ir) in irs {
+        let Some(f) = facts.get(name.as_str()) else {
+            continue;
+        };
+        let mut scope: FxHashMap<String, Vec<String>> = FxHashMap::default();
+        for block in ir.blocks.values() {
+            for instr in &block.instructions {
+                let dest = match instr {
+                    Instruction::Assign { dest, .. } => *dest,
+                    Instruction::CallStatic {
+                        dest: Some(dest), ..
+                    } => *dest,
+                    _ => continue,
+                };
+                let Some(binding) = ir.var_metadata.get(&dest).and_then(|m| m.source_name.clone())
+                else {
+                    continue;
+                };
+                if binding.is_empty() || binding == "this" {
+                    continue;
+                }
+                let owners = produced_owners(f, returns_owner, dest);
+                if !owners.is_empty() {
+                    scope.entry(binding).or_default().extend(owners);
+                }
+            }
+        }
+        if !scope.is_empty() {
+            for owners in scope.values_mut() {
+                owners.sort();
+                owners.dedup();
+            }
+            index.insert(name.clone(), scope);
+        }
+    }
+    index
+}
+
+/// Per-scope function-pointer member stores, keyed by the scope's function:
+/// `(receiver name, member) → the program functions assigned to it`.
+fn scope_field_stores(
+    facts: &FxHashMap<&str, FnFacts>,
+) -> FxHashMap<String, FxHashMap<(String, String), Vec<String>>> {
+    let mut index: FxHashMap<String, FxHashMap<(String, String), Vec<String>>> =
+        FxHashMap::default();
+    for (name, f) in facts {
+        if f.field_fns.is_empty() {
+            continue;
+        }
+        let mut scope: FxHashMap<(String, String), Vec<String>> = FxHashMap::default();
+        for (key, targets) in &f.field_fns {
+            let mut targets = targets.clone();
+            targets.sort();
+            targets.dedup();
+            scope.insert(key.clone(), targets);
+        }
+        index.insert((*name).to_string(), scope);
+    }
+    index
+}
+
+/// `factory → the function its returned value refers to`, for a function
+/// whose every return is a function reference: `def mk(): return get`
+/// yields `get`.
+fn returns_fn_index(
+    irs: &FxHashMap<String, &FunctionIR>,
+    facts: &FxHashMap<&str, FnFacts>,
+) -> FxHashMap<String, String> {
+    let mut index: FxHashMap<String, String> = FxHashMap::default();
+    for (name, ir) in irs {
+        let Some(f) = facts.get(name.as_str()) else {
+            continue;
+        };
+        let mut fns: BTreeSet<String> = BTreeSet::new();
+        let mut other_returns = false;
+        for block in ir.blocks.values() {
+            if let Terminator::Return { src: Some(Operand::Var(v)) } = &block.terminator {
+                match resolve_fn_ref(f, *v) {
+                    Some(target) => {
+                        fns.insert(target);
+                    }
+                    None => other_returns = true,
+                }
+            } else if matches!(block.terminator, Terminator::Return { .. }) {
+                other_returns = true;
+            }
+        }
+        if !other_returns && fns.len() == 1 {
+            index.insert(name.clone(), fns.into_iter().next().unwrap());
+        }
+    }
+    index
+}
+
+/// Follow `var` through alias copies to a program-function reference.
+fn resolve_fn_ref(f: &FnFacts, var: VarId) -> Option<String> {
+    let mut cur = var;
+    for _ in 0..32 {
+        if let Some(fun) = f.fn_refs.get(&cur) {
+            return Some(fun.clone());
+        }
+        match f.aliases.get(&cur) {
+            Some(next) if next != &cur => cur = *next,
+            _ => return None,
+        }
+    }
+    None
+}
+
+/// Per-scope binding → the program function it holds, when a factory
+/// returned that function and the binding was assigned its call result
+/// (`g = mk()` with `def mk(): return get`).
+fn scope_binding_fns(
+    irs: &FxHashMap<String, &FunctionIR>,
+    facts: &FxHashMap<&str, FnFacts>,
+    returns_fn: &FxHashMap<String, String>,
+) -> FxHashMap<String, FxHashMap<String, Option<String>>> {
+    let mut index: FxHashMap<String, FxHashMap<String, Option<String>>> = FxHashMap::default();
+    for (name, ir) in irs {
+        let Some(f) = facts.get(name.as_str()) else {
+            continue;
+        };
+        let mut scope: FxHashMap<String, Option<String>> = FxHashMap::default();
+        for block in ir.blocks.values() {
+            for instr in &block.instructions {
+                let Instruction::Assign { dest, src } = instr else {
+                    continue;
+                };
+                let Some(binding) = ir.var_metadata.get(dest).and_then(|m| m.source_name.clone())
+                else {
+                    continue;
+                };
+                let Operand::Var(src_var) = src else {
+                    continue;
+                };
+                let inner = produced_fn(f, returns_fn, *src_var);
+                if inner.is_some() {
+                    scope.entry(binding).or_insert(inner);
+                }
+            }
+        }
+        if !scope.is_empty() {
+            index.insert(name.clone(), scope);
+        }
+    }
+    index
+}
+
+/// The program function a call result refers to, through a factory that
+/// returns it.
+fn produced_fn(
+    f: &FnFacts,
+    returns_fn: &FxHashMap<String, String>,
+    var: VarId,
+) -> Option<String> {
+    let mut cur = var;
+    for _ in 0..32 {
+        if let Some(callee) = f.call_results.get(&cur) {
+            return returns_fn.get(last_segment(callee)).cloned();
+        }
+        match f.aliases.get(&cur) {
+            Some(next) if next != &cur => cur = *next,
+            _ => return None,
+        }
+    }
+    None
+}
+
+/// The module-scope IR of a file: `<module>`, or its file-qualified twin
+/// when another file already owned the bare key.
+fn is_module_scope(name: &str) -> bool {
+    name == crate::module_scope::MODULE_SCOPE_FN
+        || name.ends_with("::<module>")
+}
+
+/// Does this function bind `name` itself (a parameter, or a var it defines)?
+/// A call to a file-scope binding must not resolve through the module when
+/// the calling scope shadows the name.
+fn defines_name(ir: &FunctionIR, name: &str) -> bool {
+    ir.var_metadata.values().any(|m| {
+        m.source_name.as_deref() == Some(name) && m.declared
+    })
+}
+
+/// The program keys defining each `(owner, member)` pair, sorted.
+fn member_index(irs: &FxHashMap<String, &FunctionIR>) -> FxHashMap<(String, String), Vec<String>> {
+    let mut index: FxHashMap<(String, String), Vec<String>> = FxHashMap::default();
+    for (name, ir) in irs {
+        if let (Some(owner), Some(member)) = (&ir.member_owner, &ir.member_name) {
+            index
+                .entry((owner.clone(), member.clone()))
+                .or_default()
+                .push(name.clone());
+        }
+    }
+    for keys in index.values_mut() {
+        keys.sort();
+        keys.dedup();
+    }
+    index
+}
+
+/// `function → owner of the value it yields`, for a function whose every
+/// return is a call result: `def mk(): return Dao()` yields `Dao`. A
+/// function with any other return shape is left out (no guess).
+fn returns_owner_index(
+    irs: &FxHashMap<String, &FunctionIR>,
+    facts: &FxHashMap<&str, FnFacts>,
+) -> FxHashMap<String, String> {
+    let mut index: FxHashMap<String, String> = FxHashMap::default();
+    for (name, ir) in irs {
+        let Some(f) = facts.get(name.as_str()) else {
+            continue;
+        };
+        let mut owners: BTreeSet<String> = BTreeSet::new();
+        let mut other_returns = false;
+        for block in ir.blocks.values() {
+            match &block.terminator {
+                Terminator::Return { src: Some(Operand::Var(v)) } => {
+                    match f.call_results.get(v) {
+                        Some(callee) => {
+                            owners.insert(last_segment(callee).to_string());
+                        }
+                        None => other_returns = true,
+                    }
+                }
+                Terminator::Return { .. } => other_returns = true,
+                _ => {}
+            }
+        }
+        if !other_returns && owners.len() == 1 {
+            index.insert(name.clone(), owners.into_iter().next().unwrap());
+        }
+    }
+    index
+}
+
+/// The unqualified name a call is written under: `a::b.Dao` → `Dao`.
+fn last_segment(name: &str) -> &str {
+    let name = name.rsplit("::").next().unwrap_or(name);
+    name.rsplit('.').next().unwrap_or(name)
 }
 
 #[cfg(test)]

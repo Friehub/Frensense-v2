@@ -22,6 +22,15 @@ pub(super) struct FnFacts {
     pub(super) fn_refs: FxHashMap<VarId, String>,
     /// Vars known to be instances of a class (`new Class()`).
     pub(super) classes: FxHashMap<VarId, String>,
+    /// Vars holding the result of a static call, mapped to the callee name:
+    /// the constructor or factory that produced the receiver
+    /// (`const d = new Dao()` → `Dao`).
+    pub(super) call_results: FxHashMap<VarId, String>,
+    /// Function-pointer members assigned in this function, keyed by the
+    /// receiver's written name and the member: `d.run = dao_run` →
+    /// (`("d", "run")`, `dao_run`). In C a struct's function-pointer member
+    /// *is* the method, so this is where dispatch on it resolves.
+    pub(super) field_fns: FxHashMap<(String, String), Vec<String>>,
 }
 
 /// Every function's value facts, keyed by program-level function name.
@@ -66,7 +75,50 @@ pub(super) fn per_function_facts<'a>(
                     } => {
                         f.classes.insert(*dest, class.clone());
                     }
+                    Instruction::CallStatic {
+                        dest: Some(dest),
+                        func,
+                        ..
+                    } => {
+                        f.call_results.insert(*dest, func.clone());
+                    }
                     _ => {}
+                }
+            }
+        }
+        // Function-pointer members: the store names the body that serves the
+        // member, which no `member_ownership` pair can express (the C function
+        // is declared elsewhere).
+        for block in ir.blocks.values() {
+            for instr in &block.instructions {
+                let Instruction::StoreField {
+                    base,
+                    field,
+                    src,
+                    ..
+                } = instr
+                else {
+                    continue;
+                };
+                let Some(base_name) = ir.var_metadata.get(base).and_then(|m| m.source_name.clone())
+                else {
+                    continue;
+                };
+                if base_name.is_empty() {
+                    continue;
+                }
+                let target = match src {
+                    Operand::Var(v) => follow_fn_ref(&f, *v),
+                    Operand::StringLiteral(name) if fn_set.contains(name.as_str()) => {
+                        Some(name.clone())
+                    }
+                    _ => None,
+                };
+                if let Some(target) = target {
+                    f.field_fns
+                        .entry((base_name, field.clone()))
+                        .or_default()
+                        .push(target);
                 }
             }
         }
@@ -74,6 +126,21 @@ pub(super) fn per_function_facts<'a>(
     }
 
     facts
+}
+
+/// Follow `var` through alias copies to a program-function reference.
+fn follow_fn_ref(f: &FnFacts, var: VarId) -> Option<String> {
+    let mut cur = var;
+    for _ in 0..32 {
+        if let Some(fun) = f.fn_refs.get(&cur) {
+            return Some(fun.clone());
+        }
+        match f.aliases.get(&cur) {
+            Some(next) if next != &cur => cur = *next,
+            _ => return None,
+        }
+    }
+    None
 }
 
 /// Which formal parameters each function CALLS as a function pointer:

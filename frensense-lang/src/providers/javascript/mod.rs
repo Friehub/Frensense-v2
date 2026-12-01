@@ -72,6 +72,7 @@ mod angular_fields;
 mod ast;
 mod family;
 mod imports;
+mod ownership;
 mod packages;
 mod params;
 mod sfc;

@@ -1088,6 +1088,32 @@ pub trait LanguageSpec: Send + Sync + 'static {
         None
     }
 
+    /// The class or object whose member the function `fn_node` defines, with
+    /// the member's name: `("Dao", "get")` for `class Dao { get() {} }`,
+    /// `("dao", "get")` for `const dao = { get() {} }`, and `("Dao", "get")`
+    /// for `this.get = () => {}` inside `Dao`.
+    ///
+    /// Dispatch resolves `recv.get(..)` through this, so a method body reached
+    /// by its receiver - not by its bare name - still receives the caller's
+    /// arguments. `None` when the function is not a member (a declaration, an
+    /// anonymous callback) or its owner cannot be named; the call graph then
+    /// keeps refusing to bind a call by bare method name.
+    fn member_ownership(&self, _fn_node: Node, _source: &str) -> Option<(String, String)> {
+        None
+    }
+
+    /// Does `fn_node` declare its receiver as an ordinary first parameter
+    /// (`def get(self, u)`, `def build(cls)`), rather than receiving it
+    /// implicitly (`class Dao { get(u) {} }`)?
+    ///
+    /// The answer decides where a call's arguments start when the callee is a
+    /// member: at slot 1 after an explicit receiver, at slot 0 otherwise.
+    /// Getting it wrong hands every argument to the wrong parameter (a Python
+    /// classmethod's tainted argument landed on `cls` and stopped there).
+    fn declares_receiver_param(&self, _fn_node: Node, _source: &str) -> bool {
+        false
+    }
+
     /// A parameter that binds the receiver of a method (`&self`,
     /// `&mut self`). Its name is the language keyword, not its text.
     fn is_self_parameter(&self, _kind: &str) -> bool {

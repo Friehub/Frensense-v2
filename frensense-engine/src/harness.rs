@@ -441,6 +441,13 @@ fn lower_one(
     }
     let mut ir = SSABuilder::new(ctx.ir).build();
     ir.language = spec.fact_language().to_string();
+    // The class or object this body is a member of, when the grammar lets the
+    // spec name it: dispatch resolves `recv.get(..)` through the pair.
+    if let Some((owner, member)) = spec.member_ownership(fn_node, source) {
+        ir.member_owner = Some(owner);
+        ir.member_name = Some(member);
+        ir.explicit_receiver = spec.declares_receiver_param(fn_node, source) && !ir.parameters.is_empty();
+    }
     ir.entry_guards = spec
         .decorator_guard_calls(fn_node, source)
         .into_iter()
@@ -629,6 +636,31 @@ func handle(request *http.Request, a, b string, rest ...int) {}
             ],
             "every Go parameter must bind with its type: {bound:?}"
         );
+    }
+
+    /// A Rust method is an `impl` member: lowering records the implementing
+    /// type as its owner and `&self` as an explicit receiver parameter, so
+    /// dispatch can find the body and the caller's arguments keep their slots.
+    #[test]
+    fn rust_impl_methods_record_owner_and_explicit_receiver() {
+        let src = r#"
+struct Dao;
+impl Dao {
+    fn run(&self, cmd: &str) {}
+}
+fn plain(cmd: &str) {}
+"#;
+        let fns = lower_source("a.rs", src, "rs").unwrap();
+        let run = &fns["run"];
+        assert_eq!(run.member_owner.as_deref(), Some("Dao"));
+        assert_eq!(run.member_name.as_deref(), Some("run"));
+        assert!(
+            run.explicit_receiver,
+            "`&self` is an explicit receiver parameter, not an argument"
+        );
+        let plain = &fns["plain"];
+        assert!(plain.member_owner.is_none());
+        assert!(!plain.explicit_receiver);
     }
 
     /// A destructured parameter owns no name of its own, so the slot holds one
