@@ -14,24 +14,82 @@ use super::signatures::scoped_lookup;
 use super::{FactTable, SinkSignature};
 use crate::analysis::taint::role::SinkRole;
 
+/// What origin resolution knows about the call site, as the fact layer reads
+/// it (#241).
+///
+/// The API boundary passes `Option<&str>`, which cannot say whether "no
+/// package" means *unknown* (recall-safe: the universal twin may still arm) or
+/// *known to be a different package* (precision-safe: a name that carries a
+/// package-scoped fact must not arm through its bare twin). This enum is that
+/// distinction, and it is what lets package scoping suppress anything at all:
+/// while a resolved origin that missed fell back to the bare twin, a
+/// `(package, call)` fact plus its universal sibling was a no-op.
+///
+/// Decision matrix (`find` scoped to `@nestjs/mongoose`, also bare):
+///
+/// | scoped fact | bare twin | origin | armed |
+/// |---|---|---|---|
+/// | yes | no | matching | yes |
+/// | yes | no | other | no |
+/// | yes | no | unknown | no |
+/// | yes | yes | matching | yes |
+/// | yes | yes | other | **no** |
+/// | yes | yes | unknown | yes (recall) |
+/// | no | yes | any | yes |
+///
+/// Unknown origin keeps the bare twin on purpose: a fully-qualified call with
+/// no resolvable import (`sqlx::query(..)`, a receiver built by a helper) is a
+/// true positive today, and origin resolution has to stay conservative about
+/// claiming it knows better.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SinkOrigin<'a> {
+    /// No package resolved for this call or its extent.
+    Unknown,
+    /// The call/extent resolved to this package.
+    Known(&'a str),
+}
+
+impl<'a> SinkOrigin<'a> {
+    /// Read the boundary's `Option<&str>` as the model above.
+    pub(crate) const fn from_package(package: Option<&'a str>) -> Self {
+        match package {
+            Some(pkg) => Self::Known(pkg),
+            None => Self::Unknown,
+        }
+    }
+}
+
 impl FactTable {
     /// Sink signature for a call, package-aware.
     ///
     /// Scoping semantics (zero-FP): a fact installed under `(package, call)`
-    /// matches ONLY when `origin_package` names that package. Origin
-    /// unknown matches universal facts only for non-verb sinks; origin
-    /// known-but-different matches universal facts only (the walker arms
-    /// origin via import resolution before implying a package from the
-    /// receiver root). This is what keeps a bundle fact like
-    /// `(@prisma/client).$queryRawUnsafe` from firing on a local object
-    /// whose method happens to share the name.
+    /// matches ONLY when the origin names that package or a sibling package of
+    /// the same category. A resolved origin that names something else matches
+    /// nothing for a name that carries a scoped fact - not another package's
+    /// row, and not the name's universal twin; that is what keeps a bundle
+    /// fact like `(@prisma/client).$queryRawUnsafe` from firing on a local
+    /// object whose method happens to share the name, and what makes scoping a
+    /// name with a bare twin suppress instead of decorate (#241).
+    ///
+    /// Origin unknown keeps universal + this-language facts only, the
+    /// recall-safe half of the same rule (see [`SinkOrigin`]).
     pub(crate) fn sink_signature_scoped(
         &self,
         call: &str,
         origin_package: Option<&str>,
         language: Option<&str>,
     ) -> Option<&SinkSignature> {
-        if let Some(pkg) = origin_package {
+        self.sink_signature_for_origin(call, SinkOrigin::from_package(origin_package), language)
+    }
+
+    /// [`Self::sink_signature_scoped`] with the origin model explicit.
+    pub(crate) fn sink_signature_for_origin(
+        &self,
+        call: &str,
+        origin: SinkOrigin<'_>,
+        language: Option<&str>,
+    ) -> Option<&SinkSignature> {
+        if let SinkOrigin::Known(pkg) = origin {
             if let Some(sig) = scoped_lookup(&self.scoped_sink_signatures, pkg, call) {
                 return Some(sig);
             }
@@ -50,15 +108,11 @@ impl FactTable {
             {
                 return Some(sig);
             }
-            let is_package_scoped = self
-                .scoped_sink_signatures
-                .keys()
-                .any(|(_, c)| c == call || super::mirror_call_base(call) == Some(c.as_str()));
-            if is_package_scoped {
-                // Known package origin mismatch: do not fall back to other
-                // packages' scoped sinks, only the caller's own language and
-                // the language-agnostic facts.
-                return self.sink_signature_for_language(call, language);
+            if self.has_scoped_sink_declaration(call) {
+                // Known-different origin: the fact does not apply here, and
+                // falling through to the name's universal twin would make the
+                // scoped row decorative. Stay silent.
+                return None;
             }
         }
         // Origin unknown: universal + this language's facts only (same rule
@@ -69,6 +123,18 @@ impl FactTable {
         // the bare callable entry when no qualified shape was declared
         // (WI-11); exact matches keep precedence.
         self.sink_signature_for_language(call, language)
+    }
+
+    /// Whether any package-scoped fact declares `call` (directly or as a
+    /// decorated sibling's base).
+    ///
+    /// Scoped rows are not yet language-keyed (#240), so this answers for the
+    /// whole table; the check is what decides whether a known-different origin
+    /// suppresses the name.
+    pub(crate) fn has_scoped_sink_declaration(&self, call: &str) -> bool {
+        self.scoped_sink_signatures.iter().any(|((_, scoped), _)| {
+            scoped == call || super::mirror_call_base(call) == Some(scoped.as_str())
+        })
     }
 
     /// The signature a *sibling package* proved for `call`, when no entry
