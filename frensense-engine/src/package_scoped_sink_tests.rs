@@ -82,6 +82,103 @@ export async function fine(id: string) {
         findings.iter().any(|f| f.sink.contains("queryRawUnsafe"))
     }
 
+    fn run_js(src: &str) -> Vec<crate::analysis::taint::engine::SinkFinding> {
+        let files = vec![("test.js".to_string(), src.to_string(), "js".to_string())];
+        let (config, facts) = seeded_tables(["js"]);
+        let prepared = prepare(&files).expect("prepare");
+        scan_prepared(&prepared, &config, &facts).findings
+    }
+
+    fn has_revalidate_finding(findings: &[crate::analysis::taint::engine::SinkFinding]) -> bool {
+        findings.iter().any(|f| f.sink.contains("revalidatePath"))
+    }
+
+    // ---- the #241 flip, on a name the pack declares BOTH bare and scoped ----
+    //
+    // `revalidatePath` is a bare sink in the pack (`JS_SINK_NAMES`) and a
+    // package-scoped row for `next/cache`. The four bodies below differ only in
+    // what the call site's origin resolves to, so the fact layer is the only
+    // thing that can tell them apart.
+    //
+    // Before the origin model, a resolved origin that merely missed the fact
+    // fell back to the bare name: every one of them fired, so scoping a pack
+    // row changed nothing and `fast-cache` (a different package with the same
+    // method name) was a false positive. Now only the two recall-safe rows fire.
+
+    /// Own origin: the fact's package. Must fire (the recall this pair keeps).
+    const REVALIDATE_OWN_ORIGIN: &str = r#"
+const { revalidatePath } = require('next/cache');
+
+function handler(req, res) {
+  return revalidatePath(req.query.path);
+}
+"#;
+
+    /// A *different* package with the same method name. The origin is known
+    /// and it is not `next/cache`: must stay silent. This is the row that
+    /// flips from firing to silent with the origin model.
+    const REVALIDATE_OTHER_ORIGIN: &str = r#"
+const { revalidatePath } = require('fast-cache');
+
+function handler(req, res) {
+  return revalidatePath(req.query.path);
+}
+"#;
+
+    /// The program's own module, reached through a relative specifier. It is
+    /// not a package, so the origin stays unknown and the bare twin still
+    /// arms: a local wrapper around the framework call must not be silenced.
+    const REVALIDATE_LOCAL_ORIGIN: &str = r#"
+const cache = require('./cache');
+
+function handler(req, res) {
+  return cache.revalidatePath(req.query.path);
+}
+"#;
+
+    /// No import at all: origin unknown, universal fact applies (recall).
+    const REVALIDATE_NO_ORIGIN: &str = r#"
+function handler(req, res) {
+  return revalidatePath(req.query.path);
+}
+"#;
+
+    #[test]
+    fn scoped_name_fires_under_its_own_package_origin() {
+        let findings = run_js(REVALIDATE_OWN_ORIGIN);
+        assert!(
+            has_revalidate_finding(&findings),
+            "next/cache's revalidatePath must fire; got {findings:?}"
+        );
+    }
+
+    #[test]
+    fn scoped_name_is_silent_under_a_different_package_origin() {
+        let findings = run_js(REVALIDATE_OTHER_ORIGIN);
+        assert!(
+            !has_revalidate_finding(&findings),
+            "a resolved origin that is not next/cache must not arm the bare twin; got {findings:?}"
+        );
+    }
+
+    #[test]
+    fn scoped_name_fires_when_the_origin_is_the_programs_own_module() {
+        let findings = run_js(REVALIDATE_LOCAL_ORIGIN);
+        assert!(
+            has_revalidate_finding(&findings),
+            "a relative import is not a package: unknown origin keeps the bare twin; got {findings:?}"
+        );
+    }
+
+    #[test]
+    fn scoped_name_fires_when_no_origin_resolves() {
+        let findings = run_js(REVALIDATE_NO_ORIGIN);
+        assert!(
+            has_revalidate_finding(&findings),
+            "unknown origin keeps the recall-safe fallback; got {findings:?}"
+        );
+    }
+
     #[test]
     fn scoped_sink_fires_with_prisma_import_origin() {
         let findings = run(PRISMA_POSITIVE);
