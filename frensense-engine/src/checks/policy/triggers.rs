@@ -60,7 +60,10 @@ pub(super) fn package_origin_matches(
     let written = written.replace("::", ".");
     imports.iter().any(|(local, import)| {
         import.package == package
-            && (written == *local || written.starts_with(&format!("{local}.")))
+            && (written == *local
+                || written
+                    .strip_prefix(local.as_str())
+                    .is_some_and(|rest| rest.starts_with('.')))
     })
 }
 

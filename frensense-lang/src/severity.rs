@@ -672,11 +672,84 @@ pub fn policy_violation_detail(params: &[(&'static str, String)]) -> Option<Stri
     if let Some(target) = get("policy_target") {
         out.push_str(&format!(" (\"{target}\")"));
     }
-    match get("policy_unmet") {
-        Some(unmet) => out.push_str(&format!(": {unmet}.")),
-        None => out.push('.'),
+    let unmet = unmet_requirements(params);
+    if unmet.is_empty() {
+        out.push('.');
+    } else {
+        out.push_str(&format!(": {}.", unmet.join("; ")));
     }
     Some(out)
+}
+
+/// One sentence per unmet-requirement record, in the order the engine
+/// recorded them. The engine opens a record with `policy_unmet` and attaches
+/// `policy_arg` / `policy_value` / `policy_expected` to it; the English lives
+/// here, because prose in `frensense-engine` is the debt its purity ratchet
+/// exists to stop.
+fn unmet_requirements(params: &[(&'static str, String)]) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut kind: Option<&str> = None;
+    let mut arg = "";
+    let mut value = "";
+    let mut expected = "";
+    for (key, v) in params {
+        match *key {
+            "policy_unmet" => {
+                if let Some(kind) = kind {
+                    out.push(requirement_sentence(kind, arg, value, expected));
+                }
+                kind = Some(v.as_str());
+                arg = "";
+                value = "";
+                expected = "";
+            }
+            "policy_arg" => arg = v.as_str(),
+            "policy_value" => value = v.as_str(),
+            "policy_expected" => expected = v.as_str(),
+            _ => {}
+        }
+    }
+    if let Some(kind) = kind {
+        out.push(requirement_sentence(kind, arg, value, expected));
+    }
+    out
+}
+
+/// The sentence for one unmet-requirement kind.
+fn requirement_sentence(kind: &str, arg: &str, value: &str, expected: &str) -> String {
+    match kind {
+        "named_arg_missing" => format!("`{arg}` is not set"),
+        "named_arg_value" => format!("`{arg}={value}` is not {}", value_list(expected)),
+        "named_arg_unprovable" => {
+            format!("`{arg}` does not provably carry {}", value_list(expected))
+        }
+        "banned_arg_value" => format!("`{arg}={value}` is one of {}", value_list(expected)),
+        "guard_call" => format!("`{arg}` does not run before the call"),
+        "require_call" => format!("none of {} runs before the call", value_list(arg)),
+        "not_call" => format!("`{arg}` is present in the same scope"),
+        "range_check" => {
+            format!("no comparison against a literal bound ({arg}) guards the arguments")
+        }
+        "banned_arg_literal" => format!("argument {arg} is one of {}", value_list(expected)),
+        "required_arg_literal" => {
+            format!("argument {arg} is not one of {}", value_list(expected))
+        }
+        "arg_key" => format!(
+            "the argument carries none of the object keys {}",
+            value_list(expected)
+        ),
+        other => format!("the `{other}` requirement is unmet"),
+    }
+}
+
+/// A `,`-joined engine value list as a readable, backticked list.
+fn value_list(joined: &str) -> String {
+    joined
+        .split(',')
+        .filter(|v| !v.is_empty())
+        .map(|v| format!("`{v}`"))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// Fallback observation for a checker rule no template covers: the rule id,

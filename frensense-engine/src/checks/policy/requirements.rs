@@ -122,78 +122,107 @@ pub(super) fn requirement_holds(
     }
 }
 
-/// Describe the requirement a trigger site failed, for the finding's
-/// observation.
+/// Push the evidence for one unmet requirement as structured parameters.
 ///
+/// The engine records *what* failed - a requirement kind, the argument, the
+/// offending literal, the values the policy expects - and
+/// `frensense_lang::severity::policy_violation_detail` renders the sentence.
 /// A policy finding used to carry only `finding_kind=policy`, so a report
-/// could say a rule fired without saying which call or which argument it
-/// reacted to (#243). The named-argument forms name the flag the caller
-/// omitted or contradicted (`secure` unset, `secure=false`) - exactly the
-/// defect those policies exist to catch - and every other form names the
-/// enforcement that was missing.
+/// said a rule fired without saying which call or argument it reacted to
+/// (#243); composing that prose here would put wording back in the engine,
+/// which is exactly the debt `purity-ratchet.py` exists to stop.
 ///
-/// Purely descriptive: the requirements were already evaluated by
-/// [`requirement_holds`], and a requirement that holds never reaches here.
-pub(super) fn requirement_violation(
+/// One record per unmet requirement: `policy_unmet` opens it, and
+/// `policy_arg` / `policy_value` / `policy_expected` belong to the record
+/// that precedes them, so the consumer groups them in order. The requirements
+/// were already evaluated by [`requirement_holds`]; one that holds never
+/// reaches here.
+pub(super) fn requirement_evidence(
     req: &PolicyRequirement,
     ir: &FunctionIR,
     args: &[Operand],
     arg_names: &[String],
     val_info: &crate::analysis::value::ValueInfo,
-) -> String {
+    out: &mut Vec<(&'static str, String)>,
+) {
     match req {
         PolicyRequirement::RequireNamedArgLiteral { name, values } => {
+            let expected = values.join(",");
             match named_arg_literal(name, args, arg_names, ir, val_info) {
-                Some(Some(v)) => format!("`{name}={v}` is not {}", list(values)),
-                Some(None) => format!("`{name}` does not provably carry {}", list(values)),
-                None => format!("`{name}` is not set"),
+                Some(Some(v)) => evidence(out, "named_arg_value", name.clone(), Some(v), expected),
+                Some(None) => evidence(out, "named_arg_unprovable", name.clone(), None, expected),
+                None => evidence(out, "named_arg_missing", name.clone(), None, expected),
             }
         }
         PolicyRequirement::BannedNamedArgLiteral { name, values } => {
-            match named_arg_literal(name, args, arg_names, ir, val_info) {
-                Some(Some(v)) => format!("`{name}={v}` is one of {}", list(values)),
-                _ => format!("`{name}` carries one of {}", list(values)),
-            }
+            let found = match named_arg_literal(name, args, arg_names, ir, val_info) {
+                Some(Some(v)) => Some(v),
+                _ => None,
+            };
+            evidence(
+                out,
+                "banned_arg_value",
+                name.clone(),
+                found,
+                values.join(","),
+            );
         }
-        PolicyRequirement::GuardCall { call } => format!("`{call}` does not run before the call"),
+        PolicyRequirement::GuardCall { call } => {
+            evidence(out, "guard_call", call.clone(), None, String::new());
+        }
         PolicyRequirement::RequireCall { any_of } => {
-            format!("none of {} runs before the call", list(any_of))
+            evidence(out, "require_call", any_of.join(","), None, String::new());
         }
-        PolicyRequirement::NotCall { call } => format!("`{call}` is present in the same scope"),
-        PolicyRequirement::RangeCheck { ops } => format!(
-            "no comparison against a literal bound ({}) guards the arguments",
-            ops.join(" ")
+        PolicyRequirement::NotCall { call } => {
+            evidence(out, "not_call", call.clone(), None, String::new());
+        }
+        PolicyRequirement::RangeCheck { ops } => {
+            evidence(out, "range_check", ops.join(" "), None, String::new());
+        }
+        PolicyRequirement::BannedArgLiteral { slot, values } => evidence(
+            out,
+            "banned_arg_literal",
+            (slot + 1).to_string(),
+            None,
+            values.join(","),
         ),
-        PolicyRequirement::BannedArgLiteral { slot, values } => {
-            format!("argument {} is one of {}", slot + 1, list(values))
-        }
-        PolicyRequirement::RequiredArgLiteral { slot, values } => {
-            format!("argument {} is not one of {}", slot + 1, list(values))
-        }
+        PolicyRequirement::RequiredArgLiteral { slot, values } => evidence(
+            out,
+            "required_arg_literal",
+            (slot + 1).to_string(),
+            None,
+            values.join(","),
+        ),
         PolicyRequirement::RequireArgKey { keys, .. } => {
-            format!(
-                "the argument carries none of the object keys {}",
-                list(keys)
-            )
+            evidence(out, "arg_key", String::new(), None, keys.join(","));
         }
     }
 }
 
-/// `values` as a readable, backticked list.
-fn list(values: &[String]) -> String {
-    values
-        .iter()
-        .map(|v| format!("`{v}`"))
-        .collect::<Vec<_>>()
-        .join(", ")
+/// Append one evidence record to `out`.
+fn evidence(
+    out: &mut Vec<(&'static str, String)>,
+    kind: &'static str,
+    arg: String,
+    value: Option<String>,
+    expected: String,
+) {
+    out.push(("policy_unmet", kind.to_string()));
+    out.push(("policy_arg", arg));
+    if let Some(value) = value {
+        out.push(("policy_value", value));
+    }
+    if !expected.is_empty() {
+        out.push(("policy_expected", expected));
+    }
 }
 
 /// The literal value of the keyword argument `name`.
 ///
 /// Outer `None` = the caller never sets the argument; `Some(None)` = present
 /// with a value the engine cannot resolve to a literal. Both
-/// [`requirement_holds`] and [`requirement_violation`] read the argument
-/// through here so the verdict and the description can never disagree about
+/// [`requirement_holds`] and [`requirement_evidence`] read the argument
+/// through here so the verdict and the evidence can never disagree about
 /// whether the flag was set.
 fn named_arg_literal(
     name: &str,

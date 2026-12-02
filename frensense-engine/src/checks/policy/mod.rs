@@ -31,7 +31,7 @@ use crate::graph::module::PackageImport;
 use crate::ir::control::{self, DomSets};
 use crate::ir::function::{FunctionIR, Operand};
 
-use self::requirements::{requirement_holds, requirement_violation};
+use self::requirements::{requirement_evidence, requirement_holds};
 use self::triggers::trigger_sites;
 
 pub use self::requirements::guard_dominates_trigger_call;
@@ -238,32 +238,32 @@ pub(crate) fn check_program_scoped(
                 // the call site itself is the vulnerability (the negative
                 // avoids the call, not a guard shape around it).
                 //
-                // Every failed requirement is named, not just the first, so
-                // the observation can say which flag the call got wrong
-                // instead of stopping at `finding_kind=policy` (#243).
-                // Describing is pure, so evaluation no longer needs to
-                // short-circuit.
-                let unmet: Vec<String> = policy
-                    .require
-                    .iter()
-                    .filter(|req| {
-                        !requirement_holds(
-                            req,
-                            ir,
-                            bid,
-                            idx,
-                            doms,
-                            &val_info,
-                            args,
-                            arg_names,
-                            segs,
-                            &module_segs,
-                            policy.scope,
-                        )
-                    })
-                    .map(|req| requirement_violation(req, ir, args, arg_names, &val_info))
-                    .collect();
-                if policy.require.is_empty() || !unmet.is_empty() {
+                // Every failed requirement contributes its evidence, not just
+                // the first, so the report can say which flag the call got
+                // wrong instead of stopping at `finding_kind=policy` (#243).
+                // Recording evidence is pure, so evaluation no longer needs
+                // to short-circuit.
+                let mut evidence: Vec<(&'static str, String)> = Vec::new();
+                for req in &policy.require {
+                    let holds = requirement_holds(
+                        req,
+                        ir,
+                        bid,
+                        idx,
+                        doms,
+                        &val_info,
+                        args,
+                        arg_names,
+                        segs,
+                        &module_segs,
+                        policy.scope,
+                    );
+                    if !holds {
+                        requirement_evidence(req, ir, args, arg_names, &val_info, &mut evidence);
+                    }
+                }
+                let satisfied = !policy.require.is_empty() && evidence.is_empty();
+                if !satisfied {
                     findings.push(CheckerFinding {
                         function: ir.name.clone(),
                         rule: policy.rule.clone(),
@@ -273,7 +273,7 @@ pub(crate) fn check_program_scoped(
                             args,
                             ir,
                             &val_info,
-                            unmet,
+                            evidence,
                             policy.cwe(),
                         ),
                         span,
@@ -293,13 +293,14 @@ pub(crate) fn check_program_scoped(
 /// it. Everything else names what the finding is *about*, so no surface has
 /// to read `finding_kind=policy` and stop there: the callee as the source
 /// spelled it (`response.set_cookie`), the literal target the call names
-/// (`"sid"`), the requirements the call failed, and the rule's CWE.
+/// (`"sid"`), the evidence record of each failed requirement, and the rule's
+/// CWE. The wording is the consumer's (`frensense-lang`).
 fn policy_finding_params(
     callee: &str,
     args: &[Operand],
     ir: &FunctionIR,
     val_info: &crate::analysis::value::ValueInfo,
-    unmet: Vec<String>,
+    evidence: Vec<(&'static str, String)>,
     cwe: Option<&'static str>,
 ) -> Vec<(&'static str, String)> {
     let mut params = vec![
@@ -315,9 +316,7 @@ fn policy_finding_params(
     {
         params.push(("policy_target", target));
     }
-    if !unmet.is_empty() {
-        params.push(("policy_unmet", unmet.join("; ")));
-    }
+    params.extend(evidence);
     if let Some(cwe) = cwe {
         params.push(("cwe", cwe.to_string()));
     }

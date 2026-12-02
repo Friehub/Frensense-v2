@@ -16,7 +16,9 @@ fn policy_params_render_as_the_trigger_and_its_failed_requirement() {
         ("finding_kind", "policy".to_string()),
         ("policy_call", "response.set_cookie".to_string()),
         ("policy_target", "sid".to_string()),
-        ("policy_unmet", "`secure` is not set".to_string()),
+        ("policy_unmet", "named_arg_missing".to_string()),
+        ("policy_arg", "secure".to_string()),
+        ("policy_expected", "true".to_string()),
     ];
     assert_eq!(
         policy_violation_detail(&params).as_deref(),

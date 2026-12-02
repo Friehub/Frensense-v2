@@ -83,21 +83,28 @@ fn names_the_call_the_target_and_the_missing_flag() {
         "the cookie the call sets must be named: {:?}",
         f.params
     );
-    let unmet = param(f, "policy_unmet").expect("the failed requirement must be named");
-    assert!(
-        unmet.contains("`secure`") && unmet.contains("not set"),
-        "the missing flag must be named: {unmet}"
+    assert_eq!(
+        param(f, "policy_unmet"),
+        Some("named_arg_missing"),
+        "the failed requirement kind must be recorded: {:?}",
+        f.params
     );
+    assert_eq!(param(f, "policy_arg"), Some("secure"));
+    assert_eq!(param(f, "policy_expected"), Some("true"));
 }
 
 #[test]
 fn names_the_value_that_contradicts_the_requirement() {
     let hits = findings(WRONG_SECURE);
     assert_eq!(hits.len(), 1, "{hits:#?}");
-    let unmet = param(&hits[0], "policy_unmet").expect("the failed requirement must be named");
-    assert!(
-        unmet.contains("`secure=False`"),
-        "the offending value must be named: {unmet}"
+    let f = &hits[0];
+    assert_eq!(param(f, "policy_unmet"), Some("named_arg_value"));
+    assert_eq!(param(f, "policy_arg"), Some("secure"));
+    assert_eq!(
+        param(f, "policy_value"),
+        Some("False"),
+        "the offending value must be recorded: {:?}",
+        f.params
     );
 }
 
