@@ -378,6 +378,27 @@ mod tier_tests {
         );
     }
 
+    /// Every shipped policy owns its CWE through a rule card (#243).
+    ///
+    /// A policy's class is rule identity, not report-time guesswork: the
+    /// card registry is where a rule's id, title and CWE live, and the
+    /// scanner stamps the card's CWE onto the finding. A policy added
+    /// without a card would report with no CWE at all, so this fails before
+    /// the pack can ship it.
+    #[test]
+    fn every_policy_has_a_rule_card_with_a_cwe() {
+        for p in all_vocab().into_iter().flat_map(|v| v.policies.iter()) {
+            let card = frensense_lang::rule_card::checker_card(p.rule)
+                .unwrap_or_else(|| panic!("policy `{}` has no rule card", p.rule));
+            assert!(
+                card.cwe.first().is_some(),
+                "policy `{}` card `{}` names no CWE",
+                p.rule,
+                card.id
+            );
+        }
+    }
+
     /// Every policy declares a tier.
     #[test]
     fn policy_declarations_have_expected_tiers() {

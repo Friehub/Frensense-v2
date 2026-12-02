@@ -16,17 +16,17 @@ use crate::{default_pack_entries, store_hints};
 /// tests and by `--out`.
 pub fn build_default_bundle() -> Vec<u8> {
     let payload = BundlePayload::new(
-        Vec::new(),               // patterns
-        default_pack_entries(),   // learned_facts
-        Vec::new(),               // policy_pack (authored policies)
-        Vec::new(),               // sanitizer_scopes
-        default_policy_meta(),    // policy_meta: declared tiers (#243)
-        Vec::new(),               // sanitizer_args
-        store_hints::scopes(),    // sink_base_kinds
+        Vec::new(),             // patterns
+        default_pack_entries(), // learned_facts
+        Vec::new(),             // policy_pack (authored policies)
+        Vec::new(),             // sanitizer_scopes
+        default_policy_meta(),  // policy_meta: declared tiers (#243)
+        Vec::new(),             // sanitizer_args
+        store_hints::scopes(),  // sink_base_kinds
         // A bare or dotted pack sink carries its role in the entry itself
         // (`LanguageSink`); a package-scoped one installs from a slots entry,
         // which has no role field, so its role and label ride here (#237).
-        default_sink_roles(),     // sink_roles
+        default_sink_roles(), // sink_roles
     );
     write_bundle(&payload, 0).unwrap_or_else(|e| panic!("default pack serialization failed: {e}"))
 }
