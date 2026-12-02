@@ -5,6 +5,9 @@
 use crate::Severity;
 use std::path::PathBuf;
 
+mod rule_config;
+pub use rule_config::read_rule_config;
+
 /// CLI options for the deterministic dataflow compiler scan.
 ///
 /// `#[non_exhaustive]`: an evolving options DTO. New flags (e.g. `explain` in
@@ -24,6 +27,9 @@ pub struct CliOptions {
     /// Minimum severity floor: critical, high, medium, warning, low, info.
     /// Default: warning.
     pub severity_filter: Option<Severity>,
+    /// Whether `--severity` was explicitly supplied. Used to keep the default
+    /// warning floor from hiding low-severity hygiene findings.
+    pub(crate) severity_explicit: bool,
     /// Language filter (e.g., rust, go, typescript, javascript, python, c).
     pub language_filter: Option<String>,
     /// .frc bundle providing learned facts and advisory patterns.
@@ -49,8 +55,10 @@ pub struct CliOptions {
     /// Precision profile: default (stable), recommended (stable + beta),
     /// or strict (all tiers, including hygiene and experimental).
     pub profile: crate::Profile,
-    /// Report code hygiene rules (e.g. function complexity) under any profile.
+    /// Output only code health and hygiene findings (e.g. function complexity).
     pub enable_hygiene: bool,
+    /// Output only repository/corpus policy findings.
+    pub enable_policy: bool,
     /// Maximum cyclomatic complexity ceiling before emitting function_complexity.
     pub max_complexity: Option<usize>,
     /// Exit with code 2 if the scan was incomplete, degraded, or had errors.
@@ -75,6 +83,26 @@ pub struct CliOptions {
     pub no_default_excludes: bool,
 }
 
+impl CliOptions {
+    pub(crate) fn hygiene_severity_filter(&self) -> Option<Severity> {
+        if !self.severity_explicit
+            && (self.enable_hygiene || self.profile == crate::Profile::Strict)
+        {
+            Some(Severity::Info)
+        } else {
+            self.severity_filter
+        }
+    }
+
+    pub(crate) fn policy_severity_filter(&self) -> Option<Severity> {
+        if self.enable_policy && !self.severity_explicit {
+            Some(Severity::Info)
+        } else {
+            self.severity_filter
+        }
+    }
+}
+
 /// Parse CLI arguments into structured scan options.
 pub fn parse_options(args: &[String]) -> std::result::Result<CliOptions, String> {
     let mut options = CliOptions {
@@ -83,6 +111,7 @@ pub fn parse_options(args: &[String]) -> std::result::Result<CliOptions, String>
         output_path: None,
         is_strict: false,
         severity_filter: Some(Severity::Warning),
+        severity_explicit: false,
         language_filter: None,
         corpus_bundle_path: None,
         emit_baseline_path: None,
@@ -94,6 +123,7 @@ pub fn parse_options(args: &[String]) -> std::result::Result<CliOptions, String>
         show_flows: false,
         profile: crate::Profile::Default,
         enable_hygiene: false,
+        enable_policy: false,
         max_complexity: None,
         fail_on_incomplete: false,
         profile_output: None,
@@ -187,6 +217,7 @@ pub fn parse_options(args: &[String]) -> std::result::Result<CliOptions, String>
             }
             "--show-flows" => options.show_flows = true,
             "--hygiene" => options.enable_hygiene = true,
+            "--policy" => options.enable_policy = true,
             "--max-complexity" => {
                 let val = args
                     .get(i + 1)
@@ -224,6 +255,7 @@ pub fn parse_options(args: &[String]) -> std::result::Result<CliOptions, String>
                     .get(i + 1)
                     .ok_or_else(|| format!("missing value for {arg}"))?;
                 options.severity_filter = Some(crate::policy::severity_from_label(level)?);
+                options.severity_explicit = true;
                 i += 1;
             }
             "-l" | "--lang" | "--language" => {
@@ -274,6 +306,9 @@ pub fn parse_options(args: &[String]) -> std::result::Result<CliOptions, String>
     if options.paths.is_empty() {
         options.paths.push(PathBuf::from("."));
     }
+    if options.enable_hygiene && options.enable_policy {
+        return Err("--hygiene and --policy are mutually exclusive output modes".to_string());
+    }
 
     // Project rule config: `[rules] disable = [...]` / `only = [...]`.
     // An explicit `--config` must exist; the implicit `.frensense.toml` is
@@ -298,52 +333,6 @@ pub fn parse_options(args: &[String]) -> std::result::Result<CliOptions, String>
     Ok(options)
 }
 
-/// Read the `[rules]` section of a project config file.
-///
-/// Deliberately a small, dependency-free reader: the file is a list of rule
-/// ids, and a full TOML parser adds a dependency for one section. Accepts
-/// both `disable = ["a", "b"]` and a bare comma-separated value.
-pub fn read_rule_config(
-    path: &std::path::Path,
-) -> std::result::Result<(Vec<String>, Vec<String>), String> {
-    let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
-    let mut in_rules = false;
-    let mut disable = Vec::new();
-    let mut only = Vec::new();
-    for line in text.lines() {
-        let line = line.split('#').next().unwrap_or("").trim();
-        if line.is_empty() {
-            continue;
-        }
-        if line.starts_with('[') {
-            in_rules = line.trim_matches(['[', ']', ' '].as_slice()) == "rules";
-            continue;
-        }
-        if !in_rules {
-            continue;
-        }
-        let Some((key, value)) = line.split_once('=') else {
-            continue;
-        };
-        let target = match key.trim() {
-            "disable" => &mut disable,
-            "only" => &mut only,
-            _ => continue,
-        };
-        let value = value.trim().trim_matches(['[', ']'].as_slice());
-        for id in value
-            .split(',')
-            .map(str::trim)
-            .map(|s| s.trim_matches(['"', '\''].as_slice()))
-        {
-            if !id.is_empty() && !target.iter().any(|x: &String| x == id) {
-                target.push(id.to_string());
-            }
-        }
-    }
-    Ok((disable, only))
-}
-
 /// All positional input paths: extracted from parsed options.
 #[must_use]
 pub fn get_input_paths(args: &[String]) -> Vec<PathBuf> {
@@ -353,243 +342,5 @@ pub fn get_input_paths(args: &[String]) -> Vec<PathBuf> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn to_args(strs: &[&str]) -> Vec<String> {
-        std::iter::once("frensense".to_string())
-            .chain(strs.iter().map(|s| s.to_string()))
-            .collect()
-    }
-
-    #[test]
-    fn defaults_and_single_positional() {
-        let opts = parse_options(&to_args(&["Cargo.toml"])).expect("parse");
-        assert_eq!(opts.format, "text");
-        assert_eq!(opts.severity_filter, Some(Severity::Warning));
-        assert!(opts.output_path.is_none());
-        assert!(!opts.is_strict);
-        assert_eq!(opts.paths.len(), 1);
-        assert!(opts.paths[0].ends_with("Cargo.toml"));
-    }
-
-    #[test]
-    fn format_flags_work() {
-        let opts = parse_options(&to_args(&["--json"])).expect("parse");
-        assert_eq!(opts.format, "json");
-
-        let opts = parse_options(&to_args(&["--sarif"])).expect("parse");
-        assert_eq!(opts.format, "sarif");
-
-        let opts = parse_options(&to_args(&["--github"])).expect("parse");
-        assert_eq!(opts.format, "github");
-
-        let opts = parse_options(&to_args(&["-f", "sarif"])).expect("parse");
-        assert_eq!(opts.format, "sarif");
-    }
-
-    #[test]
-    fn output_flag_parses() {
-        let opts = parse_options(&to_args(&["-o", "report.sarif"])).expect("parse");
-        assert_eq!(opts.output_path, Some(PathBuf::from("report.sarif")));
-
-        let opts = parse_options(&to_args(&["--output", "report.json"])).expect("parse");
-        assert_eq!(opts.output_path, Some(PathBuf::from("report.json")));
-    }
-
-    #[test]
-    fn severity_and_language_flags() {
-        let opts = parse_options(&to_args(&["-s", "critical", "-l", "typescript"])).expect("parse");
-        assert_eq!(opts.severity_filter, Some(Severity::Critical));
-        assert_eq!(opts.language_filter.as_deref(), Some("typescript"));
-
-        let opts =
-            parse_options(&to_args(&["--severity", "info", "--language", "rust"])).expect("parse");
-        assert_eq!(opts.severity_filter, Some(Severity::Info));
-        assert_eq!(opts.language_filter.as_deref(), Some("rust"));
-    }
-
-    /// `--severity` speaks the same six-label vocabulary as corpus metadata
-    /// and the MCP thresholds; `high` is not a spelling error.
-    #[test]
-    fn severity_flag_accepts_every_shared_label() {
-        let expected = [
-            ("critical", Severity::Critical),
-            ("high", Severity::Warning),
-            ("medium", Severity::Warning),
-            ("warning", Severity::Warning),
-            ("low", Severity::Info),
-            ("info", Severity::Info),
-        ];
-        for (label, tier) in expected {
-            let opts =
-                parse_options(&to_args(&["--severity", label])).expect("six-label vocabulary");
-            assert_eq!(opts.severity_filter, Some(tier), "label `{label}`");
-        }
-    }
-
-    #[test]
-    fn unknown_severity_is_rejected_with_the_accepted_labels() {
-        let err = parse_options(&to_args(&["--severity", "highish"])).expect_err("must reject");
-        assert!(err.contains("unknown severity level 'highish'"), "{err}");
-        assert!(err.contains("critical"), "{err}");
-        assert!(err.contains("info"), "{err}");
-    }
-
-    #[test]
-    fn bundle_flag_parses() {
-        let opts = parse_options(&to_args(&["-b", "bundle.frc"])).expect("parse");
-        assert_eq!(opts.corpus_bundle_path, Some(PathBuf::from("bundle.frc")));
-
-        let opts = parse_options(&to_args(&["--corpus-bundle", "bundle.frc"])).expect("parse");
-        assert_eq!(opts.corpus_bundle_path, Some(PathBuf::from("bundle.frc")));
-    }
-
-    #[test]
-    fn unknown_flag_rejected() {
-        let err = parse_options(&to_args(&["--unknown"])).expect_err("should reject");
-        assert!(err.contains("unknown flag: --unknown"));
-    }
-
-    #[test]
-    fn rule_filter_flags_parse() {
-        let opts = parse_options(&to_args(&["--disable-rule", "a", "--disable-rule", "b,c"]))
-            .expect("parse");
-        assert_eq!(opts.disable_rules, vec!["a", "b", "c"]);
-        let opts = parse_options(&to_args(&["--only", "x,y"])).expect("parse");
-        assert_eq!(opts.only_rules, vec!["x", "y"]);
-    }
-
-    #[test]
-    fn show_suppressed_flag_parses() {
-        let opts = parse_options(&to_args(&["--show-suppressed"])).expect("parse");
-        assert!(opts.show_suppressed);
-        let opts = parse_options(&to_args(&["Cargo.toml"])).expect("parse");
-        assert!(!opts.show_suppressed, "show_suppressed defaults off");
-    }
-
-    #[test]
-    fn explain_flag_parses() {
-        let opts = parse_options(&to_args(&["--explain"])).expect("parse");
-        assert!(opts.explain);
-        let opts = parse_options(&to_args(&["Cargo.toml"])).expect("parse");
-        assert!(!opts.explain);
-    }
-
-    #[test]
-    fn show_flows_flag_parses() {
-        let opts = parse_options(&to_args(&["--show-flows"])).expect("parse");
-        assert!(opts.show_flows);
-        let opts = parse_options(&to_args(&["Cargo.toml"])).expect("parse");
-        assert!(!opts.show_flows, "show_flows defaults to off");
-    }
-
-    #[test]
-    fn missing_value_rejected() {
-        let err = parse_options(&to_args(&["-o"])).expect_err("should reject");
-        assert!(err.contains("missing value for -o"));
-    }
-
-    #[test]
-    fn non_existent_path_rejected() {
-        let err = parse_options(&to_args(&["this_file_does_not_exist_at_all.xyz"]))
-            .expect_err("should reject");
-        assert!(err.contains("does not exist"));
-    }
-
-    #[test]
-    fn profile_flag_parses() {
-        let opts = parse_options(&to_args(&["Cargo.toml"])).expect("parse");
-        assert_eq!(opts.profile, crate::Profile::Default);
-
-        let opts =
-            parse_options(&to_args(&["--profile", "recommended", "Cargo.toml"])).expect("parse");
-        assert_eq!(opts.profile, crate::Profile::Recommended);
-
-        let opts = parse_options(&to_args(&["-p", "strict", "Cargo.toml"])).expect("parse");
-        assert_eq!(opts.profile, crate::Profile::Strict);
-
-        let err = parse_options(&to_args(&["--profile", "invalid", "Cargo.toml"]))
-            .expect_err("should reject");
-        assert!(err.contains("unknown profile 'invalid'"));
-    }
-
-    #[test]
-    fn hygiene_flag_parses() {
-        let opts = parse_options(&to_args(&["--hygiene"])).expect("parse");
-        assert!(opts.enable_hygiene);
-        assert_eq!(opts.max_complexity, None);
-
-        let opts = parse_options(&to_args(&["Cargo.toml"])).expect("parse");
-        assert!(!opts.enable_hygiene);
-    }
-
-    #[test]
-    fn max_complexity_flag_parses() {
-        let opts = parse_options(&to_args(&["--max-complexity", "15"])).expect("parse");
-        assert_eq!(opts.max_complexity, Some(15));
-        assert!(
-            opts.enable_hygiene,
-            "setting max-complexity should automatically enable hygiene"
-        );
-
-        let err = parse_options(&to_args(&["--max-complexity"])).expect_err("should reject");
-        assert!(err.contains("missing value for --max-complexity"));
-
-        let err = parse_options(&to_args(&["--max-complexity", "abc"])).expect_err("should reject");
-        assert!(err.contains("must be a positive integer"));
-    }
-
-    #[test]
-    fn fail_on_incomplete_flag_parses() {
-        let opts = parse_options(&to_args(&["--fail-on-incomplete"])).expect("parse");
-        assert!(opts.fail_on_incomplete);
-
-        // Must be false by default.
-        let opts = parse_options(&to_args(&["Cargo.toml"])).expect("parse");
-        assert!(!opts.fail_on_incomplete);
-    }
-
-    #[test]
-    fn trace_flag_parses() {
-        let opts = parse_options(&to_args(&["--trace"])).expect("parse");
-        assert!(opts.trace);
-
-        // Must be false by default.
-        let opts = parse_options(&to_args(&["Cargo.toml"])).expect("parse");
-        assert!(!opts.trace);
-    }
-
-    #[test]
-    fn profile_output_flag_parses() {
-        // Long form
-        let opts = parse_options(&to_args(&["--profile-output", "profile.json"])).expect("parse");
-        assert_eq!(opts.profile_output, Some(PathBuf::from("profile.json")));
-        // Short alias
-        let opts = parse_options(&to_args(&["--profile-out", "out.json"])).expect("parse");
-        assert_eq!(opts.profile_output, Some(PathBuf::from("out.json")));
-    }
-
-    #[test]
-    fn profile_flag_with_json_extension_sets_profile_output() {
-        // --profile <path.json> must route to profile_output, not precision profile.
-        let opts =
-            parse_options(&to_args(&["--profile", "timing.json", "Cargo.toml"])).expect("parse");
-        assert_eq!(opts.profile_output, Some(PathBuf::from("timing.json")));
-        // The precision profile must remain at its default.
-        assert_eq!(opts.profile, crate::Profile::Default);
-    }
-    #[test]
-    fn include_dir_and_no_default_excludes_parse() {
-        let opts = parse_options(&to_args(&[
-            "--include-dir",
-            "cache,build",
-            "--include-dir",
-            "out",
-            "--no-default-excludes",
-        ]))
-        .expect("options parse");
-        assert_eq!(opts.include_dirs, vec!["cache", "build", "out"]);
-        assert!(opts.no_default_excludes);
-    }
-}
+#[path = "options/tests.rs"]
+mod tests;

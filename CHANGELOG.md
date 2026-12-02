@@ -96,6 +96,22 @@ given - `.` for `frensense .` - under the same redaction policy, so a profile is
 
 ### Fixed
 
+- **Policy findings are now opt-in and carry evidence metadata.** `--policy`
+  outputs only repository/corpus policy findings; it excludes taint,
+  structural security, and health findings. Checker advisories carry
+  `provenance:*` tags and use a documented heuristic confidence score; taint
+  advisories retain their flow-proof confidence. Policy mode includes
+  informational findings by default; an explicit `--severity` remains the
+  requested floor.
+
+- **`--hygiene` is now a health-only mode, including low-severity findings.**
+  Hygienic checks such as `function_complexity` were previously combined with
+  vulnerability reporting and could be hidden by the default warning floor.
+  `--hygiene` now outputs only hygiene-tier findings, while the no-flag scan
+  reports the normal vulnerability tiers. `--severity` is still honored as an
+  explicit floor; without `--severity`, health mode includes low/informational
+  hygiene findings instead of applying the vulnerability warning floor.
+
 - **Files the default rules skip are now reported, and the scan is `partial`
   when they held source (#172).** The walk silently dropped `build`, `vendor`,
   `out` and `cache` directories, files over 500 KB and minified bundles, so a
