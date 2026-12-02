@@ -67,6 +67,10 @@ artifact compatibility.
   language can all be proposed, while each fact still requires bounded,
   shape-diverse evidence; a saturated fact no longer suppresses other facts
   taught by the same family.
+- Replay now indexes candidate calls to prepared families, and the joint
+  sink/sanitizer pass indexes rejected candidates by their voters. Gate trials
+  no longer walk every family for every named-call candidate or repeatedly
+  rebuild its already-published fact context.
 - The extraction pipeline is split by responsibility: the joint sink/sanitizer
   pass lives in `extract/joint.rs`, the vote map and declared-fact folding in
   `extract/votes.rs`, the call names a candidate depends on in

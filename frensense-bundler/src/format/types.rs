@@ -148,7 +148,11 @@ impl PolicyMeta {
     /// Build one metadata row. `#[non_exhaustive]` keeps a later payload free
     /// to add a field without breaking authors, so authoring goes through here.
     #[must_use]
-    pub fn new(rule: impl Into<String>, tier: impl Into<String>, status: impl Into<String>) -> Self {
+    pub fn new(
+        rule: impl Into<String>,
+        tier: impl Into<String>,
+        status: impl Into<String>,
+    ) -> Self {
         Self {
             rule: rule.into(),
             tier: tier.into(),

@@ -271,21 +271,16 @@ pub fn extract_facts_with_declared(
             let (cands, notes) = propose_with_trace(f, f_config, f_builtin);
             (cands, notes, shape::family_cell(f))
         });
-    // Diversity quota: a family beyond the cap for its shape cell (or for its
-    // class in this language) is a duplicate witness. It keeps its baseline
-    // evidence and appears in the learn report, but it does not vote.
-    let cells: Vec<shape::Cell> = proposals.iter().map(|(_, _, cell)| cell.clone()).collect();
-    let quota = shape::quota_exclusions(families, &cells);
     for (f, (cands, notes, cell)) in families.iter().zip(proposals) {
         family_notes.insert(f.id.clone(), notes);
-        if let Some(reason) = quota.get(&f.id) {
-            if let Some(entry) = family_notes.get_mut(&f.id) {
-                entry.push(format!("quota: {reason}; this family does not vote"));
-            }
-            continue;
-        }
         for c in cands {
             let key = vote_key(&c);
+            if let Err(reason) = votes::record_vote(&mut votes, &key, &c, &f.id, &cell.id) {
+                if let Some(entry) = family_notes.get_mut(&f.id) {
+                    entry.push(format!("candidate quota: {key}: {reason}"));
+                }
+                continue;
+            }
 
             // Collect the enforcement helpers for a possible guard union.
             if let Candidate::Check {
@@ -298,18 +293,10 @@ pub fn extract_facts_with_declared(
                     .or_default()
                     .insert(guard.clone());
             }
-            let entry = votes
-                .entry(key)
-                .or_insert_with(|| (c, 0, Vec::new(), std::collections::BTreeSet::new()));
-            entry.1 += 1;
-            if !entry.2.contains(&f.id) {
-                entry.2.push(f.id.clone());
-            }
-            entry.3.insert(cell.id.clone());
         }
     }
 
-    votes::add_declared(families, declared, &mut votes);
+    votes::add_declared(families, declared, &mut votes, &mut family_notes);
 
     // Guard-union consolidation: several families can propose the same
     // check fact with DIFFERENT enforcement helpers (each learned from its
@@ -326,7 +313,7 @@ pub fn extract_facts_with_declared(
         let Some(entry) = votes.get_mut(key) else {
             continue;
         };
-        let Some((rule, call, message, package)) = (match &entry.0 {
+        let Some((rule, call, message, package)) = (match &entry.candidate {
             // A range-check modality cannot merge with the guard
             // disjunction (require lists are conjunctive): keep the
             // legacy fact intact.
@@ -342,7 +329,7 @@ pub fn extract_facts_with_declared(
         }) else {
             continue;
         };
-        entry.0 = Candidate::Policy {
+        entry.candidate = Candidate::Policy {
             rule,
             call,
             message,
@@ -382,6 +369,8 @@ pub fn extract_facts_with_declared(
     .into_iter()
     .flatten()
     .collect();
+    let family_scope =
+        scope::FamilyScopeIndex::new(prepared.iter().map(|p| (p.id.as_str(), &p.calls)));
 
     // Baseline per family under its own language tables: both alert flags,
     // not just the boolean verdict, so every report line can say whether
@@ -409,6 +398,16 @@ pub fn extract_facts_with_declared(
         cache.put(key, flags);
         baseline_flags.insert(p.id.clone(), flags);
     }
+    let mut effective_flags: FxHashMap<String, (bool, bool)> = prepared
+        .iter()
+        .map(|p| {
+            (
+                p.id.clone(),
+                baseline_flags.get(&p.id).copied().unwrap_or((false, false)),
+            )
+        })
+        .collect();
+    let mut effective_facts: FxHashMap<String, FactTable> = FxHashMap::default();
     let baselines: Vec<(String, Baseline)> = prepared
         .iter()
         .map(|p| {
@@ -454,7 +453,15 @@ pub fn extract_facts_with_declared(
         std::collections::BTreeSet<String>,
     )> = votes
         .into_iter()
-        .map(|(key, (cand, support, fams, cells))| (key, cand, support, fams, cells))
+        .map(|(key, entry)| {
+            (
+                key,
+                entry.candidate,
+                entry.support,
+                entry.families,
+                entry.cells,
+            )
+        })
         .collect();
     ordered_votes.sort_by(|a, b| {
         let tier = |key: &str| {
@@ -492,7 +499,10 @@ pub fn extract_facts_with_declared(
         let mut pending: Vec<&PreparedFamily> = Vec::new();
         let mut verdicts: Vec<(String, bool)> = Vec::new();
         for fam in fams {
-            let Some(p) = prepared.iter().find(|p| &p.id == fam) else {
+            let Some(index) = family_scope.family_index(fam) else {
+                continue;
+            };
+            let Some(p) = prepared.get(index) else {
                 continue;
             };
             match cache.get(&format!("vote|{}|{key}", p.source_hash)) {
@@ -524,6 +534,8 @@ pub fn extract_facts_with_declared(
     // Candidates already published in this pass (gate context for
     // regression baselines; see the non-voter regression check below).
     let mut published_cands: Vec<Candidate> = Vec::new();
+    let mut published_context = blake3::Hasher::new();
+    published_context.update(b"frensense-published-context-v1\0");
     // Rejected candidates, kept for the joint pass below: a family can need a
     // sink and a sanitizer together, and neither separates alone.
     let mut rejected: Vec<(String, Candidate, u32, u32, Vec<String>)> = Vec::new();
@@ -552,19 +564,22 @@ pub fn extract_facts_with_declared(
         // separating still rejects: an unvalidated fact must not publish.
         let mut any_voter_separates = false;
         let mut first_failing_voter: Option<(String, bool, bool)> = None;
-        let pub_fp = trial_cache::hash_str(&format!("{published_cands:?}"));
-        for p in &prepared {
-            let (f_config, f_builtin) = &fam_tables[&p.id];
+        let pub_fp = published_context.clone().finalize().to_hex().to_string();
+        let relevant_indices = family_scope.relevant_indices(&cand_calls, &fams);
+        let mut candidate_flags = Vec::with_capacity(relevant_indices.len());
+        for family_index in relevant_indices {
+            let Some(p) = prepared.get(family_index) else {
+                continue;
+            };
+            let Some((f_config, f_builtin)) = fam_tables.get(&p.id) else {
+                continue;
+            };
             let voted = fams.contains(&p.id);
-            let relevant =
-                voted || cand_calls.is_empty() || cand_calls.iter().any(|c| p.calls.contains(*c));
             // Voter table: the family's own tables plus the candidate, with
             // no published context. It depends only on (family, candidate),
             // so it is memoised across the pass and across builds.
             let vote_key = format!("vote|{}|{key}", p.source_hash);
-            let (vote_pos, vote_neg) = if !relevant {
-                (false, false)
-            } else if let Some(v) = cache.get(&vote_key) {
+            let (vote_pos, vote_neg) = if let Some(v) = cache.get(&vote_key) {
                 v
             } else {
                 let mut trial = f_builtin.clone();
@@ -573,11 +588,7 @@ pub fn extract_facts_with_declared(
                 cache.put(vote_key, v);
                 v
             };
-            let sep = if relevant {
-                vote_pos && !vote_neg
-            } else {
-                baseline.get(&p.id).map(|b| b.separates).unwrap_or(false)
-            };
+            let sep = vote_pos && !vote_neg;
             if voted {
                 if sep {
                     // A downstream echo separates exactly like the defect whose
@@ -608,11 +619,6 @@ pub fn extract_facts_with_declared(
                     first_failing_voter = Some((p.id.clone(), vote_pos, vote_neg));
                 }
             }
-            if !relevant {
-                // The fact cannot change this family at all: its baseline
-                // verdict holds by construction.
-                continue;
-            }
             // Effective baseline: the family's tables plus every fact
             // already published in this pass. The final bundle scans that
             // accumulated context (facts interact: a sibling family's
@@ -622,24 +628,9 @@ pub fn extract_facts_with_declared(
             // Published context only changes when a fact is published, so the
             // base verdict is memoised per (family, published set) instead of
             // being re-measured for every candidate.
-            let (base_pos, base_neg) = if published_cands.is_empty() {
-                match baseline.get(&p.id) {
-                    Some(b) => (b.positive_alerts, b.negative_alerts),
-                    None => (false, false),
-                }
-            } else {
-                let base_key = format!("base|{}|{pub_fp}", p.source_hash);
-                if let Some(v) = cache.get(&base_key) {
-                    v
-                } else {
-                    let mut base_trial = f_builtin.clone();
-                    for pc in &published_cands {
-                        apply_candidate(&mut base_trial, pc);
-                    }
-                    let v = p.alert_flags(f_config, &base_trial);
-                    cache.put(base_key, v);
-                    v
-                }
+            let Some((base_pos, base_neg)) = effective_flags.get(&p.id).copied() else {
+                reject = Some(format!("missing current gate state for family '{}'", p.id));
+                break;
             };
             // With nothing published yet the trial table IS the voter table.
             let (pos_alerts, neg_alerts) = if published_cands.is_empty() {
@@ -649,16 +640,14 @@ pub fn extract_facts_with_declared(
                 if let Some(v) = cache.get(&trial_key) {
                     v
                 } else {
-                    let mut trial = f_builtin.clone();
-                    for pc in &published_cands {
-                        apply_candidate(&mut trial, pc);
-                    }
+                    let mut trial = effective_facts.get(&p.id).unwrap_or(f_builtin).clone();
                     apply_candidate(&mut trial, &cand);
                     let v = p.alert_flags(f_config, &trial);
                     cache.put(trial_key, v);
                     v
                 }
             };
+            candidate_flags.push((p.id.clone(), (pos_alerts, neg_alerts)));
             // Negative-noise regression: applies to every relevant family,
             // voters included — no family may confirm a fact whose cost is
             // its own sibling twin turning noisy. Failed separation stays a
@@ -815,6 +804,19 @@ pub fn extract_facts_with_declared(
             &mut published_cands,
             &mut published,
         );
+        let encoded_candidate = format!("{cand:?}");
+        published_context.update(&(encoded_candidate.len() as u64).to_le_bytes());
+        published_context.update(encoded_candidate.as_bytes());
+        for (family_id, flags) in candidate_flags {
+            let Some((_, builtin)) = fam_tables.get(&family_id) else {
+                continue;
+            };
+            let effective = effective_facts
+                .entry(family_id.clone())
+                .or_insert_with(|| builtin.clone());
+            apply_candidate(effective, &cand);
+            effective_flags.insert(family_id, flags);
+        }
     }
 
     // Pass 3: joint trials.
@@ -832,7 +834,15 @@ pub fn extract_facts_with_declared(
             published_cands: &mut published_cands,
             reports: &mut candidate_reports,
         };
-        joint::joint_pass(&rejected, families, &prepared, &fam_tables, &mut out);
+        let mut state = joint::ReplayState {
+            families,
+            prepared: &prepared,
+            fam_tables: &fam_tables,
+            family_scope: &family_scope,
+            effective_facts: &mut effective_facts,
+            effective_flags: &mut effective_flags,
+        };
+        joint::joint_pass(&rejected, &mut state, &mut out);
     }
 
     emit_learn_report(
