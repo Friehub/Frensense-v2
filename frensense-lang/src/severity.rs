@@ -506,8 +506,12 @@ pub fn generic_rule_advisory(
         return (
             Severity::Warning,
             format!("Function `{function}` is too complex to review safely"),
-            format!("Excessive branching in `{function}` ({file}:{line}) hides defects and invites append-only fixes"),
-            format!("Split `{function}` into smaller functions along its independent branches; do not add new branches to it."),
+            format!(
+                "Excessive branching in `{function}` ({file}:{line}) hides defects and invites append-only fixes"
+            ),
+            format!(
+                "Split `{function}` into smaller functions along its independent branches; do not add new branches to it."
+            ),
             "health",
         );
     }
@@ -644,9 +648,44 @@ fn builtin_observation(rule: &str, params: &[(&'static str, String)]) -> Option<
     })
 }
 
+/// The call and the requirement a policy finding names, as one sentence.
+///
+/// A policy fact's authored message says why the class matters; only the
+/// finding's parameters know which call fired and what it got wrong
+/// (`set_cookie` without `secure`, a redirect target nothing validated).
+/// Rendering that here means the CLI, MCP, LSP and SARIF bodies cannot
+/// disagree about what a policy reacted to (#243).
+///
+/// `None` when the finding is not a policy finding (or a bundle predates the
+/// parameters, in which case there is nothing to name).
+#[must_use]
+pub fn policy_violation_detail(params: &[(&'static str, String)]) -> Option<String> {
+    let get = |key: &str| {
+        params
+            .iter()
+            .find(|(k, _)| *k == key)
+            .map(|(_, v)| v.as_str())
+            .filter(|v| !v.is_empty())
+    };
+    let call = get("policy_call")?;
+    let mut out = format!("Triggered by `{call}`");
+    if let Some(target) = get("policy_target") {
+        out.push_str(&format!(" (\"{target}\")"));
+    }
+    match get("policy_unmet") {
+        Some(unmet) => out.push_str(&format!(": {unmet}.")),
+        None => out.push('.'),
+    }
+    Some(out)
+}
+
 /// Fallback observation for a checker rule no template covers: the rule id,
 /// the location, and the finding's structured params, so learned bundle
 /// rule ids still render an informative body.
+///
+/// A policy finding renders [`policy_violation_detail`] instead: the raw
+/// `key=value` list would repeat the call and the failed requirement as
+/// metadata the reader has to decode.
 pub fn generic_rule_observation(
     rule: &str,
     function: &str,
@@ -654,6 +693,9 @@ pub fn generic_rule_observation(
     line: u32,
     params: &[(&'static str, String)],
 ) -> String {
+    if let Some(detail) = policy_violation_detail(params) {
+        return detail;
+    }
     let mut out = format!("{rule} violated in `{function}` at {file}:{line}");
     if !params.is_empty() {
         let kv: Vec<String> = params.iter().map(|(k, v)| format!("{k}={v}")).collect();
