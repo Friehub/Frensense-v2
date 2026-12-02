@@ -140,15 +140,28 @@ pub(crate) fn entries_for_static(v: &'static LanguageVocab) -> Vec<LearnedFactEn
         });
     }
     // Package-scoped framework sinks: package-qualified LanguageSinkSlots
-    // entries (slot data synthesized as all-args dangerous) so packets
-    // matching by lowered facts get the exact (package, call) binding.
-    for (call, package, _label, slots) in v.package_scoped_sinks {
+    // entries so packets matching by lowered facts get the exact
+    // (package, call) binding. Each row is followed by its own role/label
+    // entry: a scoped row has no universal `LanguageSink` twin to inherit a
+    // role from, so without it every scoped sink installed as `Other` and
+    // its finding lost its class.
+    for (call, package, label, slots) in v.package_scoped_sinks {
         entries.push(LearnedFactEntry::LanguageSinkSlots {
             language: language.clone(),
             call: (*call).to_string(),
             package: Some((*package).to_string()),
             dangerous_args: slots.iter().copied().collect(),
             binding_args_safe: false,
+        });
+        entries.push(LearnedFactEntry::LanguageSinkScopedRole {
+            language: language.clone(),
+            call: (*call).to_string(),
+            package: (*package).to_string(),
+            role: format!(
+                "{}:{}",
+                sink_role_name(sink_role_for_label(*label)),
+                label.slug()
+            ),
         });
     }
     for (call, slots, binding_safe) in v.sink_signatures {

@@ -434,6 +434,12 @@ pub fn fact_key(e: &LearnedFactEntry) -> (String, String) {
         LearnedFactEntry::LanguageSinkSlots { language, call, .. } => {
             ("language_sink_slots".into(), format!("{language}:{call}"))
         }
+        LearnedFactEntry::LanguageSinkScopedRole {
+            language, call, package, ..
+        } => (
+            "language_sink_scoped_role".into(),
+            format!("{language}:{package}:{call}"),
+        ),
         LearnedFactEntry::LanguageIdorSink { language, call, .. } => {
             ("language_idor_sink".into(), format!("{language}:{call}"))
         }

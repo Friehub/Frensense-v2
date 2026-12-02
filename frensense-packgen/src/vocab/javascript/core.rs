@@ -92,27 +92,13 @@ pub(super) static JS_SINK_NAMES: &[(&str, crate::role_map::SinkLabel)] = &[
     ("cp.exec", crate::role_map::SinkLabel::CommandInjection),
     ("aggregate", crate::role_map::SinkLabel::NoSqlInjection),
     ("distinct", crate::role_map::SinkLabel::NoSqlInjection),
-    ("count", crate::role_map::SinkLabel::NoSqlInjection),
     ("countDocuments", crate::role_map::SinkLabel::NoSqlInjection),
     (
         "estimatedDocumentCount",
         crate::role_map::SinkLabel::NoSqlInjection,
     ),
-    (
-        "findOneAndUpdate",
-        crate::role_map::SinkLabel::NoSqlInjection,
-    ),
-    (
-        "findOneAndDelete",
-        crate::role_map::SinkLabel::NoSqlInjection,
-    ),
-    (
-        "findOneAndReplace",
-        crate::role_map::SinkLabel::NoSqlInjection,
-    ),
     ("replaceOne", crate::role_map::SinkLabel::NoSqlInjection),
     ("bulkWrite", crate::role_map::SinkLabel::NoSqlInjection),
-    ("update", crate::role_map::SinkLabel::NoSqlInjection), // mongoose Model.update
     ("remove", crate::role_map::SinkLabel::NoSqlInjection), // mongoose Model.remove
     ("hget", crate::role_map::SinkLabel::NoSqlInjection),
     ("hset", crate::role_map::SinkLabel::NoSqlInjection),
@@ -499,6 +485,39 @@ pub(super) static JS_PACKAGE_SCOPED_SINKS: &[(&str, &str, crate::role_map::SinkL
             &[0],
         ),
         (
+            "findOneAndUpdate",
+            "mongoose",
+            crate::role_map::SinkLabel::NoSqlInjection,
+            &[0],
+        ),
+        (
+            "findOneAndDelete",
+            "mongoose",
+            crate::role_map::SinkLabel::NoSqlInjection,
+            &[0],
+        ),
+        (
+            "findOneAndReplace",
+            "mongoose",
+            crate::role_map::SinkLabel::NoSqlInjection,
+            &[0],
+        ),
+        // `count`/`update` are the generic names of the converted set: every
+        // collection, Map and queue helper carries them. Scoped like the rest
+        // of the family instead of matching any receiver.
+        (
+            "count",
+            "mongoose",
+            crate::role_map::SinkLabel::NoSqlInjection,
+            &[0],
+        ),
+        (
+            "update",
+            "mongoose",
+            crate::role_map::SinkLabel::NoSqlInjection,
+            &[0],
+        ),
+        (
             "find",
             "mongodb",
             crate::role_map::SinkLabel::NoSqlInjection,
@@ -542,6 +561,36 @@ pub(super) static JS_PACKAGE_SCOPED_SINKS: &[(&str, &str, crate::role_map::SinkL
         ),
         (
             "insertMany",
+            "mongodb",
+            crate::role_map::SinkLabel::NoSqlInjection,
+            &[0],
+        ),
+        (
+            "findOneAndUpdate",
+            "mongodb",
+            crate::role_map::SinkLabel::NoSqlInjection,
+            &[0],
+        ),
+        (
+            "findOneAndDelete",
+            "mongodb",
+            crate::role_map::SinkLabel::NoSqlInjection,
+            &[0],
+        ),
+        (
+            "findOneAndReplace",
+            "mongodb",
+            crate::role_map::SinkLabel::NoSqlInjection,
+            &[0],
+        ),
+        (
+            "count",
+            "mongodb",
+            crate::role_map::SinkLabel::NoSqlInjection,
+            &[0],
+        ),
+        (
+            "update",
             "mongodb",
             crate::role_map::SinkLabel::NoSqlInjection,
             &[0],
@@ -648,15 +697,11 @@ pub(super) static JS_SINK_SIGNATURES: &[(&str, &[usize], bool)] = &[
     ("pbkdf2", &[0], false),
     // ── IDOR-class finders: identity-payload only (see JS_IDOR_SINKS) ──
     // (`findOne({ _id: taint })` answers "which record" - an access-control
-    // concern, not an injection; the driver parameterizes values). Kept
-    // dangerous at slot 0: identity payloads are reported (Idor class),
-    // everything else on these sinks is suppressed by the engine's
-    // identity-payload emission gate.
-    ("findOneAndUpdate", &[0], false),
-    ("findOneAndDelete", &[0], false),
-    ("findOneAndReplace", &[0], false),
-    ("update", &[0], false),
-    ("count", &[0], false),
+    // concern, not an injection; the driver parameterizes values). Their
+    // dangerous slot is declared on the package-scoped row in
+    // `JS_PACKAGE_SCOPED_SINKS`, which also carries the role/label the scoped
+    // fact installs with; identity payloads are reported (Idor class) and
+    // everything else is suppressed by the engine's identity-payload gate.
 ];
 
 /// Top-level object keys that mark a query payload as an *identity*

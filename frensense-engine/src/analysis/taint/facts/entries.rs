@@ -459,6 +459,26 @@ pub enum LearnedFactEntry {
         /// Advisory text shown to the user.
         message: String,
     },
+    /// The role and label of a package-scoped sink row, in the
+    /// `<role>[:<label>]` form [`Self::LanguageSink`] uses (appended last:
+    /// bincode encodes the variant index first, so existing wire bytes keep
+    /// decoding unchanged).
+    ///
+    /// A package-scoped row has no universal `LanguageSink` twin to inherit
+    /// a role from, and its slot fact carries only the argument layout:
+    /// without this entry a scoped-only sink (`mongoose.findOneAndUpdate`)
+    /// installed as `Other`, so the finding lost its class and no
+    /// role-gated sanitizer could reach it.
+    LanguageSinkScopedRole {
+        /// Language key the entry applies to; `"*"` matches every language.
+        language: String,
+        /// Call name of the sink row being classified.
+        call: String,
+        /// Package the scoped row is declared under.
+        package: String,
+        /// Role string, `<snake_case role>[:<label slug>]`.
+        role: String,
+    },
 }
 
 impl LearnedFactEntry {
@@ -473,7 +493,7 @@ impl LearnedFactEntry {
     /// The ratchet test in `vocabulary.rs` fails if this list and
     /// `Self::wire_index` disagree, so a new variant cannot arrive
     /// silently.
-    pub(crate) const VARIANT_TAGS: [&'static str; 42] = [
+    pub(crate) const VARIANT_TAGS: [&'static str; 43] = [
         "source",
         "sink",
         "sanitizer",
@@ -516,6 +536,7 @@ impl LearnedFactEntry {
         "policy_scoped",
         "language_sink_global_only",
         "integer_overflow_unbounded_rule",
+        "language_sink_scoped_role",
     ];
 
     /// Wire index of this variant. Exhaustive on purpose: adding a variant
@@ -567,6 +588,7 @@ impl LearnedFactEntry {
             LearnedFactEntry::PolicyScoped { .. } => 39,
             LearnedFactEntry::LanguageSinkGlobalOnly { .. } => 40,
             LearnedFactEntry::IntegerOverflowUnboundedRule { .. } => 41,
+            LearnedFactEntry::LanguageSinkScopedRole { .. } => 42,
         }
     }
 }
@@ -583,6 +605,7 @@ impl LearnedFactEntry {
             LearnedFactEntry::Sink { call, .. }
             | LearnedFactEntry::LanguageSink { call, .. }
             | LearnedFactEntry::LanguageSinkSlots { call, .. }
+            | LearnedFactEntry::LanguageSinkScopedRole { call, .. }
             | LearnedFactEntry::IdorFinderSink { call, .. }
             | LearnedFactEntry::LanguageIdorSink { call, .. } => {
                 vec![call.clone()]
@@ -1055,6 +1078,7 @@ impl LearnedFactEntry {
             LearnedFactEntry::LanguageSink { .. }
             | LearnedFactEntry::LanguageSinkGlobalOnly { .. }
             | LearnedFactEntry::LanguageSinkSlots { .. }
+            | LearnedFactEntry::LanguageSinkScopedRole { .. }
             | LearnedFactEntry::LanguageIdorSink { .. }
             | LearnedFactEntry::LanguageSource { .. }
             | LearnedFactEntry::LanguageSanitizer { .. }

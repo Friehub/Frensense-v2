@@ -274,6 +274,130 @@ function handler(req, res) {
         );
     }
 
+    // ---- the rest of the Mongo finder family (#242) ----
+    //
+    // `findOneAndUpdate`/`findOneAndDelete`/`findOneAndReplace` and the two
+    // generic names `count`/`update` were the last bare Mongo verbs. Each body
+    // below is the driver shape with an identity payload, so the only thing
+    // separating armed from silent is whether the call's origin resolves to
+    // the driver that defines the query.
+
+    fn fires(findings: &[crate::analysis::taint::engine::SinkFinding], call: &str) -> bool {
+        findings.iter().any(|f| {
+            let last = f.sink.rsplit('.').next().unwrap_or(f.sink.as_str());
+            last == call && f.alert.is_some()
+        })
+    }
+
+    const FIND_ONE_AND_UPDATE_MONGOOSE: &str = r#"
+import mongoose from 'mongoose';
+
+function handler(req, res) {
+  return mongoose.findOneAndUpdate({ _id: req.query.id }, { name: 'x' });
+}
+"#;
+
+    const FIND_ONE_AND_DELETE_MONGOOSE: &str = r#"
+import mongoose from 'mongoose';
+
+function handler(req, res) {
+  return mongoose.findOneAndDelete({ _id: req.query.id });
+}
+"#;
+
+    const FIND_ONE_AND_REPLACE_MONGOOSE: &str = r#"
+import mongoose from 'mongoose';
+
+function handler(req, res) {
+  return mongoose.findOneAndReplace({ _id: req.query.id }, { name: 'x' });
+}
+"#;
+
+    /// `count` on the native driver chain: the receiver resolves through the
+    /// `mongodb` import, so the scoped fact arms.
+    const COUNT_NATIVE_MONGODB: &str = r#"
+import { MongoClient } from 'mongodb';
+
+function handler(req, res) {
+  const client = new MongoClient('mongodb://localhost');
+  return client.db('app').collection('users').count({ _id: req.query.id });
+}
+"#;
+
+    /// `update` (deprecated but still shipped) on the same chain.
+    const UPDATE_NATIVE_MONGODB: &str = r#"
+import { MongoClient } from 'mongodb';
+
+function handler(req, res) {
+  const client = new MongoClient('mongodb://localhost');
+  return client.db('app').collection('users').update({ _id: req.query.id }, { name: 'x' });
+}
+"#;
+
+    /// A local helper object carrying every converted method name. No import,
+    /// no package origin: the everyday `count`/`update` false positive this
+    /// conversion exists to close.
+    const LOCAL_HELPER_RECEIVER: &str = r#"
+function makeStore() {
+  return { count() {}, update() {}, findOneAndUpdate() {} };
+}
+
+function handler(req, res) {
+  const store = makeStore();
+  store.count({ _id: req.query.id });
+  store.update({ _id: req.query.id }, {});
+  store.findOneAndUpdate({ _id: req.query.id }, {});
+  return null;
+}
+"#;
+
+    /// lodash ships `update` as a collection helper: a resolved origin from
+    /// another package must not inherit the driver's fact.
+    const LODASH_UPDATE: &str = r#"
+import _ from 'lodash';
+
+function handler(req, res) {
+  return _.update({}, 'a.b', () => req.query.id);
+}
+"#;
+
+    #[test]
+    fn converted_single_record_verbs_fire_under_their_driver() {
+        for (src, call) in [
+            (FIND_ONE_AND_UPDATE_MONGOOSE, "findOneAndUpdate"),
+            (FIND_ONE_AND_DELETE_MONGOOSE, "findOneAndDelete"),
+            (FIND_ONE_AND_REPLACE_MONGOOSE, "findOneAndReplace"),
+            (COUNT_NATIVE_MONGODB, "count"),
+            (UPDATE_NATIVE_MONGODB, "update"),
+        ] {
+            let findings = run(src);
+            assert!(
+                fires(&findings, call),
+                "{call} under its driver must fire; got {findings:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn converted_verbs_are_silent_on_a_local_helper_receiver() {
+        let findings = run_js(LOCAL_HELPER_RECEIVER);
+        for call in ["count", "update", "findOneAndUpdate"] {
+            assert!(
+                !fires(&findings, call),
+                "a local helper's {call} must not be a sink; got {findings:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn converted_update_is_silent_on_a_resolved_other_package() {
+        let findings = run_js(LODASH_UPDATE);
+        assert!(
+            !fires(&findings, "update"),
+            "lodash's update resolves to another package and must stay silent; got {findings:?}"
+        );
+    }
+
     #[test]
     fn inferred_origin_does_not_suppress_a_bare_twin() {
         let findings = run_js(INFERRED_ORIGIN);

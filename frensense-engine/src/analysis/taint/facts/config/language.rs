@@ -56,6 +56,17 @@ fn retarget_language(entry: &LearnedFactEntry, language: &str) -> LearnedFactEnt
             dangerous_args: dangerous_args.clone(),
             binding_args_safe: *binding_args_safe,
         },
+        LearnedFactEntry::LanguageSinkScopedRole {
+            call,
+            package,
+            role,
+            ..
+        } => LearnedFactEntry::LanguageSinkScopedRole {
+            language,
+            call: call.clone(),
+            package: package.clone(),
+            role: role.clone(),
+        },
         LearnedFactEntry::LanguageIdorSink { call, keys, .. } => {
             LearnedFactEntry::LanguageIdorSink {
                 language,
@@ -231,6 +242,31 @@ fn install_language_group(
             _ => None,
         })
         .collect();
+    // Roles the same group declares for its package-scoped rows, keyed by
+    // (package, call). Pre-scanned because the slot fact installs the
+    // signature and the role entry classifies it: a scoped row has no
+    // universal twin to inherit a role from, so resolving through the
+    // universal table alone left it `Other`.
+    let scoped_roles: Vec<(
+        &str,
+        &str,
+        crate::analysis::taint::role::SinkRole,
+        Option<String>,
+    )> = group
+        .iter()
+        .filter_map(|e| match e {
+            LearnedFactEntry::LanguageSinkScopedRole {
+                call, package, role, ..
+            } => Some((
+                package.as_str(),
+                call.as_str(),
+                crate::analysis::taint::role::sink_role_from_name(role),
+                crate::analysis::taint::role::sink_label_slug_from_role_str(role)
+                    .map(String::from),
+            )),
+            _ => None,
+        })
+        .collect();
     for e in group {
         match e {
             LearnedFactEntry::LanguageSinkGlobalOnly { call, .. } => {
@@ -334,10 +370,23 @@ fn install_language_group(
                 binding_args_safe,
                 ..
             } => {
+                // The row's own role wins: a package-scoped row has no
+                // universal twin to inherit from, so resolving exclusively
+                // through `sink_signatures` installed it as `Other` and the
+                // finding reported without its class (and no role-gated
+                // sanitizer could reach it). The universal twin stays the
+                // fallback for a scoped row that narrows a bare sink.
                 let (role, label) = facts
                     .sink_signatures
                     .get(call.as_str())
                     .map(|s| (s.role, s.label.clone()))
+                    .or_else(|| {
+                        let pkg = package.as_deref()?;
+                        scoped_roles
+                            .iter()
+                            .find(|(p, c, _, _)| *p == pkg && *c == call.as_str())
+                            .map(|(_, _, role, label)| (*role, label.clone()))
+                    })
                     .unwrap_or_default();
                 let entry = SinkSignature {
                     call: call.clone(),
@@ -407,11 +456,6 @@ fn install_language_group(
                         }
                     }
                 }
-                // Role/label carry into the scoped design too: above the
-                // (role, label) lookup consulted the universal table only;
-                // package-scoped entries without a universal sibling keep
-                // the default role (Other) unless a bundle sources the same
-                // call.'s role separately.
             }
             LearnedFactEntry::LanguageIdorSink { call, keys, .. } => {
                 let last = call.rsplit('.').next().unwrap_or(call).to_string();

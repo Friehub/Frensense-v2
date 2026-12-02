@@ -84,12 +84,7 @@ fn test_verb_sink_receiver_aware() {
     // Finder verbs are package-scoped (#242): the same-named method of an
     // unrelated object is not a sink, and only the driver's origin arms it.
     assert!(!t.is_sink_call("findOne", Some("anything")));
-    assert!(t.is_sink_call_scoped(
-        "findOne",
-        None,
-        Some("mongoose"),
-        Some("ts")
-    ));
+    assert!(t.is_sink_call_scoped("findOne", None, Some("mongoose"), Some("ts")));
 }
 
 #[test]
@@ -199,14 +194,22 @@ fn signature_only_sinks_carry_spec_labels() {
     // instead of its query class, pg-promise verbs as "other" instead of
     // SQL. Every sink must resolve a real label.
     // Converted finder verbs (#242) have no universal all-args entry to
-    // inherit a role from, so their role/label come from the bundle's scoped
-    // role table; what the pack install guarantees is the (package, call)
-    // declaration and its dangerous slot.
+    // inherit a role from: the package-scoped slot fact carries its own
+    // role/label, so the installed signature is classified instead of
+    // resolving to `Other` (which left the finding without a class and
+    // unreachable by role-gated sanitizers).
     let t = seeded_tables(["ts"]).1;
-    for (call, package) in [
-        ("findByIdAndUpdate", "mongoose"),
-        ("findByIdAndDelete", "mongoose"),
-        ("destroy", "sequelize"),
+    for (call, package, label) in [
+        ("findByIdAndUpdate", "mongoose", "nosql"),
+        ("findByIdAndDelete", "mongoose", "nosql"),
+        ("findOneAndUpdate", "mongoose", "nosql"),
+        ("findOneAndDelete", "mongoose", "nosql"),
+        ("findOneAndReplace", "mongoose", "nosql"),
+        ("count", "mongoose", "nosql"),
+        ("update", "mongoose", "nosql"),
+        ("count", "mongodb", "nosql"),
+        ("update", "mongodb", "nosql"),
+        ("destroy", "sequelize", "sql"),
     ] {
         let sig = t
             .sink_signature_scoped(call, Some(package), Some("ts"))
@@ -214,6 +217,16 @@ fn signature_only_sinks_carry_spec_labels() {
         assert!(
             sig.is_dangerous(0),
             "{package}.{call} must keep slot 0 dangerous"
+        );
+        assert_eq!(
+            sig.role,
+            crate::analysis::taint::role::SinkRole::Execution,
+            "{package}.{call} must keep its own role, not the Other default"
+        );
+        assert_eq!(
+            sig.label.as_deref(),
+            Some(label),
+            "{package}.{call} must keep its own label"
         );
         assert!(
             t.sink_signature(call).is_none(),

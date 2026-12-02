@@ -21,6 +21,14 @@ artifact compatibility.
 
 ### Format
 
+- **`BUNDLE_VERSION` is now 12.** The fact vocabulary gained the trailing
+  `LanguageSinkScopedRole` variant (`language_sink_scoped_role`), which fixes
+  package-scoped sink rows installing as `Other`: a scoped row has no universal
+  `LanguageSink` twin to inherit a role from, so `mongoose.findOneAndUpdate`
+  and its siblings reported without their class and no role-gated sanitizer
+  could reach them. The variant is appended, so the payload layout is
+  unchanged and v4-v11 bundles still decode through the same readers; the
+  envelope moves because an older binary cannot decode the new variant.
 - **`BUNDLE_VERSION` is now 9.** The v9 payload adds `sanitizer_args`: the
   argument slots each learned sanitizer validates, authored per corpus family
   with `[frensense] sanitized-args:` or proven by the build (see below). Exactly like the class scope it rides in
@@ -54,6 +62,11 @@ artifact compatibility.
 
 ### Changed
 
+- Learning evidence is now capped per distinct candidate fact instead of per
+  class/language family group. Independent candidate facts from the same
+  language can all be proposed, while each fact still requires bounded,
+  shape-diverse evidence; a saturated fact no longer suppresses other facts
+  taught by the same family.
 - The extraction pipeline is split by responsibility: the joint sink/sanitizer
   pass lives in `extract/joint.rs`, the vote map and declared-fact folding in
   `extract/votes.rs`, the call names a candidate depends on in
