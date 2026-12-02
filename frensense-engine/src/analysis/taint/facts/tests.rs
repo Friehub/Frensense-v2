@@ -79,8 +79,17 @@ fn test_verb_sink_receiver_aware() {
     assert!(t.is_sink_call("get", Some("got")));
     // Arbitrary Map/receiver root: accessor, NOT a sink.
     assert!(!t.is_sink_call("get", Some("authenticatedUsers")));
-    // Non-verb sinks match by name regardless of receiver.
-    assert!(t.is_sink_call("findOne", Some("anything")));
+    // Bare non-verb sinks still match by name regardless of receiver.
+    assert!(t.is_sink_call("gql", Some("anything")));
+    // Finder verbs are package-scoped (#242): the same-named method of an
+    // unrelated object is not a sink, and only the driver's origin arms it.
+    assert!(!t.is_sink_call("findOne", Some("anything")));
+    assert!(t.is_sink_call_scoped(
+        "findOne",
+        None,
+        Some("mongoose"),
+        Some("ts")
+    ));
 }
 
 #[test]
@@ -189,16 +198,26 @@ fn signature_only_sinks_carry_spec_labels() {
     // entry, which did not exist for them): `destroy` reported as "other"
     // instead of its query class, pg-promise verbs as "other" instead of
     // SQL. Every sink must resolve a real label.
+    // Converted finder verbs (#242) have no universal all-args entry to
+    // inherit a role from, so their role/label come from the bundle's scoped
+    // role table; what the pack install guarantees is the (package, call)
+    // declaration and its dangerous slot.
     let t = seeded_tables(["ts"]).1;
-    for call in ["destroy", "findByIdAndUpdate", "findByIdAndDelete"] {
+    for (call, package) in [
+        ("findByIdAndUpdate", "mongoose"),
+        ("findByIdAndDelete", "mongoose"),
+        ("destroy", "sequelize"),
+    ] {
         let sig = t
-            .sink_signature(call)
-            .unwrap_or_else(|| panic!("{call} must be a sink"));
-        assert_eq!(
-            sig.role,
-            crate::analysis::taint::role::SinkRole::Execution,
-            "{call} must carry its NoSqlInjection label, got {:?}",
-            sig.role
+            .sink_signature_scoped(call, Some(package), Some("ts"))
+            .unwrap_or_else(|| panic!("{package}.{call} must be a sink"));
+        assert!(
+            sig.is_dangerous(0),
+            "{package}.{call} must keep slot 0 dangerous"
+        );
+        assert!(
+            t.sink_signature(call).is_none(),
+            "{call} must not keep a bare twin"
         );
     }
     for call in ["one", "none"] {
@@ -271,16 +290,31 @@ fn spec_drives_idor_vocabulary() {
         "'where' is a clause wrapper, not an identity key"
     );
 
+    // Finder verbs are package-scoped (#242), so the identity keys must ride
+    // the scoped signature the walker actually arms with.
+    assert!(
+        t.sink_signature("findOne").is_none(),
+        "findOne must not be a bare sink"
+    );
     let sig = t
-        .sink_signature("findOne")
-        .expect("findOne must have a signature");
+        .sink_signature_scoped("findOne", Some("mongoose"), Some("ts"))
+        .expect("mongoose.findOne must have a scoped signature");
     assert!(
         sig.idor_keys.contains(&"_id".to_string()),
-        "findOne signature carries the identity keys"
+        "mongoose.findOne signature carries the identity keys"
     );
     assert!(
         !sig.idor_keys.iter().any(|k| k == "where"),
-        "findOne signature must not treat 'where' as identity"
+        "mongoose.findOne signature must not treat 'where' as identity"
+    );
+    // A sibling package of the same category resolves the same fact, so the
+    // identity gate rides there too.
+    let sibling = t
+        .sink_signature_scoped("find", Some("redis"), Some("typescript"))
+        .expect("a NoSql sibling package must resolve the find fact");
+    assert!(
+        sibling.idor_keys.contains(&"_id".to_string()),
+        "the sibling-package find fact carries the identity keys"
     );
     let query = t
         .sink_signature("query")

@@ -14,6 +14,7 @@ use crate::role_map::{
 };
 use frensense_engine::analysis::taint::facts::{LearnedFactEntry, PolicyRequirement, PolicyScope};
 
+mod bare_sinks;
 mod c;
 mod go;
 mod javascript;
@@ -48,7 +49,8 @@ pub(crate) struct LanguageVocab {
     /// Package-scoped framework sinks (dotted call, package, label):
     /// facts installed under (package, call) so a call only counts as a
     /// sink when import-origin resolution names the package.
-    pub package_scoped_sinks: &'static [(&'static str, &'static str, SinkLabel)],
+    pub package_scoped_sinks:
+        &'static [(&'static str, &'static str, SinkLabel, &'static [usize])],
     pub sink_signatures: &'static [(&'static str, &'static [usize], bool)],
     pub idor_sinks: &'static [(&'static str, &'static [&'static str])],
     pub source_patterns: &'static [&'static str],
@@ -140,12 +142,12 @@ pub(crate) fn entries_for_static(v: &'static LanguageVocab) -> Vec<LearnedFactEn
     // Package-scoped framework sinks: package-qualified LanguageSinkSlots
     // entries (slot data synthesized as all-args dangerous) so packets
     // matching by lowered facts get the exact (package, call) binding.
-    for (call, package, _label) in v.package_scoped_sinks {
+    for (call, package, _label, slots) in v.package_scoped_sinks {
         entries.push(LearnedFactEntry::LanguageSinkSlots {
             language: language.clone(),
             call: (*call).to_string(),
             package: Some((*package).to_string()),
-            dangerous_args: std::collections::BTreeSet::new(),
+            dangerous_args: slots.iter().copied().collect(),
             binding_args_safe: false,
         });
     }
@@ -301,7 +303,7 @@ pub(crate) fn default_policy_meta() -> Vec<frensense_bundler::format::PolicyMeta
 pub(crate) fn default_sink_roles() -> Vec<frensense_bundler::format::SinkRoleScope> {
     let mut out: Vec<frensense_bundler::format::SinkRoleScope> = Vec::new();
     for v in all_vocab() {
-        for (call, package, label) in v.package_scoped_sinks {
+        for (call, package, label, _slots) in v.package_scoped_sinks {
             let mut scope = frensense_bundler::format::SinkRoleScope::new(
                 *call,
                 Some((*package).to_string()),

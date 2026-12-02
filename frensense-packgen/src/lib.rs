@@ -688,7 +688,23 @@ mod tests {
             // Every declared unqualified name shape owns a last-segment key
             // in the language section: role names, per-slot rules and IDOR
             // finders. Package-scoped framework sinks are keyed by
-            // `(package, call)` instead - they never arm a bare name.
+            // `(package, call)` instead - they never arm a bare name, so an
+            // IDOR finder that moved to a scoped fact (#242) no longer owns
+            // a language-section key.
+            let scoped_bare: std::collections::BTreeSet<String> = v
+                .package_scoped_sinks
+                .iter()
+                .map(|(call, _, _, _)| call.rsplit('.').next().unwrap_or(call).to_string())
+                .collect();
+            // A name that is still declared unqualified keeps its language
+            // key even when a scoped row also names it (Go's exec/query).
+            let unscoped_bare: std::collections::BTreeSet<String> = v
+                .sink_names
+                .iter()
+                .map(|(call, _)| *call)
+                .chain(v.sink_signatures.iter().map(|(call, _, _)| *call))
+                .map(|call| call.rsplit('.').next().unwrap_or(call).to_string())
+                .collect();
             let expected_sinks: std::collections::BTreeSet<String> = v
                 .sink_names
                 .iter()
@@ -696,6 +712,7 @@ mod tests {
                 .chain(v.sink_signatures.iter().map(|(call, _, _)| *call))
                 .chain(v.idor_sinks.iter().map(|(call, _)| *call))
                 .map(|call| call.rsplit('.').next().unwrap_or(call).to_string())
+                .filter(|call| unscoped_bare.contains(call) || !scoped_bare.contains(call))
                 .collect();
             let actual_sinks: std::collections::BTreeSet<String> = facts
                 .lang_sink_signatures

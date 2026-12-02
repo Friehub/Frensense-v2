@@ -57,7 +57,14 @@ static ROUTE_PATTERNS: &[&str] = &[
     "hono.get(",
 ];
 
-type PackageScopedSinkRow = (&'static str, &'static str, crate::role_map::SinkLabel);
+/// `(call, package, label, dangerous slots)`: the slots are the package's own
+/// knowledge (#242), so a scoped sink is not silently "every argument".
+type PackageScopedSinkRow = (
+    &'static str,
+    &'static str,
+    crate::role_map::SinkLabel,
+    &'static [usize],
+);
 type SinkSignatureRow = (&'static str, &'static [usize], bool);
 
 struct SharedJsVocabTables {

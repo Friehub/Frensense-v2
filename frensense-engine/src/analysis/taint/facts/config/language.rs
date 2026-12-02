@@ -421,6 +421,20 @@ fn install_language_group(
                     facts.idor_keys.insert(k.clone());
                 }
                 let owned: Vec<String> = keys.clone();
+                // Package-scoped finders (#242): `findOne`/`find`/`updateOne`
+                // are no longer declared bare, so the signature the walker
+                // arms with is the scoped one. The identity keys are a
+                // property of the call name (which payload shape answers
+                // "which record"), and `predicates` reads them off the
+                // signature it matched, so they must land there too,
+                // otherwise the scoped sink skips the IDOR shape gate and
+                // silently drops every identity payload.
+                for sig in facts.scoped_sink_signatures.values_mut() {
+                    let sig_last = sig.call.rsplit('.').next().unwrap_or(sig.call.as_str());
+                    if sig.call == *call || sig_last == last {
+                        sig.idor_keys = owned.clone();
+                    }
+                }
                 if let Some(sig) = facts.sink_signatures.get_mut(call) {
                     sig.idor_keys = owned.clone();
                 }

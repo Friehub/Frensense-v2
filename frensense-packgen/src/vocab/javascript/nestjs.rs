@@ -14,23 +14,52 @@
 use crate::role_map::SinkLabel;
 
 /// Package-scoped sinks for NestJS integrations (`call`, `package`, `label`).
-pub(super) static NESTJS_PACKAGE_SCOPED_SINKS: &[(&str, &str, SinkLabel)] = &[
-    // @nestjs/typeorm raw query execution
-    ("query", "@nestjs/typeorm", SinkLabel::SqlInjection),
+pub(super) static NESTJS_PACKAGE_SCOPED_SINKS: &[(&str, &str, SinkLabel, &[usize])] = &[
+    ("query", "@nestjs/typeorm", SinkLabel::SqlInjection, &[0]),
     (
         "createQueryBuilder",
         "@nestjs/typeorm",
         SinkLabel::SqlInjection,
+        &[0],
     ),
-    ("execute", "@nestjs/typeorm", SinkLabel::SqlInjection),
-    // @nestjs/mongoose NoSQL operations
-    ("find", "@nestjs/mongoose", SinkLabel::NoSqlInjection),
-    ("findOne", "@nestjs/mongoose", SinkLabel::NoSqlInjection),
-    ("findById", "@nestjs/mongoose", SinkLabel::NoSqlInjection),
-    ("updateOne", "@nestjs/mongoose", SinkLabel::NoSqlInjection),
-    ("updateMany", "@nestjs/mongoose", SinkLabel::NoSqlInjection),
-    ("deleteOne", "@nestjs/mongoose", SinkLabel::NoSqlInjection),
-    ("deleteMany", "@nestjs/mongoose", SinkLabel::NoSqlInjection),
+    ("execute", "@nestjs/typeorm", SinkLabel::SqlInjection, &[0]),
+    ("find", "@nestjs/mongoose", SinkLabel::NoSqlInjection, &[0]),
+    (
+        "findOne",
+        "@nestjs/mongoose",
+        SinkLabel::NoSqlInjection,
+        &[0],
+    ),
+    (
+        "findById",
+        "@nestjs/mongoose",
+        SinkLabel::NoSqlInjection,
+        &[0],
+    ),
+    (
+        "updateOne",
+        "@nestjs/mongoose",
+        SinkLabel::NoSqlInjection,
+        &[0],
+    ),
+    (
+        "updateMany",
+        "@nestjs/mongoose",
+        SinkLabel::NoSqlInjection,
+        &[0],
+    ),
+    (
+        "deleteOne",
+        "@nestjs/mongoose",
+        SinkLabel::NoSqlInjection,
+        &[0],
+    ),
+    (
+        "deleteMany",
+        "@nestjs/mongoose",
+        SinkLabel::NoSqlInjection,
+        &[0],
+    ),
 ];
 
 /// Route registration patterns for NestJS controller decorators.

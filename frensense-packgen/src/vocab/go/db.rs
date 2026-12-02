@@ -89,12 +89,33 @@ pub(crate) static GO_SINK_NAMES: &[(&str, crate::role_map::SinkLabel)] = &[
 /// their origin gives the walker the all-args slot layout for the actual
 /// `net/http` package while `db.Get` keeps the sqlx rule. `(dotted call,
 /// package, label)`.
-pub(crate) static GO_PACKAGE_SCOPED_SINKS: &[(&str, &str, crate::role_map::SinkLabel)] = &[
-    ("http.Get", "net/http", crate::role_map::SinkLabel::Ssrf),
-    ("http.Post", "net/http", crate::role_map::SinkLabel::Ssrf),
-    ("http.Head", "net/http", crate::role_map::SinkLabel::Ssrf),
-    ("http.Do", "net/http", crate::role_map::SinkLabel::Ssrf),
-];
+pub(crate) static GO_PACKAGE_SCOPED_SINKS: &[(&str, &str, crate::role_map::SinkLabel, &[usize])] =
+    &[
+        (
+            "http.Get",
+            "net/http",
+            crate::role_map::SinkLabel::Ssrf,
+            &[0],
+        ),
+        (
+            "http.Post",
+            "net/http",
+            crate::role_map::SinkLabel::Ssrf,
+            &[0],
+        ),
+        (
+            "http.Head",
+            "net/http",
+            crate::role_map::SinkLabel::Ssrf,
+            &[0],
+        ),
+        (
+            "http.Do",
+            "net/http",
+            crate::role_map::SinkLabel::Ssrf,
+            &[0],
+        ),
+    ];
 
 /// Sanitizer classification for Go.
 pub(crate) fn go_classify_sanitizer(call: &str) -> Option<crate::role_map::SanitizerKind> {

@@ -216,26 +216,6 @@ pub(super) static JS_SINK_NAMES: &[(&str, crate::role_map::SinkLabel)] = &[
         crate::role_map::SinkLabel::XssDom,
     ),
     ("vhtml", crate::role_map::SinkLabel::XssDom), // SFC template writes
-    // MongoDB / ORM
-    ("updateOne", crate::role_map::SinkLabel::NoSqlInjection),
-    ("updateMany", crate::role_map::SinkLabel::NoSqlInjection),
-    ("insertOne", crate::role_map::SinkLabel::NoSqlInjection),
-    ("insertMany", crate::role_map::SinkLabel::NoSqlInjection),
-    ("deleteOne", crate::role_map::SinkLabel::NoSqlInjection),
-    ("deleteMany", crate::role_map::SinkLabel::NoSqlInjection),
-    ("findOne", crate::role_map::SinkLabel::NoSqlInjection),
-    ("find", crate::role_map::SinkLabel::NoSqlInjection), // collection.find / mongoose find
-    ("findById", crate::role_map::SinkLabel::NoSqlInjection),
-    (
-        "findByIdAndUpdate",
-        crate::role_map::SinkLabel::NoSqlInjection,
-    ),
-    (
-        "findByIdAndDelete",
-        crate::role_map::SinkLabel::NoSqlInjection,
-    ),
-    ("findAll", crate::role_map::SinkLabel::NoSqlInjection),
-    ("destroy", crate::role_map::SinkLabel::NoSqlInjection), // sequelize Model.destroy
     // Storage Write
     ("setItem", crate::role_map::SinkLabel::StorageWrite),
     // Log Leak
@@ -443,18 +423,155 @@ pub(super) static JS_SINK_NAMES: &[(&str, crate::role_map::SinkLabel)] = &[
 /// or a receiver imported under the package); everywhere else the call
 /// name stays inert — an unrelated object with a same-named method never
 /// inherits the framework's sink semantics. `(dotted call, package, label)`.
-pub(super) static JS_PACKAGE_SCOPED_SINKS: &[(&str, &str, crate::role_map::SinkLabel)] = &[
-    (
-        "prisma.$queryRawUnsafe",
-        "@prisma/client",
-        crate::role_map::SinkLabel::SqlInjection,
-    ),
-    (
-        "prisma.$executeRawUnsafe",
-        "@prisma/client",
-        crate::role_map::SinkLabel::SqlInjection,
-    ),
-];
+pub(super) static JS_PACKAGE_SCOPED_SINKS: &[(&str, &str, crate::role_map::SinkLabel, &[usize])] =
+    &[
+        // MongoDB/ORM finder and updater verbs (#242): `find`, `findOne`,
+        // `deleteMany`, `updateOne` ... are everyday array/Map/helper names, so
+        // a bare declaration flagged unrelated receivers (`items.find`,
+        // `_.find`). Each row is the driver that defines the query semantics;
+        // `mongoose`/`mongodb` are also reachable from `@nestjs/mongoose` through
+        // the sibling-package generalisation. The identity keys that make these
+        // IDOR finders (`JS_IDOR_SINKS`) are name-keyed and ride along.
+        (
+            "find",
+            "mongoose",
+            crate::role_map::SinkLabel::NoSqlInjection,
+            &[0],
+        ),
+        (
+            "findOne",
+            "mongoose",
+            crate::role_map::SinkLabel::NoSqlInjection,
+            &[0],
+        ),
+        (
+            "findById",
+            "mongoose",
+            crate::role_map::SinkLabel::NoSqlInjection,
+            &[0],
+        ),
+        (
+            "findByIdAndUpdate",
+            "mongoose",
+            crate::role_map::SinkLabel::NoSqlInjection,
+            &[0],
+        ),
+        (
+            "findByIdAndDelete",
+            "mongoose",
+            crate::role_map::SinkLabel::NoSqlInjection,
+            &[0],
+        ),
+        (
+            "updateOne",
+            "mongoose",
+            crate::role_map::SinkLabel::NoSqlInjection,
+            &[0],
+        ),
+        (
+            "updateMany",
+            "mongoose",
+            crate::role_map::SinkLabel::NoSqlInjection,
+            &[0],
+        ),
+        (
+            "deleteOne",
+            "mongoose",
+            crate::role_map::SinkLabel::NoSqlInjection,
+            &[0],
+        ),
+        (
+            "deleteMany",
+            "mongoose",
+            crate::role_map::SinkLabel::NoSqlInjection,
+            &[0],
+        ),
+        (
+            "insertOne",
+            "mongoose",
+            crate::role_map::SinkLabel::NoSqlInjection,
+            &[0],
+        ),
+        (
+            "insertMany",
+            "mongoose",
+            crate::role_map::SinkLabel::NoSqlInjection,
+            &[0],
+        ),
+        (
+            "find",
+            "mongodb",
+            crate::role_map::SinkLabel::NoSqlInjection,
+            &[0],
+        ),
+        (
+            "findOne",
+            "mongodb",
+            crate::role_map::SinkLabel::NoSqlInjection,
+            &[0],
+        ),
+        (
+            "updateOne",
+            "mongodb",
+            crate::role_map::SinkLabel::NoSqlInjection,
+            &[0],
+        ),
+        (
+            "updateMany",
+            "mongodb",
+            crate::role_map::SinkLabel::NoSqlInjection,
+            &[0],
+        ),
+        (
+            "deleteOne",
+            "mongodb",
+            crate::role_map::SinkLabel::NoSqlInjection,
+            &[0],
+        ),
+        (
+            "deleteMany",
+            "mongodb",
+            crate::role_map::SinkLabel::NoSqlInjection,
+            &[0],
+        ),
+        (
+            "insertOne",
+            "mongodb",
+            crate::role_map::SinkLabel::NoSqlInjection,
+            &[0],
+        ),
+        (
+            "insertMany",
+            "mongodb",
+            crate::role_map::SinkLabel::NoSqlInjection,
+            &[0],
+        ),
+        // sequelize's Model API: `findAll`/`destroy` are its query entry points.
+        (
+            "findAll",
+            "sequelize",
+            crate::role_map::SinkLabel::SqlInjection,
+            &[0],
+        ),
+        (
+            "destroy",
+            "sequelize",
+            crate::role_map::SinkLabel::SqlInjection,
+            &[0],
+        ),
+        (
+            "prisma.$queryRawUnsafe",
+            "@prisma/client",
+            crate::role_map::SinkLabel::SqlInjection,
+            &[0],
+        ),
+        (
+            "prisma.$executeRawUnsafe",
+            "@prisma/client",
+            crate::role_map::SinkLabel::SqlInjection,
+            &[0],
+        ),
+    ];
 
 /// Per-slot danger facts for sinks whose argument positions carry different
 /// semantics. `(call, dangerous_slots, binding_args_safe)`.
@@ -535,20 +652,10 @@ pub(super) static JS_SINK_SIGNATURES: &[(&str, &[usize], bool)] = &[
     // dangerous at slot 0: identity payloads are reported (Idor class),
     // everything else on these sinks is suppressed by the engine's
     // identity-payload emission gate.
-    ("findOne", &[0], false),
     ("findOneAndUpdate", &[0], false),
     ("findOneAndDelete", &[0], false),
     ("findOneAndReplace", &[0], false),
-    ("findByIdAndUpdate", &[0], false),
-    ("findByIdAndDelete", &[0], false),
-    ("find", &[0], false),
-    ("findAll", &[0], false),
     ("update", &[0], false),
-    ("updateOne", &[0], false),
-    ("updateMany", &[0], false),
-    ("deleteOne", &[0], false),
-    ("deleteMany", &[0], false),
-    ("destroy", &[0], false),
     ("count", &[0], false),
 ];
 

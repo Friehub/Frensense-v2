@@ -147,22 +147,16 @@ mod idor_classification_tests {
     use rustc_hash::FxHashMap;
 
     fn run(src: &str) -> Vec<crate::analysis::taint::engine::SinkFinding> {
-        let fns = lower_source("t.ts", src, "ts").expect("lower");
-        let owned: Vec<FunctionIR> = fns.into_values().collect();
-        let mut statics: FxHashMap<String, &FunctionIR> = FxHashMap::default();
-        for ir in &owned {
-            statics.insert(ir.name.clone(), ir);
-        }
-        let mut config = TaintConfig::default();
-        config.sinks.insert("findOne".into());
-        config.sinks.insert("query".into());
+        // Finder verbs are package-scoped (#242): the bodies import their
+        // driver so a *resolved origin*, not the call name, arms the fact.
+        // The program pipeline carries that import graph, the single-file
+        // lowering path does not.
+        let files = vec![("t.ts".to_string(), src.to_string(), "ts".to_string())];
+        let (mut config, facts) = crate::analysis::taint::facts::seeded_tables(["ts"]);
         config.sources.insert("req.body".into());
         config.sources.insert("req".into());
-        let prog = ProgramSvfg::new(&statics, &config);
-        let facts = crate::analysis::taint::facts::seeded_tables(["ts"]).1;
-        let mut engine = BackwardTaintEngine::new(&prog, &config).with_fact_table(&facts);
-        engine.run();
-        engine.findings
+        let prepared = crate::scan::prepare(&files).expect("prepare");
+        crate::scan::scan_prepared(&prepared, &config, &facts).findings
     }
 
     /// `findOne({ where: { id: req.body.x } })`: `where` is a clause
@@ -172,8 +166,10 @@ mod idor_classification_tests {
     #[test]
     fn where_wrapped_clause_is_not_a_finding() {
         let src = r#"
-export function updateProfile(req: any, db: any): void {
-  db.User.findOne({ where: { id: req.body.userId } });
+import mongoose from 'mongoose';
+
+export function updateProfile(req: any): void {
+  mongoose.Model.findOne({ where: { id: req.body.userId } });
 }
 "#;
         let findings = run(src);
@@ -195,8 +191,10 @@ export function updateProfile(req: any, db: any): void {
     #[test]
     fn identity_payload_is_idor_class() {
         let src = r#"
-export function updateProfile(req: any, db: any): void {
-  db.User.findOne({ _id: req.body.userId });
+import mongoose from 'mongoose';
+
+export function updateProfile(req: any): void {
+  mongoose.Model.findOne({ _id: req.body.userId });
 }
 "#;
         let findings = run(src);
@@ -221,12 +219,14 @@ export function updateProfile(req: any, db: any): void {
     #[test]
     fn auth_guarded_identity_payload_is_suppressed() {
         let src = r#"
-export function likeReview(req: any, db: any): void {
+import mongoose from 'mongoose';
+
+export function likeReview(req: any): void {
   const user = security.authenticatedUsers.from(req);
   if (!user) {
     return;
   }
-  db.Reviews.findOne({ _id: req.body.id });
+  mongoose.Reviews.findOne({ _id: req.body.id });
 }
 "#;
         let findings = run(src);
@@ -249,9 +249,11 @@ export function likeReview(req: any, db: any): void {
     #[test]
     fn auth_call_without_guard_branch_still_reports() {
         let src = r#"
-export function updateReview(req: any, db: any): void {
+import mongoose from 'mongoose';
+
+export function updateReview(req: any): void {
   const user = security.authenticatedUsers.from(req);
-  db.Reviews.findOne({ _id: req.body.id });
+  mongoose.Reviews.findOne({ _id: req.body.id });
   if (user) {
     audit(user);
   }

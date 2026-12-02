@@ -174,11 +174,15 @@ function handler(req, res) {
     /// language classifies both as NoSQL, so the fact generalises to the
     /// driver it wraps. Without the category the origin is a *resolved
     /// different* package and the call would go silent.
+    ///
+    /// `find` is also an IDOR finder, so the payload is an identity payload
+    /// (a scalar filter is gated out by the identity-shape rule, unchanged by
+    /// the #242 conversion).
     const FIND_SIBLING_PACKAGE: &str = r#"
 const mongoose = require('mongoose');
 
 function handler(req, res) {
-  return mongoose.find(req.query.q);
+  return mongoose.find({ _id: req.query.q });
 }
 "#;
 
@@ -199,8 +203,40 @@ function handler(req, res) {
 "#;
 
     fn has_find_finding(findings: &[crate::analysis::taint::engine::SinkFinding]) -> bool {
-        findings.iter().any(|f| f.sink.contains("find"))
+        findings
+            .iter()
+            .any(|f| f.sink.contains("find") && f.alert.is_some())
     }
+
+    /// The native driver chain, no model layer: the receiver resolves through
+    /// the `mongodb` import, so the scoped fact arms.
+    const FIND_NATIVE_MONGODB: &str = r#"
+import { MongoClient } from 'mongodb';
+
+function handler(req, res) {
+  const client = new MongoClient('mongodb://localhost');
+  return client.db('app').collection('users').findOne({ _id: req.query.q });
+}
+"#;
+
+    /// A plain array's `find` is the false positive this conversion exists to
+    /// close: no import, no package origin, no sink.
+    const FIND_ARRAY_RECEIVER: &str = r#"
+function handler(req, res) {
+  const items = [{ id: 'a' }];
+  return items.find((item) => item.id === req.query.q);
+}
+"#;
+
+    /// A resolved origin that is another package: lodash's `find` is a
+    /// collection helper, not a query.
+    const FIND_LODASH: &str = r#"
+import _ from 'lodash';
+
+function handler(req, res) {
+  return _.find([], { id: req.query.q });
+}
+"#;
 
     #[test]
     fn scoped_name_fires_for_a_sibling_package_of_the_same_category() {
@@ -208,6 +244,33 @@ function handler(req, res) {
         assert!(
             has_find_finding(&findings),
             "mongoose is the driver @nestjs/mongoose wraps; the fact must generalise; got {findings:?}"
+        );
+    }
+
+    #[test]
+    fn scoped_finder_fires_with_native_mongodb_origin() {
+        let findings = run(FIND_NATIVE_MONGODB);
+        assert!(
+            has_find_finding(&findings),
+            "the native mongodb driver must arm the scoped finder; got {findings:?}"
+        );
+    }
+
+    #[test]
+    fn scoped_finder_is_silent_on_an_array_receiver() {
+        let findings = run_js(FIND_ARRAY_RECEIVER);
+        assert!(
+            !has_find_finding(&findings),
+            "Array.prototype.find must not be a sink; got {findings:?}"
+        );
+    }
+
+    #[test]
+    fn scoped_finder_is_silent_on_a_resolved_other_package() {
+        let findings = run(FIND_LODASH);
+        assert!(
+            !has_find_finding(&findings),
+            "lodash's find resolves to another package and must stay silent; got {findings:?}"
         );
     }
 
