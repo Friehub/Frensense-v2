@@ -98,39 +98,117 @@ pub(super) fn requirement_holds(
             }
         }
         PolicyRequirement::RequireNamedArgLiteral { name, values } => {
-            let Some(idx) = arg_names.iter().position(|n| n.eq_ignore_ascii_case(name)) else {
+            match named_arg_literal(name, args, arg_names, ir, val_info) {
                 // The caller never set the flag: the violation the policy
                 // exists to catch.
-                return false;
-            };
-            match args
-                .get(idx)
-                .and_then(|a| extract_literal_string(a, ir, val_info))
-            {
-                // A provable literal must be one of the required values.
-                Some(s) => values.iter().any(|v| v.eq_ignore_ascii_case(&s)),
+                None => false,
                 // Unresolvable value: literal-only proof, so not a
                 // violation. This is the conservative direction - it can
                 // miss `secure=flag`, never invent it.
-                None => true,
+                Some(None) => true,
+                // A provable literal must be one of the required values.
+                Some(Some(s)) => values.iter().any(|v| v.eq_ignore_ascii_case(&s)),
             }
         }
         PolicyRequirement::BannedNamedArgLiteral { name, values } => {
-            let Some(idx) = arg_names.iter().position(|n| n.eq_ignore_ascii_case(name)) else {
+            match named_arg_literal(name, args, arg_names, ir, val_info) {
                 // The caller never set the flag: absent is NOT a violation.
-                return true;
-            };
-            match args
-                .get(idx)
-                .and_then(|a| extract_literal_string(a, ir, val_info))
-            {
+                // An unresolvable value is not proof of one either.
+                None | Some(None) => true,
                 // A provable literal must NOT match any of the banned values.
-                Some(s) => !values.iter().any(|v| v.eq_ignore_ascii_case(&s)),
-                // Unresolvable value: literal-only proof, conservative.
-                None => true,
+                Some(Some(s)) => !values.iter().any(|v| v.eq_ignore_ascii_case(&s)),
             }
         }
     }
+}
+
+/// Describe the requirement a trigger site failed, for the finding's
+/// observation.
+///
+/// A policy finding used to carry only `finding_kind=policy`, so a report
+/// could say a rule fired without saying which call or which argument it
+/// reacted to (#243). The named-argument forms name the flag the caller
+/// omitted or contradicted (`secure` unset, `secure=false`) - exactly the
+/// defect those policies exist to catch - and every other form names the
+/// enforcement that was missing.
+///
+/// Purely descriptive: the requirements were already evaluated by
+/// [`requirement_holds`], and a requirement that holds never reaches here.
+pub(super) fn requirement_violation(
+    req: &PolicyRequirement,
+    ir: &FunctionIR,
+    args: &[Operand],
+    arg_names: &[String],
+    val_info: &crate::analysis::value::ValueInfo,
+) -> String {
+    match req {
+        PolicyRequirement::RequireNamedArgLiteral { name, values } => {
+            match named_arg_literal(name, args, arg_names, ir, val_info) {
+                Some(Some(v)) => format!("`{name}={v}` is not {}", list(values)),
+                Some(None) => format!("`{name}` does not provably carry {}", list(values)),
+                None => format!("`{name}` is not set"),
+            }
+        }
+        PolicyRequirement::BannedNamedArgLiteral { name, values } => {
+            match named_arg_literal(name, args, arg_names, ir, val_info) {
+                Some(Some(v)) => format!("`{name}={v}` is one of {}", list(values)),
+                _ => format!("`{name}` carries one of {}", list(values)),
+            }
+        }
+        PolicyRequirement::GuardCall { call } => format!("`{call}` does not run before the call"),
+        PolicyRequirement::RequireCall { any_of } => {
+            format!("none of {} runs before the call", list(any_of))
+        }
+        PolicyRequirement::NotCall { call } => format!("`{call}` is present in the same scope"),
+        PolicyRequirement::RangeCheck { ops } => format!(
+            "no comparison against a literal bound ({}) guards the arguments",
+            ops.join(" ")
+        ),
+        PolicyRequirement::BannedArgLiteral { slot, values } => {
+            format!("argument {} is one of {}", slot + 1, list(values))
+        }
+        PolicyRequirement::RequiredArgLiteral { slot, values } => {
+            format!("argument {} is not one of {}", slot + 1, list(values))
+        }
+        PolicyRequirement::RequireArgKey { keys, .. } => {
+            format!(
+                "the argument carries none of the object keys {}",
+                list(keys)
+            )
+        }
+    }
+}
+
+/// `values` as a readable, backticked list.
+fn list(values: &[String]) -> String {
+    values
+        .iter()
+        .map(|v| format!("`{v}`"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// The literal value of the keyword argument `name`.
+///
+/// Outer `None` = the caller never sets the argument; `Some(None)` = present
+/// with a value the engine cannot resolve to a literal. Both
+/// [`requirement_holds`] and [`requirement_violation`] read the argument
+/// through here so the verdict and the description can never disagree about
+/// whether the flag was set.
+fn named_arg_literal(
+    name: &str,
+    args: &[Operand],
+    arg_names: &[String],
+    ir: &FunctionIR,
+    val_info: &crate::analysis::value::ValueInfo,
+) -> Option<Option<String>> {
+    let idx = arg_names
+        .iter()
+        .position(|n| n.eq_ignore_ascii_case(name))?;
+    Some(
+        args.get(idx)
+            .and_then(|a| extract_literal_string(a, ir, val_info)),
+    )
 }
 
 /// True when the function's own definition carries a decorator/attribute

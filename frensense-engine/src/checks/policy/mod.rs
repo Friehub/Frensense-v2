@@ -29,9 +29,9 @@ use super::learned::call_segments;
 use crate::analysis::taint::facts::{FactTable, PolicyFact, PolicyRequirement, PolicyScope};
 use crate::graph::module::PackageImport;
 use crate::ir::control::{self, DomSets};
-use crate::ir::function::FunctionIR;
+use crate::ir::function::{FunctionIR, Operand};
 
-use self::requirements::requirement_holds;
+use self::requirements::{requirement_holds, requirement_violation};
 use self::triggers::trigger_sites;
 
 pub use self::requirements::guard_dominates_trigger_call;
@@ -225,17 +225,29 @@ pub(crate) fn check_program_scoped(
             };
             let val_info = crate::analysis::value::analyze(ir);
             // Collect every trigger call site in this function with its args.
-            for (bid, idx, args, arg_names, span) in
-                trigger_sites(ir, trigger_call, alias_maps.get(ir.name.as_str()))
-            {
+            for (bid, idx, callee, args, arg_names, span) in trigger_sites(
+                ir,
+                trigger_call,
+                alias_maps.get(ir.name.as_str()),
+                policy.package.as_deref(),
+                scope.and_then(|scope| scope.imports_for(ir.name.as_str())),
+            ) {
                 // A requirement violation is the finding, but a
                 // presence-only policy (`require` empty) alerts whenever
                 // the trigger call occurs at all: the corpus twins proved
                 // the call site itself is the vulnerability (the negative
                 // avoids the call, not a guard shape around it).
-                let satisfied = !policy.require.is_empty()
-                    && policy.require.iter().all(|req| {
-                        requirement_holds(
+                //
+                // Every failed requirement is named, not just the first, so
+                // the observation can say which flag the call got wrong
+                // instead of stopping at `finding_kind=policy` (#243).
+                // Describing is pure, so evaluation no longer needs to
+                // short-circuit.
+                let unmet: Vec<String> = policy
+                    .require
+                    .iter()
+                    .filter(|req| {
+                        !requirement_holds(
                             req,
                             ir,
                             bid,
@@ -248,13 +260,22 @@ pub(crate) fn check_program_scoped(
                             &module_segs,
                             policy.scope,
                         )
-                    });
-                if !satisfied {
+                    })
+                    .map(|req| requirement_violation(req, ir, args, arg_names, &val_info))
+                    .collect();
+                if policy.require.is_empty() || !unmet.is_empty() {
                     findings.push(CheckerFinding {
                         function: ir.name.clone(),
                         rule: policy.rule.clone(),
                         message: policy.message.clone(),
-                        params: Vec::new(),
+                        params: policy_finding_params(
+                            &callee,
+                            args,
+                            ir,
+                            &val_info,
+                            unmet,
+                            policy.cwe(),
+                        ),
                         span,
                         severity: policy.severity.clone(),
                         provenance: *policy_provenance,
@@ -264,4 +285,41 @@ pub(crate) fn check_program_scoped(
         }
     }
     findings
+}
+
+/// The structured observation parameters of one policy finding.
+///
+/// `finding_kind` stays because the reporting layer keys policy tiering on
+/// it. Everything else names what the finding is *about*, so no surface has
+/// to read `finding_kind=policy` and stop there: the callee as the source
+/// spelled it (`response.set_cookie`), the literal target the call names
+/// (`"sid"`), the requirements the call failed, and the rule's CWE.
+fn policy_finding_params(
+    callee: &str,
+    args: &[Operand],
+    ir: &FunctionIR,
+    val_info: &crate::analysis::value::ValueInfo,
+    unmet: Vec<String>,
+    cwe: Option<&'static str>,
+) -> Vec<(&'static str, String)> {
+    let mut params = vec![
+        ("finding_kind", "policy".to_string()),
+        ("policy_call", callee.to_string()),
+    ];
+    // What the call acts on: its first literal argument (the cookie name,
+    // the redirect target). Literals only - a value the engine cannot see is
+    // not something to quote back at the reader.
+    if let Some(target) = args
+        .iter()
+        .find_map(|a| requirements::extract_literal_string(a, ir, val_info))
+    {
+        params.push(("policy_target", target));
+    }
+    if !unmet.is_empty() {
+        params.push(("policy_unmet", unmet.join("; ")));
+    }
+    if let Some(cwe) = cwe {
+        params.push(("cwe", cwe.to_string()));
+    }
+    params
 }

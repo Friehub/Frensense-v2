@@ -320,6 +320,26 @@ impl PolicyFact {
             package: None,
         }
     }
+
+    /// The CWE this policy's finding belongs to, resolved from the built-in
+    /// rule-card registry ([`frensense_lang::rule_card::checker_card`]).
+    ///
+    /// A policy's class is rule identity, not report-time guesswork: the card
+    /// registry is the one place a rule id, its title and its CWE live, so a
+    /// policy taught as `cookie_secure_missing` files under CWE-614 no matter
+    /// which bundle or pack shipped it. Every default-pack policy must resolve
+    /// here - `frensense-packgen`'s `every_policy_has_a_rule_card_with_a_cwe`
+    /// fails otherwise - and the finding carries the result as its `cwe`
+    /// parameter, so the engine-level finding and the rendered report cannot
+    /// disagree.
+    ///
+    /// A bundle-authored rule id the registry does not know returns `None`:
+    /// its CWE still comes from the bundle pattern overlay, exactly as before.
+    #[must_use]
+    pub fn cwe(&self) -> Option<&'static str> {
+        frensense_lang::rule_card::checker_card(&self.rule)
+            .and_then(|card| card.cwe.first().copied())
+    }
 }
 
 /// One corpus-verified memory allocation or deallocation contract.

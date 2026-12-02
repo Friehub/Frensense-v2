@@ -44,13 +44,61 @@ pub(super) fn callee_matches(taught: &str, written: &str) -> bool {
     w.ends_with(dotted_tail.as_str())
 }
 
+/// Require a package-qualified policy trigger to originate from that package.
+///
+/// This is a conservative precision gate: calls only match when the file's
+/// import table proves that the written local name belongs to the taught
+/// package. A matching namespace spelling alone is not package identity.
+pub(super) fn package_origin_matches(
+    written: &str,
+    package: &str,
+    imports: Option<&FxHashMap<String, crate::graph::module::PackageImport>>,
+) -> bool {
+    let Some(imports) = imports else {
+        return false;
+    };
+    let written = written.replace("::", ".");
+    imports.iter().any(|(local, import)| {
+        import.package == package
+            && (written == *local || written.starts_with(&format!("{local}.")))
+    })
+}
+
+/// True when the file imports `package` at all, whatever local name it binds.
+///
+/// A member call's receiver is not modelled: framework objects reach the
+/// function as parameters or locals (`response.set_cookie(..)`, `res.jwt(..)`),
+/// so no import can be shown to name them. The only evidence a policy has that
+/// the call belongs to its framework is that the framework is in scope.
+pub(super) fn package_in_scope(
+    package: &str,
+    imports: Option<&FxHashMap<String, crate::graph::module::PackageImport>>,
+) -> bool {
+    imports.is_some_and(|imports| imports.values().any(|import| import.package == package))
+}
+
+fn import_symbol_matches_package(
+    symbol: &str,
+    package: &str,
+    imports: Option<&FxHashMap<String, crate::graph::module::PackageImport>>,
+) -> bool {
+    imports.is_some_and(|imports| {
+        imports
+            .values()
+            .any(|import| import.package == package && import.symbol.as_deref() == Some(symbol))
+    })
+}
+
 /// Every call instruction in `ir` whose callee's last segment is `seg`,
-/// as (bid, instr index, args, keyword names, span) tuples. The index
-/// orders same-block guard/trigger pairs; `keyword names` is parallel to
-/// `args` and may be shorter (missing entry = positional).
+/// as (bid, instr index, written callee, args, keyword names, span) tuples.
+/// The index orders same-block guard/trigger pairs; the written callee is
+/// the path as the source spelled it (`response.set_cookie`), which the
+/// finding reports so a reader knows which call fired; `keyword names` is
+/// parallel to `args` and may be shorter (missing entry = positional).
 pub(super) type TriggerSite<'a> = (
     BlockId,
     usize,
+    String,
     &'a [Operand],
     &'a [String],
     Option<(usize, usize)>,
@@ -60,6 +108,8 @@ pub(super) fn trigger_sites<'a>(
     ir: &'a FunctionIR,
     seg: &str,
     aliases: Option<&FxHashMap<String, String>>,
+    package: Option<&str>,
+    imports: Option<&FxHashMap<String, crate::graph::module::PackageImport>>,
 ) -> Vec<TriggerSite<'a>> {
     let mut out = Vec::new();
     for (&bid, block) in &ir.blocks {
@@ -88,8 +138,46 @@ pub(super) fn trigger_sites<'a>(
             if !matches {
                 continue;
             }
+            if let Some(package) = package {
+                // Two ways a call site can belong to the policy's package:
+                //
+                // - the written callee resolves through the import table
+                //   (`flask.set_cookie`, an aliased `secureCookie`);
+                // - the callee is a MEMBER call and the package is in scope.
+                //   The receiver is not modelled (a framework object arrives
+                //   as a parameter), so requiring an import to name it dropped
+                //   every `response.set_cookie(..)` policy - a false negative
+                //   on exactly the code the rule exists to report. A free call
+                //   is NOT excused this way: an app-local `def set_cookie` in
+                //   a file that imports the framework must stay silent.
+                let resolves_to_package = package_origin_matches(&name, package, imports)
+                    || aliases.is_some_and(|m| {
+                        m.iter().any(|(local, sym)| {
+                            crate::checks::last_segment(&name) == local
+                                && import_symbol_matches_package(sym, package, imports)
+                        })
+                    });
+                // Being a member call is not enough on its own: when the
+                // trigger's own name is what the package exports
+                // (`import { decode } from 'jsonwebtoken'`), an unrelated
+                // `utils.decode(..)` is a look-alike, not the framework API.
+                // The exemption is for the framework-object shape only
+                // (`response.set_cookie(..)` where `import flask` binds no
+                // `set_cookie`).
+                let trigger_is_imported_symbol = import_symbol_matches_package(
+                    crate::checks::last_segment(&name),
+                    package,
+                    imports,
+                );
+                let member_call = matches!(instr, Instruction::CallVirtual { .. })
+                    && !trigger_is_imported_symbol
+                    && package_in_scope(package, imports);
+                if !resolves_to_package && !member_call {
+                    continue;
+                }
+            }
             let (args, arg_names) = call_args(instr).unwrap_or((&[], &[]));
-            out.push((bid, idx, args, arg_names, ir.instr_span(instr)));
+            out.push((bid, idx, name, args, arg_names, ir.instr_span(instr)));
         }
     }
     out

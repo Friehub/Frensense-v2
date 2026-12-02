@@ -256,13 +256,15 @@ fn install_language_group(
         .iter()
         .filter_map(|e| match e {
             LearnedFactEntry::LanguageSinkScopedRole {
-                call, package, role, ..
+                call,
+                package,
+                role,
+                ..
             } => Some((
                 package.as_str(),
                 call.as_str(),
                 crate::analysis::taint::role::sink_role_from_name(role),
-                crate::analysis::taint::role::sink_label_slug_from_role_str(role)
-                    .map(String::from),
+                crate::analysis::taint::role::sink_label_slug_from_role_str(role).map(String::from),
             )),
             _ => None,
         })

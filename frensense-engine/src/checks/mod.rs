@@ -77,8 +77,9 @@ pub struct CheckerFinding {
     /// then renders the observation from a `frensense-lang` template
     /// keyed by `rule`.
     pub message: String,
-    /// Structured observation parameters `(template key, value)` for
-    /// findings whose `message` is empty. Empty when `message` is set.
+    /// Structured observation parameters `(template key, value)` and
+    /// internal finding metadata. Observation parameters are used when
+    /// `message` is empty; metadata may be present with an authored message.
     pub params: Vec<(&'static str, String)>,
     /// Byte range of the violating call in the source file, when known.
     pub span: Option<(usize, usize)>,

@@ -23,6 +23,14 @@ what this crate does.
 
 ### Changed
 
+- **Package-qualified policy triggers now reject ambiguous bare call origins.**
+  A policy carrying `package: Some(...)` requires the trigger call to be
+  resolved through the file's import table or an exact qualified package
+  prefix. This prevents an unrelated local call that merely shares a learned
+  bare method name from firing a framework policy. Learned policy/check facts
+  also identify themselves in result parameters so consumer reporting can
+  separate policy output from security and health output.
+
 - **Each check and its tests are one module directory.** The checks were flat
   `checks/<name>.rs` files with a separate `<name>_tests.rs` sibling, and
   several had grown past the 500-line ceiling the repository's file-size
