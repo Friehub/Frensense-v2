@@ -68,6 +68,15 @@ given - `.` for `frensense .` - under the same redaction policy, so a profile is
 
 #### Repository & Release Tooling
 
+- **Real-codebase results are published next to the OWASP scorecard.**
+  `frensense-bench/suites/real_repos.py --summary <file>` now writes the
+  per-repository table the docs page reads: pinned commit, file count, wall
+  time, peak RSS, finding count and the top rules. The benchmark workflow runs
+  it for every project in `frensense-bench/repos.toml` after the OWASP suite
+  and publishes the result to `/benchmarks/repos.json`, where the new
+  `<RepoBenchmarks />` section on the Benchmarks page renders it. Unlike the
+  OWASP score there is no committed fallback: a number without the run that
+  produced it is not shown, and the page says where to get one.
 - **Every PR benchmarks the binary's findings on real codebases.**
   `.github/workflows/findings-benchmark.yml` builds `frensense` and runs
   `.github/scripts/findings-benchmark.py --check`, which scans the pinned
