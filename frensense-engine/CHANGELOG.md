@@ -10,16 +10,7 @@ Built-in vocabulary tables live in `frensense-packgen`; the `.frc` envelope
 lives in `frensense-bundler`. Their changes appear here only when they alter
 what this crate does.
 
-## [0.10.0]
-
-### Breaking
-
-- **The forward-analysis plumbing is no longer public.**
-  `analysis::forward::{bindings, edges, predicates, summaries}` and the
-  internals of `checks::leak` are `pub(crate)`, and `SinkFinding::alert`
-  narrows with them: no workspace crate, doctest or documented consumer
-  reached those paths, and `unreachable_pub` allows narrowing rather than a
-  re-export (AGENTS.md §7.1). A narrowed surface takes the middle number.
+## [0.11.0]
 
 ### Changed
 
@@ -46,6 +37,20 @@ what this crate does.
   bare method name from firing a framework policy. Learned policy/check facts
   also identify themselves in result parameters so consumer reporting can
   separate policy output from security and health output.
+
+
+## [0.10.0]
+
+### Breaking
+
+- **The forward-analysis plumbing is no longer public.**
+  `analysis::forward::{bindings, edges, predicates, summaries}` and the
+  internals of `checks::leak` are `pub(crate)`, and `SinkFinding::alert`
+  narrows with them: no workspace crate, doctest or documented consumer
+  reached those paths, and `unreachable_pub` allows narrowing rather than a
+  re-export (AGENTS.md §7.1). A narrowed surface takes the middle number.
+
+### Changed
 
 - **Each check and its tests are one module directory.** The checks were flat
   `checks/<name>.rs` files with a separate `<name>_tests.rs` sibling, and

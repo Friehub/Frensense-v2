@@ -16,6 +16,38 @@ are the reasons the asset moved.
 There is no semver contract here (nothing is published, and
 `cargo semver-checks` excludes it). The version tracks the workspace line.
 
+## [0.8.3]
+
+### Changed
+
+- **Framework facts for Svelte, Angular, and Next.js, scoped to the JS/TS
+  packs.** A new `vocab/javascript/svelte.rs` adds the `set_inner_html` sink
+  from `svelte/internal` and `svelte/internal/client` (slot 1, the compiler's
+  own `{@html}` helper) and `@sveltejs/kit`'s `setHeaders` (slot 0), plus the
+  SvelteKit load/page accessors as sources. Angular gains the
+  `ActivatedRoute` snapshot and `ParamMap` sources its components read URL
+  input from; Next.js gains the App Router `draftMode` and
+  `useSelectedLayoutSegments` sources and the Pages Router `router.query`
+  source. Every sink row is `(package, call)`-qualified and emitted for both
+  `javascript` and `typescript`, so it installs under the language plus the
+  package and fires only when the call's import origin resolves to it.
+  `@sveltejs/kit`'s `redirect(status, location)` is deliberately absent: the
+  bare `redirect` sink already owns that name and a bare rule wins over a
+  scoped one, so a scoped row would install a slot map nothing consults. The
+  committed asset moves 120007 -> 124087 bytes; `--check` still matches.
+- **The TypeScript bare-sink budget aliases the JavaScript one.** The two lists
+  were byte-identical (116 rows), so `TYPESCRIPT` now points at `JAVASCRIPT`.
+  The reviewed-budget test still checks each language against what the pack
+  ships, and a divergence is now one edit in one place. The emitted asset does
+  not change.
+- **The JavaScript core vocabulary and packgen tests are grouped by
+  responsibility.** The single oversized core table mixed unscoped sinks,
+  package-scoped sinks, slot signatures, IDOR vocabulary, and source/session
+  names; these now have focused modules, as do the generator's asset,
+  provenance, language-pack, and propagator tests. The tables and emitted
+  entry order are unchanged, so the generated `.frc` bytes remain stable.
+
+
 ## [0.8.2]
 
 ### Added
@@ -58,32 +90,6 @@ There is no semver contract here (nothing is published, and
 
 ### Changed
 
-- **Framework facts for Svelte, Angular, and Next.js, scoped to the JS/TS
-  packs.** A new `vocab/javascript/svelte.rs` adds the `set_inner_html` sink
-  from `svelte/internal` and `svelte/internal/client` (slot 1, the compiler's
-  own `{@html}` helper) and `@sveltejs/kit`'s `setHeaders` (slot 0), plus the
-  SvelteKit load/page accessors as sources. Angular gains the
-  `ActivatedRoute` snapshot and `ParamMap` sources its components read URL
-  input from; Next.js gains the App Router `draftMode` and
-  `useSelectedLayoutSegments` sources and the Pages Router `router.query`
-  source. Every sink row is `(package, call)`-qualified and emitted for both
-  `javascript` and `typescript`, so it installs under the language plus the
-  package and fires only when the call's import origin resolves to it.
-  `@sveltejs/kit`'s `redirect(status, location)` is deliberately absent: the
-  bare `redirect` sink already owns that name and a bare rule wins over a
-  scoped one, so a scoped row would install a slot map nothing consults. The
-  committed asset moves 120007 -> 124087 bytes; `--check` still matches.
-- **The TypeScript bare-sink budget aliases the JavaScript one.** The two lists
-  were byte-identical (116 rows), so `TYPESCRIPT` now points at `JAVASCRIPT`.
-  The reviewed-budget test still checks each language against what the pack
-  ships, and a divergence is now one edit in one place. The emitted asset does
-  not change.
-- **The JavaScript core vocabulary and packgen tests are grouped by
-  responsibility.** The single oversized core table mixed unscoped sinks,
-  package-scoped sinks, slot signatures, IDOR vocabulary, and source/session
-  names; these now have focused modules, as do the generator's asset,
-  provenance, language-pack, and propagator tests. The tables and emitted
-  entry order are unchanged, so the generated `.frc` bytes remain stable.
 - **The embedded default pack was regenerated** for `frensense-engine` 0.9.1:
   a sanitizer vocabulary entry no longer carries the class/family fields the
   engine's published `SanitizerFact` does not have, so

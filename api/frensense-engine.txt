@@ -223,6 +223,11 @@ pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageSink::ro
 pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageSinkGlobalOnly
 pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageSinkGlobalOnly::call: alloc::string::String
 pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageSinkGlobalOnly::language: alloc::string::String
+pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageSinkScopedRole
+pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageSinkScopedRole::call: alloc::string::String
+pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageSinkScopedRole::language: alloc::string::String
+pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageSinkScopedRole::package: alloc::string::String
+pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageSinkScopedRole::role: alloc::string::String
 pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageSinkSlots
 pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageSinkSlots::binding_args_safe: bool
 pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageSinkSlots::call: alloc::string::String
@@ -296,6 +301,7 @@ pub frensense_engine::analysis::taint::facts::LearnedFactEntry::WeakPrimitiveRul
 impl frensense_engine::analysis::taint::facts::LearnedFactEntry
 pub fn frensense_engine::analysis::taint::facts::LearnedFactEntry::apply(&self, &mut frensense_engine::analysis::taint::facts::FactTable)
 pub fn frensense_engine::analysis::taint::facts::LearnedFactEntry::apply_with(&self, &mut frensense_engine::analysis::taint::facts::FactTable, frensense_engine::analysis::taint::facts::Provenance)
+impl frensense_engine::analysis::taint::facts::LearnedFactEntry
 pub fn frensense_engine::analysis::taint::facts::LearnedFactEntry::finding_identities(&self) -> alloc::vec::Vec<alloc::string::String>
 pub enum frensense_engine::analysis::taint::facts::PolicyRequirement
 pub frensense_engine::analysis::taint::facts::PolicyRequirement::BannedArgLiteral
@@ -521,6 +527,8 @@ pub frensense_engine::analysis::taint::facts::PolicyFact::rule: alloc::string::S
 pub frensense_engine::analysis::taint::facts::PolicyFact::scope: frensense_engine::analysis::taint::facts::PolicyScope
 pub frensense_engine::analysis::taint::facts::PolicyFact::severity: alloc::string::String
 pub frensense_engine::analysis::taint::facts::PolicyFact::when_call: alloc::string::String
+impl frensense_engine::analysis::taint::facts::PolicyFact
+pub fn frensense_engine::analysis::taint::facts::PolicyFact::cwe(&self) -> core::option::Option<&'static str>
 pub struct frensense_engine::analysis::taint::facts::SanitizerFact
 pub frensense_engine::analysis::taint::facts::SanitizerFact::call: alloc::string::String
 pub frensense_engine::analysis::taint::facts::SanitizerFact::guard_style: bool

@@ -19,6 +19,66 @@ Sections below `0.8.0` predate that split and are the combined release
 narrative of the tagged binaries. `frensense-devtools` is an unpublished
 harness and keeps no changelog.
 
+## [0.10.0]
+
+### Added
+
+#### Repository & Release Tooling
+
+- **Real-codebase results are published next to the OWASP scorecard.**
+  `frensense-bench/suites/real_repos.py --summary <file>` now writes the
+  per-repository table the docs page reads: pinned commit, file count, wall
+  time, peak RSS, finding count and the top rules. The benchmark workflow runs
+  it for every project in `frensense-bench/repos.toml` after the OWASP suite
+  and publishes the result to `/benchmarks/repos.json`, where the new
+  `<RepoBenchmarks />` section on the Benchmarks page renders it. Unlike the
+  OWASP score there is no committed fallback: a number without the run that
+  produced it is not shown, and the page says where to get one.
+- **Every PR benchmarks the binary's findings on real codebases.**
+  `.github/workflows/findings-benchmark.yml` builds `frensense` and runs
+  `.github/scripts/findings-benchmark.py --check`, which scans the pinned
+  projects in `frensense-bench/repos.toml` (flask, express, zlib, gin, axum by
+  default) at their exact SHAs and diffs every finding against
+  `frensense-bench/findings-baseline.json`. Findings are identified by
+  `repo::file::symbol::rule`. A finding that disappears fails the job as a
+  recall regression; a new one fails it too, so a detection change reaches
+  review with the finding attached rather than after a release. The current
+  baseline is 23 findings across 5 repos and the check takes about ten seconds
+  once the checkouts are cached; the pinned list is `repos.toml`, so extending
+  coverage is a data edit.
+- **The docs site renders Mermaid diagrams.** `.vitepress/config.mts` wraps the
+  VitePress config with `withMermaid`, so a `mermaid` fence becomes an SVG
+  instead of a highlighted code block; the guide's twin-example flow had been
+  shipping as diagram source. The `.frc` format-version check now looks up
+  `BUNDLE_VERSION` anywhere under the bundler's `format` module (the constant
+  moved into a submodule when that file was split), and the purity ratchet
+  resolves a file module's own subdirectory (`foo.rs` -> `foo/`) when it walks
+  `#[cfg(test)] mod` trees, so the test tree under `facts/tests/` is no longer
+  counted as engine debt.
+- **The bundle guide's format version is checked during the docs build.**
+  `docs-site/bundles.md` displays the envelope version from
+  `frensense-bundler`; the docs build now fails if that page drifts from
+  `BUNDLE_VERSION`.
+
+### Fixed
+
+- **Policy findings are now opt-in and carry evidence metadata.** `--policy`
+  outputs only repository/corpus policy findings; it excludes taint,
+  structural security, and health findings. Checker advisories carry
+  `provenance:*` tags and use a documented heuristic confidence score; taint
+  advisories retain their flow-proof confidence. Policy mode includes
+  informational findings by default; an explicit `--severity` remains the
+  requested floor.
+
+- **`--hygiene` is now a health-only mode, including low-severity findings.**
+  Hygienic checks such as `function_complexity` were previously combined with
+  vulnerability reporting and could be hidden by the default warning floor.
+  `--hygiene` now outputs only hygiene-tier findings, while the no-flag scan
+  reports the normal vulnerability tiers. `--severity` is still honored as an
+  explicit floor; without `--severity`, health mode includes low/informational
+  hygiene findings instead of applying the vulnerability warning floor.
+
+
 ## [0.9.3]
 
 ### Added
@@ -68,40 +128,6 @@ given - `.` for `frensense .` - under the same redaction policy, so a profile is
 
 #### Repository & Release Tooling
 
-- **Real-codebase results are published next to the OWASP scorecard.**
-  `frensense-bench/suites/real_repos.py --summary <file>` now writes the
-  per-repository table the docs page reads: pinned commit, file count, wall
-  time, peak RSS, finding count and the top rules. The benchmark workflow runs
-  it for every project in `frensense-bench/repos.toml` after the OWASP suite
-  and publishes the result to `/benchmarks/repos.json`, where the new
-  `<RepoBenchmarks />` section on the Benchmarks page renders it. Unlike the
-  OWASP score there is no committed fallback: a number without the run that
-  produced it is not shown, and the page says where to get one.
-- **Every PR benchmarks the binary's findings on real codebases.**
-  `.github/workflows/findings-benchmark.yml` builds `frensense` and runs
-  `.github/scripts/findings-benchmark.py --check`, which scans the pinned
-  projects in `frensense-bench/repos.toml` (flask, express, zlib, gin, axum by
-  default) at their exact SHAs and diffs every finding against
-  `frensense-bench/findings-baseline.json`. Findings are identified by
-  `repo::file::symbol::rule`. A finding that disappears fails the job as a
-  recall regression; a new one fails it too, so a detection change reaches
-  review with the finding attached rather than after a release. The current
-  baseline is 23 findings across 5 repos and the check takes about ten seconds
-  once the checkouts are cached; the pinned list is `repos.toml`, so extending
-  coverage is a data edit.
-- **The docs site renders Mermaid diagrams.** `.vitepress/config.mts` wraps the
-  VitePress config with `withMermaid`, so a `mermaid` fence becomes an SVG
-  instead of a highlighted code block; the guide's twin-example flow had been
-  shipping as diagram source. The `.frc` format-version check now looks up
-  `BUNDLE_VERSION` anywhere under the bundler's `format` module (the constant
-  moved into a submodule when that file was split), and the purity ratchet
-  resolves a file module's own subdirectory (`foo.rs` -> `foo/`) when it walks
-  `#[cfg(test)] mod` trees, so the test tree under `facts/tests/` is no longer
-  counted as engine debt.
-- **The bundle guide's format version is checked during the docs build.**
-  `docs-site/bundles.md` displays the envelope version from
-  `frensense-bundler`; the docs build now fails if that page drifts from
-  `BUNDLE_VERSION`.
 - **Public API snapshots are committed.** `api/<crate>.txt` lists every public
   item of `frensense`, `frensense-engine`, `frensense-lang` and
   `frensense-bundler`, generated by `.github/scripts/public-api.sh` (`make
@@ -129,22 +155,6 @@ given - `.` for `frensense .` - under the same redaction policy, so a profile is
   version is written in `docs-site/whats-new.md`.
 
 ### Fixed
-
-- **Policy findings are now opt-in and carry evidence metadata.** `--policy`
-  outputs only repository/corpus policy findings; it excludes taint,
-  structural security, and health findings. Checker advisories carry
-  `provenance:*` tags and use a documented heuristic confidence score; taint
-  advisories retain their flow-proof confidence. Policy mode includes
-  informational findings by default; an explicit `--severity` remains the
-  requested floor.
-
-- **`--hygiene` is now a health-only mode, including low-severity findings.**
-  Hygienic checks such as `function_complexity` were previously combined with
-  vulnerability reporting and could be hidden by the default warning floor.
-  `--hygiene` now outputs only hygiene-tier findings, while the no-flag scan
-  reports the normal vulnerability tiers. `--severity` is still honored as an
-  explicit floor; without `--severity`, health mode includes low/informational
-  hygiene findings instead of applying the vulnerability warning floor.
 
 - **Files the default rules skip are now reported, and the scan is `partial`
   when they held source (#172).** The walk silently dropped `build`, `vendor`,
@@ -1495,7 +1505,6 @@ spatial memory safety, and CallVirtual receiver-binding fixes on top of
   purely call/textual.
 - Bundler: check-call comment syntax is language-aware (`#` for
   Python-family files, `//` otherwise).
-
 
 ## [0.7.0-preview.2] - 2026-09-27
 

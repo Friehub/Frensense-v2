@@ -68,10 +68,10 @@ pub frensense_bundler::extract::candidate::Candidate::Source::pattern: alloc::st
 pub frensense_bundler::extract::candidate::Candidate::WeakCrypto
 pub frensense_bundler::extract::candidate::Candidate::WeakCrypto::fact: frensense_engine::analysis::taint::facts::kinds::WeakCryptoFact
 impl frensense_bundler::extract::candidate::Candidate
-pub fn frensense_bundler::extract::candidate::Candidate::to_learned_entry(&self) -> frensense_engine::analysis::taint::facts::entries::LearnedFactEntry
-pub fn frensense_bundler::extract::candidate::Candidate::to_learned_entry_scoped(&self, core::option::Option<&str>) -> frensense_engine::analysis::taint::facts::entries::LearnedFactEntry
+pub fn frensense_bundler::extract::candidate::Candidate::to_learned_entry(&self) -> frensense_engine::analysis::taint::facts::entries::types::LearnedFactEntry
+pub fn frensense_bundler::extract::candidate::Candidate::to_learned_entry_scoped(&self, core::option::Option<&str>) -> frensense_engine::analysis::taint::facts::entries::types::LearnedFactEntry
 pub fn frensense_bundler::extract::candidate::apply_candidate(&mut frensense_engine::analysis::taint::facts::table::FactTable, &frensense_bundler::extract::candidate::Candidate)
-pub fn frensense_bundler::extract::candidate::fact_key(&frensense_engine::analysis::taint::facts::entries::LearnedFactEntry) -> (alloc::string::String, alloc::string::String)
+pub fn frensense_bundler::extract::candidate::fact_key(&frensense_engine::analysis::taint::facts::entries::types::LearnedFactEntry) -> (alloc::string::String, alloc::string::String)
 pub mod frensense_bundler::extract::facts_file
 pub struct frensense_bundler::extract::facts_file::DeclaredFact
 pub frensense_bundler::extract::facts_file::DeclaredFact::candidate: frensense_bundler::extract::candidate::Candidate
@@ -119,7 +119,7 @@ pub fn frensense_bundler::extract::metadata::FamilyMetadata::parse(&str, &str, u
 pub struct frensense_bundler::extract::family::LearnedFact
 pub frensense_bundler::extract::family::LearnedFact::cells: u32
 pub frensense_bundler::extract::family::LearnedFact::classes: alloc::vec::Vec<alloc::string::String>
-pub frensense_bundler::extract::family::LearnedFact::entry: frensense_engine::analysis::taint::facts::entries::LearnedFactEntry
+pub frensense_bundler::extract::family::LearnedFact::entry: frensense_engine::analysis::taint::facts::entries::types::LearnedFactEntry
 pub frensense_bundler::extract::family::LearnedFact::families: alloc::vec::Vec<alloc::string::String>
 pub frensense_bundler::extract::family::LearnedFact::family: core::option::Option<alloc::string::String>
 pub frensense_bundler::extract::family::LearnedFact::status: alloc::string::String
@@ -238,8 +238,8 @@ pub frensense_bundler::extract::Candidate::Source::pattern: alloc::string::Strin
 pub frensense_bundler::extract::Candidate::WeakCrypto
 pub frensense_bundler::extract::Candidate::WeakCrypto::fact: frensense_engine::analysis::taint::facts::kinds::WeakCryptoFact
 impl frensense_bundler::extract::candidate::Candidate
-pub fn frensense_bundler::extract::candidate::Candidate::to_learned_entry(&self) -> frensense_engine::analysis::taint::facts::entries::LearnedFactEntry
-pub fn frensense_bundler::extract::candidate::Candidate::to_learned_entry_scoped(&self, core::option::Option<&str>) -> frensense_engine::analysis::taint::facts::entries::LearnedFactEntry
+pub fn frensense_bundler::extract::candidate::Candidate::to_learned_entry(&self) -> frensense_engine::analysis::taint::facts::entries::types::LearnedFactEntry
+pub fn frensense_bundler::extract::candidate::Candidate::to_learned_entry_scoped(&self, core::option::Option<&str>) -> frensense_engine::analysis::taint::facts::entries::types::LearnedFactEntry
 pub struct frensense_bundler::extract::DeclaredFact
 pub frensense_bundler::extract::DeclaredFact::candidate: frensense_bundler::extract::candidate::Candidate
 pub frensense_bundler::extract::DeclaredFact::family: alloc::string::String
@@ -283,7 +283,7 @@ pub fn frensense_bundler::extract::metadata::FamilyMetadata::parse(&str, &str, u
 pub struct frensense_bundler::extract::LearnedFact
 pub frensense_bundler::extract::LearnedFact::cells: u32
 pub frensense_bundler::extract::LearnedFact::classes: alloc::vec::Vec<alloc::string::String>
-pub frensense_bundler::extract::LearnedFact::entry: frensense_engine::analysis::taint::facts::entries::LearnedFactEntry
+pub frensense_bundler::extract::LearnedFact::entry: frensense_engine::analysis::taint::facts::entries::types::LearnedFactEntry
 pub frensense_bundler::extract::LearnedFact::families: alloc::vec::Vec<alloc::string::String>
 pub frensense_bundler::extract::LearnedFact::family: core::option::Option<alloc::string::String>
 pub frensense_bundler::extract::LearnedFact::status: alloc::string::String
@@ -310,7 +310,7 @@ pub fn frensense_bundler::extract::extract_call_arg_literals(&[frensense_engine:
 pub fn frensense_bundler::extract::extract_facts(&[frensense_bundler::extract::family::Family]) -> (frensense_engine::analysis::taint::facts::table::FactTable, alloc::vec::Vec<frensense_bundler::extract::family::LearnedFact>)
 pub fn frensense_bundler::extract::extract_facts_with_declared(&[frensense_bundler::extract::family::Family], &dyn core::ops::function::Fn(&frensense_bundler::extract::family::Family) -> (frensense_engine::analysis::taint::config::TaintConfig, frensense_engine::analysis::taint::facts::table::FactTable), &[(alloc::string::String, frensense_bundler::extract::candidate::Candidate)]) -> (frensense_engine::analysis::taint::facts::table::FactTable, alloc::vec::Vec<frensense_bundler::extract::family::LearnedFact>)
 pub fn frensense_bundler::extract::extract_facts_with_tables(&[frensense_bundler::extract::family::Family], &frensense_engine::analysis::taint::config::TaintConfig, &frensense_engine::analysis::taint::facts::table::FactTable) -> (frensense_engine::analysis::taint::facts::table::FactTable, alloc::vec::Vec<frensense_bundler::extract::family::LearnedFact>)
-pub fn frensense_bundler::extract::fact_key(&frensense_engine::analysis::taint::facts::entries::LearnedFactEntry) -> (alloc::string::String, alloc::string::String)
+pub fn frensense_bundler::extract::fact_key(&frensense_engine::analysis::taint::facts::entries::types::LearnedFactEntry) -> (alloc::string::String, alloc::string::String)
 pub fn frensense_bundler::extract::family_tables(&frensense_bundler::extract::family::Family) -> (frensense_engine::analysis::taint::config::TaintConfig, frensense_engine::analysis::taint::facts::table::FactTable)
 pub fn frensense_bundler::extract::group_families(&std::path::Path) -> core::result::Result<alloc::vec::Vec<frensense_bundler::extract::family::Family>, alloc::string::String>
 pub fn frensense_bundler::extract::guard_priority(&str) -> i32
@@ -387,10 +387,10 @@ pub frensense_bundler::fact_extract::candidate::Candidate::Source::pattern: allo
 pub frensense_bundler::fact_extract::candidate::Candidate::WeakCrypto
 pub frensense_bundler::fact_extract::candidate::Candidate::WeakCrypto::fact: frensense_engine::analysis::taint::facts::kinds::WeakCryptoFact
 impl frensense_bundler::extract::candidate::Candidate
-pub fn frensense_bundler::extract::candidate::Candidate::to_learned_entry(&self) -> frensense_engine::analysis::taint::facts::entries::LearnedFactEntry
-pub fn frensense_bundler::extract::candidate::Candidate::to_learned_entry_scoped(&self, core::option::Option<&str>) -> frensense_engine::analysis::taint::facts::entries::LearnedFactEntry
+pub fn frensense_bundler::extract::candidate::Candidate::to_learned_entry(&self) -> frensense_engine::analysis::taint::facts::entries::types::LearnedFactEntry
+pub fn frensense_bundler::extract::candidate::Candidate::to_learned_entry_scoped(&self, core::option::Option<&str>) -> frensense_engine::analysis::taint::facts::entries::types::LearnedFactEntry
 pub fn frensense_bundler::fact_extract::candidate::apply_candidate(&mut frensense_engine::analysis::taint::facts::table::FactTable, &frensense_bundler::extract::candidate::Candidate)
-pub fn frensense_bundler::fact_extract::candidate::fact_key(&frensense_engine::analysis::taint::facts::entries::LearnedFactEntry) -> (alloc::string::String, alloc::string::String)
+pub fn frensense_bundler::fact_extract::candidate::fact_key(&frensense_engine::analysis::taint::facts::entries::types::LearnedFactEntry) -> (alloc::string::String, alloc::string::String)
 pub mod frensense_bundler::fact_extract::facts_file
 pub struct frensense_bundler::fact_extract::facts_file::DeclaredFact
 pub frensense_bundler::fact_extract::facts_file::DeclaredFact::candidate: frensense_bundler::extract::candidate::Candidate
@@ -438,7 +438,7 @@ pub fn frensense_bundler::extract::metadata::FamilyMetadata::parse(&str, &str, u
 pub struct frensense_bundler::fact_extract::family::LearnedFact
 pub frensense_bundler::fact_extract::family::LearnedFact::cells: u32
 pub frensense_bundler::fact_extract::family::LearnedFact::classes: alloc::vec::Vec<alloc::string::String>
-pub frensense_bundler::fact_extract::family::LearnedFact::entry: frensense_engine::analysis::taint::facts::entries::LearnedFactEntry
+pub frensense_bundler::fact_extract::family::LearnedFact::entry: frensense_engine::analysis::taint::facts::entries::types::LearnedFactEntry
 pub frensense_bundler::fact_extract::family::LearnedFact::families: alloc::vec::Vec<alloc::string::String>
 pub frensense_bundler::fact_extract::family::LearnedFact::family: core::option::Option<alloc::string::String>
 pub frensense_bundler::fact_extract::family::LearnedFact::status: alloc::string::String
@@ -557,8 +557,8 @@ pub frensense_bundler::fact_extract::Candidate::Source::pattern: alloc::string::
 pub frensense_bundler::fact_extract::Candidate::WeakCrypto
 pub frensense_bundler::fact_extract::Candidate::WeakCrypto::fact: frensense_engine::analysis::taint::facts::kinds::WeakCryptoFact
 impl frensense_bundler::extract::candidate::Candidate
-pub fn frensense_bundler::extract::candidate::Candidate::to_learned_entry(&self) -> frensense_engine::analysis::taint::facts::entries::LearnedFactEntry
-pub fn frensense_bundler::extract::candidate::Candidate::to_learned_entry_scoped(&self, core::option::Option<&str>) -> frensense_engine::analysis::taint::facts::entries::LearnedFactEntry
+pub fn frensense_bundler::extract::candidate::Candidate::to_learned_entry(&self) -> frensense_engine::analysis::taint::facts::entries::types::LearnedFactEntry
+pub fn frensense_bundler::extract::candidate::Candidate::to_learned_entry_scoped(&self, core::option::Option<&str>) -> frensense_engine::analysis::taint::facts::entries::types::LearnedFactEntry
 pub struct frensense_bundler::fact_extract::DeclaredFact
 pub frensense_bundler::fact_extract::DeclaredFact::candidate: frensense_bundler::extract::candidate::Candidate
 pub frensense_bundler::fact_extract::DeclaredFact::family: alloc::string::String
@@ -602,7 +602,7 @@ pub fn frensense_bundler::extract::metadata::FamilyMetadata::parse(&str, &str, u
 pub struct frensense_bundler::fact_extract::LearnedFact
 pub frensense_bundler::fact_extract::LearnedFact::cells: u32
 pub frensense_bundler::fact_extract::LearnedFact::classes: alloc::vec::Vec<alloc::string::String>
-pub frensense_bundler::fact_extract::LearnedFact::entry: frensense_engine::analysis::taint::facts::entries::LearnedFactEntry
+pub frensense_bundler::fact_extract::LearnedFact::entry: frensense_engine::analysis::taint::facts::entries::types::LearnedFactEntry
 pub frensense_bundler::fact_extract::LearnedFact::families: alloc::vec::Vec<alloc::string::String>
 pub frensense_bundler::fact_extract::LearnedFact::family: core::option::Option<alloc::string::String>
 pub frensense_bundler::fact_extract::LearnedFact::status: alloc::string::String
@@ -629,7 +629,7 @@ pub fn frensense_bundler::fact_extract::extract_call_arg_literals(&[frensense_en
 pub fn frensense_bundler::fact_extract::extract_facts(&[frensense_bundler::extract::family::Family]) -> (frensense_engine::analysis::taint::facts::table::FactTable, alloc::vec::Vec<frensense_bundler::extract::family::LearnedFact>)
 pub fn frensense_bundler::fact_extract::extract_facts_with_declared(&[frensense_bundler::extract::family::Family], &dyn core::ops::function::Fn(&frensense_bundler::extract::family::Family) -> (frensense_engine::analysis::taint::config::TaintConfig, frensense_engine::analysis::taint::facts::table::FactTable), &[(alloc::string::String, frensense_bundler::extract::candidate::Candidate)]) -> (frensense_engine::analysis::taint::facts::table::FactTable, alloc::vec::Vec<frensense_bundler::extract::family::LearnedFact>)
 pub fn frensense_bundler::fact_extract::extract_facts_with_tables(&[frensense_bundler::extract::family::Family], &frensense_engine::analysis::taint::config::TaintConfig, &frensense_engine::analysis::taint::facts::table::FactTable) -> (frensense_engine::analysis::taint::facts::table::FactTable, alloc::vec::Vec<frensense_bundler::extract::family::LearnedFact>)
-pub fn frensense_bundler::fact_extract::fact_key(&frensense_engine::analysis::taint::facts::entries::LearnedFactEntry) -> (alloc::string::String, alloc::string::String)
+pub fn frensense_bundler::fact_extract::fact_key(&frensense_engine::analysis::taint::facts::entries::types::LearnedFactEntry) -> (alloc::string::String, alloc::string::String)
 pub fn frensense_bundler::fact_extract::family_tables(&frensense_bundler::extract::family::Family) -> (frensense_engine::analysis::taint::config::TaintConfig, frensense_engine::analysis::taint::facts::table::FactTable)
 pub fn frensense_bundler::fact_extract::group_families(&std::path::Path) -> core::result::Result<alloc::vec::Vec<frensense_bundler::extract::family::Family>, alloc::string::String>
 pub fn frensense_bundler::fact_extract::guard_priority(&str) -> i32
@@ -674,7 +674,7 @@ pub frensense_bundler::format::BundlePattern::owasp: core::option::Option<alloc:
 pub frensense_bundler::format::BundlePattern::rules: alloc::vec::Vec<alloc::string::String>
 pub frensense_bundler::format::BundlePattern::severity: core::option::Option<alloc::string::String>
 #[non_exhaustive] pub struct frensense_bundler::format::BundlePayloadV10
-pub frensense_bundler::format::BundlePayloadV10::learned_facts: alloc::vec::Vec<frensense_engine::analysis::taint::facts::entries::LearnedFactEntry>
+pub frensense_bundler::format::BundlePayloadV10::learned_facts: alloc::vec::Vec<frensense_engine::analysis::taint::facts::entries::types::LearnedFactEntry>
 pub frensense_bundler::format::BundlePayloadV10::patterns: alloc::vec::Vec<frensense_bundler::format::BundlePattern>
 pub frensense_bundler::format::BundlePayloadV10::policy_meta: alloc::vec::Vec<frensense_bundler::format::PolicyMeta>
 pub frensense_bundler::format::BundlePayloadV10::policy_pack: alloc::vec::Vec<frensense_engine::analysis::taint::facts::authored::AuthoredPolicyEntry>
@@ -682,9 +682,9 @@ pub frensense_bundler::format::BundlePayloadV10::sanitizer_args: alloc::vec::Vec
 pub frensense_bundler::format::BundlePayloadV10::sanitizer_scopes: alloc::vec::Vec<frensense_bundler::format::SanitizerScope>
 pub frensense_bundler::format::BundlePayloadV10::sink_base_kinds: alloc::vec::Vec<frensense_bundler::format::SinkBaseKindScope>
 impl frensense_bundler::format::BundlePayloadV10
-pub fn frensense_bundler::format::BundlePayloadV10::new(alloc::vec::Vec<frensense_bundler::format::BundlePattern>, alloc::vec::Vec<frensense_engine::analysis::taint::facts::entries::LearnedFactEntry>, alloc::vec::Vec<frensense_engine::analysis::taint::facts::authored::AuthoredPolicyEntry>, alloc::vec::Vec<frensense_bundler::format::SanitizerScope>, alloc::vec::Vec<frensense_bundler::format::PolicyMeta>, alloc::vec::Vec<frensense_bundler::format::SanitizerArgScope>, alloc::vec::Vec<frensense_bundler::format::SinkBaseKindScope>) -> Self
+pub fn frensense_bundler::format::BundlePayloadV10::new(alloc::vec::Vec<frensense_bundler::format::BundlePattern>, alloc::vec::Vec<frensense_engine::analysis::taint::facts::entries::types::LearnedFactEntry>, alloc::vec::Vec<frensense_engine::analysis::taint::facts::authored::AuthoredPolicyEntry>, alloc::vec::Vec<frensense_bundler::format::SanitizerScope>, alloc::vec::Vec<frensense_bundler::format::PolicyMeta>, alloc::vec::Vec<frensense_bundler::format::SanitizerArgScope>, alloc::vec::Vec<frensense_bundler::format::SinkBaseKindScope>) -> Self
 #[non_exhaustive] pub struct frensense_bundler::format::BundlePayloadV11
-pub frensense_bundler::format::BundlePayloadV11::learned_facts: alloc::vec::Vec<frensense_engine::analysis::taint::facts::entries::LearnedFactEntry>
+pub frensense_bundler::format::BundlePayloadV11::learned_facts: alloc::vec::Vec<frensense_engine::analysis::taint::facts::entries::types::LearnedFactEntry>
 pub frensense_bundler::format::BundlePayloadV11::patterns: alloc::vec::Vec<frensense_bundler::format::BundlePattern>
 pub frensense_bundler::format::BundlePayloadV11::policy_meta: alloc::vec::Vec<frensense_bundler::format::PolicyMeta>
 pub frensense_bundler::format::BundlePayloadV11::policy_pack: alloc::vec::Vec<frensense_engine::analysis::taint::facts::authored::AuthoredPolicyEntry>
@@ -693,23 +693,23 @@ pub frensense_bundler::format::BundlePayloadV11::sanitizer_scopes: alloc::vec::V
 pub frensense_bundler::format::BundlePayloadV11::sink_base_kinds: alloc::vec::Vec<frensense_bundler::format::SinkBaseKindScope>
 pub frensense_bundler::format::BundlePayloadV11::sink_roles: alloc::vec::Vec<frensense_bundler::format::SinkRoleScope>
 impl frensense_bundler::format::BundlePayloadV11
-pub fn frensense_bundler::format::BundlePayloadV11::new(alloc::vec::Vec<frensense_bundler::format::BundlePattern>, alloc::vec::Vec<frensense_engine::analysis::taint::facts::entries::LearnedFactEntry>, alloc::vec::Vec<frensense_engine::analysis::taint::facts::authored::AuthoredPolicyEntry>, alloc::vec::Vec<frensense_bundler::format::SanitizerScope>, alloc::vec::Vec<frensense_bundler::format::PolicyMeta>, alloc::vec::Vec<frensense_bundler::format::SanitizerArgScope>, alloc::vec::Vec<frensense_bundler::format::SinkBaseKindScope>, alloc::vec::Vec<frensense_bundler::format::SinkRoleScope>) -> Self
+pub fn frensense_bundler::format::BundlePayloadV11::new(alloc::vec::Vec<frensense_bundler::format::BundlePattern>, alloc::vec::Vec<frensense_engine::analysis::taint::facts::entries::types::LearnedFactEntry>, alloc::vec::Vec<frensense_engine::analysis::taint::facts::authored::AuthoredPolicyEntry>, alloc::vec::Vec<frensense_bundler::format::SanitizerScope>, alloc::vec::Vec<frensense_bundler::format::PolicyMeta>, alloc::vec::Vec<frensense_bundler::format::SanitizerArgScope>, alloc::vec::Vec<frensense_bundler::format::SinkBaseKindScope>, alloc::vec::Vec<frensense_bundler::format::SinkRoleScope>) -> Self
 pub struct frensense_bundler::format::BundlePayloadV5
 pub frensense_bundler::format::BundlePayloadV5::learned_facts: alloc::vec::Vec<frensense_bundler::format::legacy::LearnedFactEntryV5>
 pub frensense_bundler::format::BundlePayloadV5::patterns: alloc::vec::Vec<frensense_bundler::format::BundlePattern>
 pub frensense_bundler::format::BundlePayloadV5::policy_pack: alloc::vec::Vec<frensense_engine::analysis::taint::facts::authored::AuthoredPolicyEntry>
 pub struct frensense_bundler::format::BundlePayloadV6
-pub frensense_bundler::format::BundlePayloadV6::learned_facts: alloc::vec::Vec<frensense_engine::analysis::taint::facts::entries::LearnedFactEntry>
+pub frensense_bundler::format::BundlePayloadV6::learned_facts: alloc::vec::Vec<frensense_engine::analysis::taint::facts::entries::types::LearnedFactEntry>
 pub frensense_bundler::format::BundlePayloadV6::patterns: alloc::vec::Vec<frensense_bundler::format::BundlePattern>
 pub frensense_bundler::format::BundlePayloadV6::policy_pack: alloc::vec::Vec<frensense_engine::analysis::taint::facts::authored::AuthoredPolicyEntry>
 pub struct frensense_bundler::format::BundlePayloadV8
-pub frensense_bundler::format::BundlePayloadV8::learned_facts: alloc::vec::Vec<frensense_engine::analysis::taint::facts::entries::LearnedFactEntry>
+pub frensense_bundler::format::BundlePayloadV8::learned_facts: alloc::vec::Vec<frensense_engine::analysis::taint::facts::entries::types::LearnedFactEntry>
 pub frensense_bundler::format::BundlePayloadV8::patterns: alloc::vec::Vec<frensense_bundler::format::BundlePattern>
 pub frensense_bundler::format::BundlePayloadV8::policy_meta: alloc::vec::Vec<frensense_bundler::format::PolicyMeta>
 pub frensense_bundler::format::BundlePayloadV8::policy_pack: alloc::vec::Vec<frensense_engine::analysis::taint::facts::authored::AuthoredPolicyEntry>
 pub frensense_bundler::format::BundlePayloadV8::sanitizer_scopes: alloc::vec::Vec<frensense_bundler::format::SanitizerScope>
 pub struct frensense_bundler::format::BundlePayloadV9
-pub frensense_bundler::format::BundlePayloadV9::learned_facts: alloc::vec::Vec<frensense_engine::analysis::taint::facts::entries::LearnedFactEntry>
+pub frensense_bundler::format::BundlePayloadV9::learned_facts: alloc::vec::Vec<frensense_engine::analysis::taint::facts::entries::types::LearnedFactEntry>
 pub frensense_bundler::format::BundlePayloadV9::patterns: alloc::vec::Vec<frensense_bundler::format::BundlePattern>
 pub frensense_bundler::format::BundlePayloadV9::policy_meta: alloc::vec::Vec<frensense_bundler::format::PolicyMeta>
 pub frensense_bundler::format::BundlePayloadV9::policy_pack: alloc::vec::Vec<frensense_engine::analysis::taint::facts::authored::AuthoredPolicyEntry>
@@ -732,7 +732,7 @@ impl core::fmt::Display for frensense_bundler::format::EngineRequirement
 pub fn frensense_bundler::format::EngineRequirement::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct frensense_bundler::format::LoadedBundle
 pub frensense_bundler::format::LoadedBundle::header: frensense_bundler::format::BundleHeader
-pub frensense_bundler::format::LoadedBundle::learned_facts: alloc::vec::Vec<frensense_engine::analysis::taint::facts::entries::LearnedFactEntry>
+pub frensense_bundler::format::LoadedBundle::learned_facts: alloc::vec::Vec<frensense_engine::analysis::taint::facts::entries::types::LearnedFactEntry>
 pub frensense_bundler::format::LoadedBundle::patterns: alloc::vec::Vec<frensense_bundler::format::BundlePattern>
 pub frensense_bundler::format::LoadedBundle::policy_meta: alloc::vec::Vec<frensense_bundler::format::PolicyMeta>
 pub frensense_bundler::format::LoadedBundle::policy_pack: alloc::vec::Vec<frensense_engine::analysis::taint::facts::authored::AuthoredPolicyEntry>
@@ -741,7 +741,7 @@ pub frensense_bundler::format::LoadedBundle::sanitizer_scopes: alloc::vec::Vec<f
 pub frensense_bundler::format::LoadedBundle::sink_base_kinds: alloc::vec::Vec<frensense_bundler::format::SinkBaseKindScope>
 pub frensense_bundler::format::LoadedBundle::sink_roles: alloc::vec::Vec<frensense_bundler::format::SinkRoleScope>
 impl frensense_bundler::format::LoadedBundle
-pub fn frensense_bundler::format::LoadedBundle::effective_learned_facts(&self) -> alloc::vec::Vec<frensense_engine::analysis::taint::facts::entries::LearnedFactEntry>
+pub fn frensense_bundler::format::LoadedBundle::effective_learned_facts(&self) -> alloc::vec::Vec<frensense_engine::analysis::taint::facts::entries::types::LearnedFactEntry>
 pub fn frensense_bundler::format::LoadedBundle::effective_sanitizer_scopes(&self) -> alloc::vec::Vec<frensense_bundler::format::EffectiveSanitizerScope<'_>>
 pub fn frensense_bundler::format::LoadedBundle::policy_tier(&self, &str) -> core::option::Option<&str>
 pub fn frensense_bundler::format::LoadedBundle::withheld_sanitizers(&self) -> usize
