@@ -235,6 +235,7 @@ const DOCS_SIDEBAR = [
     text: 'How it works',
     items: [
       { text: 'Architecture', link: '/architecture/' },
+      { text: 'Engine design', link: '/architecture/engine-design' },
       { text: 'The program graph', link: '/architecture/program-graph' },
       { text: 'Checkers', link: '/architecture/checkers' },
       { text: 'Benchmarks', link: '/architecture/benchmarks' }
