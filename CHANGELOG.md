@@ -68,6 +68,18 @@ given - `.` for `frensense .` - under the same redaction policy, so a profile is
 
 #### Repository & Release Tooling
 
+- **Every PR benchmarks the binary's findings on real codebases.**
+  `.github/workflows/findings-benchmark.yml` builds `frensense` and runs
+  `.github/scripts/findings-benchmark.py --check`, which scans the pinned
+  projects in `frensense-bench/repos.toml` (flask, express, zlib, gin, axum by
+  default) at their exact SHAs and diffs every finding against
+  `frensense-bench/findings-baseline.json`. Findings are identified by
+  `repo::file::symbol::rule`. A finding that disappears fails the job as a
+  recall regression; a new one fails it too, so a detection change reaches
+  review with the finding attached rather than after a release. The current
+  baseline is 23 findings across 5 repos and the check takes about ten seconds
+  once the checkouts are cached; the pinned list is `repos.toml`, so extending
+  coverage is a data edit.
 - **The docs site renders Mermaid diagrams.** `.vitepress/config.mts` wraps the
   VitePress config with `withMermaid`, so a `mermaid` fence becomes an SVG
   instead of a highlighted code block; the guide's twin-example flow had been

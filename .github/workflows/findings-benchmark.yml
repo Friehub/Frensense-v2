@@ -1,0 +1,83 @@
+name: Findings Benchmark
+
+# The real test: build the binary and scan pinned open-source projects that
+# nobody wrote for this scanner, then diff every finding against the committed
+# baseline. Unit tests prove the internals still do what they did; this proves
+# the shipped binary still finds what it found, and does not start reporting
+# what it did not.
+#
+# A red run is not "update the baseline": it means this PR changed what a user
+# sees on real code. Read the lost/new findings, decide whether each is a true
+# positive, and only then run
+#   python3 .github/scripts/findings-benchmark.py --update
+# and commit frensense-bench/findings-baseline.json with the change.
+
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'frensense-engine/**'
+      - 'frensense-lang/**'
+      - 'frensense-bundler/**'
+      - 'frensense-packgen/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'frensense-bench/repos.toml'
+      - 'frensense-bench/findings-baseline.json'
+      - '.github/scripts/findings-benchmark.py'
+      - '.github/workflows/findings-benchmark.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: findings-benchmark-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  findings:
+    name: Findings on pinned codebases
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@e14015d583714f6e62063499dc959a02595150a1 # v2.16.1
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v4.3.0
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@02cb101ec7c40f2c49e1d9714d64511d8e1b74de
+        with:
+          toolchain: stable
+
+      - name: Setup Rust Cache
+        uses: Swatinem/rust-cache@49a0bdc70d2e1b713ca9e2869b211fcce03d3c1c # v2.8.1
+
+      # The repos are fetched at their pinned commit (shallow), so the cache is
+      # keyed on the pin list: a moved pin misses and re-clones.
+      - name: Cache pinned checkouts
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/real-repos
+          key: real-repos-${{ hashFiles('frensense-bench/repos.toml') }}
+
+      - name: Build frensense
+        run: cargo build --release --bin frensense
+
+      - name: Benchmark findings against the baseline
+        run: >-
+          python3 .github/scripts/findings-benchmark.py --check
+          --binary target/release/frensense
+
+      - name: Upload findings scorecard
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: findings-benchmark
+          path: frensense-bench/findings-scorecard.json
+          if-no-files-found: warn
