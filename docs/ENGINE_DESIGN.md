@@ -536,6 +536,13 @@ numbers once created.
 - A generated cross-check that every card's CWE, the registry's tag and the
   tier `match` agree, run in CI next to `packgen --check`. **part of #248**
 
+**The gate itself**
+
+- `Quality Assurance (Rust)` is red on `main` @ `0b5f66d`, not only on
+  feature branches: the clippy ratchet reports 13 (crate, lint) pairs above
+  their committed baselines, mostly in `frensense-bundler`. A gate that is
+  already red cannot signal a regression. **#255** (P0)
+
 **Engine mechanism**
 
 - One learned-check evaluator instead of two-into-a-union. **#247** (P1)
