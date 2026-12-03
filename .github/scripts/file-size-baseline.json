@@ -20,7 +20,7 @@
   "frensense-engine/src/ir/lowering/const_eval.rs": 555,
   "frensense-engine/src/ir/lowering/control_flow.rs": 961,
   "frensense-engine/src/ir/lowering/expr.rs": 691,
-  "frensense-engine/src/ir/ssa.rs": 762,
+  "frensense-engine/src/ir/ssa.rs": 723,
   "frensense-engine/src/ir/tests.rs": 809,
   "frensense-engine/src/regression_gate_tests.rs": 619,
   "frensense-engine/src/scan.rs": 1292,

@@ -36,7 +36,7 @@
 
 use std::borrow::Cow;
 
-use super::sfc::{blank_outside, comment_ranges, complement, find_bytes, in_ranges};
+use super::sfc::{blank_outside, comment_ranges, complement, find_bytes, in_ranges, trimmed_span};
 
 /// Property bindings that Angular would write to the DOM as markup.
 const MARKUP_BINDINGS: &[&[u8]] = &[b"[innerHTML]", b"[outerHTML]", b"[srcdoc]"];
@@ -365,14 +365,6 @@ fn skip_spaces(bytes: &[u8], from: usize, end: usize) -> Option<usize> {
     let rest = bytes.get(from..end)?;
     let offset = rest.iter().position(|b| !b.is_ascii_whitespace())?;
     Some(from + offset)
-}
-
-/// The non-whitespace span between `start` and `end`, if any.
-fn trimmed_span(bytes: &[u8], start: usize, end: usize) -> Option<(usize, usize)> {
-    let raw = bytes.get(start..end).unwrap_or_default();
-    let first = raw.iter().position(|b| !b.is_ascii_whitespace())?;
-    let last = raw.iter().rposition(|b| !b.is_ascii_whitespace())? + 1;
-    (first < last).then_some((start + first, start + last))
 }
 
 /// Whether `byte` can continue an identifier.

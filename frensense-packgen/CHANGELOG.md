@@ -58,6 +58,11 @@ There is no semver contract here (nothing is published, and
 
 ### Changed
 
+- **The TypeScript bare-sink budget aliases the JavaScript one.** The two lists
+  were byte-identical (116 rows), so `TYPESCRIPT` now points at `JAVASCRIPT`.
+  The reviewed-budget test still checks each language against what the pack
+  ships, and a divergence is now one edit in one place. The emitted asset does
+  not change.
 - **The JavaScript core vocabulary and packgen tests are grouped by
   responsibility.** The single oversized core table mixed unscoped sinks,
   package-scoped sinks, slot signatures, IDOR vocabulary, and source/session

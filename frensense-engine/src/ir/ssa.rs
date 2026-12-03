@@ -651,12 +651,12 @@ mod tests {
 /// Assertions lifted from the doc examples of items that are now
 /// crate-private; a doctest cannot see them.
 mod doc_examples {
-    #[test]
-    fn doc_example_with_budget() {
-        use crate::ir::function::{FunctionIR, Instruction, Operand, VarMetadata};
-        use crate::ir::ssa::SSABuilder;
+    use crate::ir::function::{BlockId, FunctionIR, Instruction, Operand, VarMetadata};
+    use crate::ir::ssa::SSABuilder;
 
-        // entry -> {then, else} -> merge, with `x` assigned in both arms and read at the merge.
+    /// `entry -> {then, else} -> merge`, with `x` assigned in both arms and
+    /// read at the merge: the smallest shape whose merge needs a phi.
+    fn if_else_merge() -> (FunctionIR, BlockId) {
         let mut ir = FunctionIR::new("f".into());
         let entry = ir.entry_block;
         let (then_b, else_b, merge) = (ir.new_block(), ir.new_block(), ir.new_block());
@@ -698,61 +698,22 @@ mod doc_examples {
                 src: Operand::Var(x),
             },
         );
+        (ir, merge)
+    }
 
+    #[test]
+    fn doc_example_with_budget() {
         // With no budget left, construction gives up: the IR comes back without
         // phis, flagged so the scanner can report it.
+        let (ir, merge) = if_else_merge();
         let ssa = SSABuilder::new(ir).with_budget(0).build();
         assert!(ssa.analysis_incomplete);
         assert!(ssa.blocks[&merge].phis.is_empty());
     }
+
     #[test]
     fn doc_example_new() {
-        use crate::ir::function::{FunctionIR, Instruction, Operand, VarMetadata};
-        use crate::ir::ssa::SSABuilder;
-
-        // entry -> {then, else} -> merge, with `x` assigned in both arms and read at the merge.
-        let mut ir = FunctionIR::new("f".into());
-        let entry = ir.entry_block;
-        let (then_b, else_b, merge) = (ir.new_block(), ir.new_block(), ir.new_block());
-        ir.add_edge(entry, then_b);
-        ir.add_edge(entry, else_b);
-        ir.add_edge(then_b, merge);
-        ir.add_edge(else_b, merge);
-        let meta = || VarMetadata {
-            source_name: Some("x".into()),
-            type_name: None,
-            byte_range: None,
-            is_memory_state: false,
-            object_keys: Vec::new(),
-            declared: true,
-        };
-        let x = ir.new_var(meta());
-        let y = ir.new_var(VarMetadata {
-            source_name: Some("y".into()),
-            ..meta()
-        });
-        ir.push_instruction(
-            then_b,
-            Instruction::Assign {
-                dest: x,
-                src: Operand::IntLiteral(1),
-            },
-        );
-        ir.push_instruction(
-            else_b,
-            Instruction::Assign {
-                dest: x,
-                src: Operand::IntLiteral(2),
-            },
-        );
-        ir.push_instruction(
-            merge,
-            Instruction::Assign {
-                dest: y,
-                src: Operand::Var(x),
-            },
-        );
-
+        let (ir, merge) = if_else_merge();
         let ssa = SSABuilder::new(ir).build();
         // The merge block now holds a phi joining the two arms' versions of `x`.
         let phi = &ssa.blocks[&merge].phis[0];

@@ -68,6 +68,15 @@ given - `.` for `frensense .` - under the same redaction policy, so a profile is
 
 #### Repository & Release Tooling
 
+- **The docs site renders Mermaid diagrams.** `.vitepress/config.mts` wraps the
+  VitePress config with `withMermaid`, so a `mermaid` fence becomes an SVG
+  instead of a highlighted code block; the guide's twin-example flow had been
+  shipping as diagram source. The `.frc` format-version check now looks up
+  `BUNDLE_VERSION` anywhere under the bundler's `format` module (the constant
+  moved into a submodule when that file was split), and the purity ratchet
+  resolves a file module's own subdirectory (`foo.rs` -> `foo/`) when it walks
+  `#[cfg(test)] mod` trees, so the test tree under `facts/tests/` is no longer
+  counted as engine debt.
 - **The bundle guide's format version is checked during the docs build.**
   `docs-site/bundles.md` displays the envelope version from
   `frensense-bundler`; the docs build now fails if that page drifts from
