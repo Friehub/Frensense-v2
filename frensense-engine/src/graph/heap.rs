@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Copyright (c) 2024-2026 Friehub
-// Use in proprietary products without GPL obligations needs a separate license: https://friehub.cloud/licensing
+// Copyright (c) 2024-2026 Friehub. All rights reserved.
+// Commercial use requires a separate license: https://friehub.com/licensing
 
-//! Phase 3: Points-To (Heap) Analysis
+//! Points-To (Heap) Analysis
 //!
 //! This module implements Andersen's Points-To Analysis. It computes the set
 //! of abstract memory locations that each variable can point to. This cleanly

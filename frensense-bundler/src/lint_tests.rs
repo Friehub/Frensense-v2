@@ -1,4 +1,5 @@
 use super::*;
+use crate::extract::corpus_block::CORPUS_METADATA_HEADER_LINES;
 use std::fs;
 
 pub(super) const REGISTRY: &str = r#"{"version":1,"class":[
@@ -274,7 +275,11 @@ fn positive_without_block_or_with_late_block() {
     assert!(codes(&lint(&d, false)).contains(&"S012"));
 
     let d = corpus();
-    let late = format!("{}{}", "// filler\n".repeat(35) + POS_CODE, good_block());
+    let late = format!(
+        "{}{}",
+        "// filler\n".repeat(CORPUS_METADATA_HEADER_LINES + 5) + POS_CODE,
+        good_block()
+    );
     put(&d, "x_positive.js", &late);
     put(&d, "x_negative.js", NEG_CODE);
     assert!(codes(&lint(&d, false)).contains(&"S013"));

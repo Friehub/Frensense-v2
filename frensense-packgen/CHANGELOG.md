@@ -58,6 +58,12 @@ There is no semver contract here (nothing is published, and
 
 ### Changed
 
+- **The JavaScript core vocabulary and packgen tests are grouped by
+  responsibility.** The single oversized core table mixed unscoped sinks,
+  package-scoped sinks, slot signatures, IDOR vocabulary, and source/session
+  names; these now have focused modules, as do the generator's asset,
+  provenance, language-pack, and propagator tests. The tables and emitted
+  entry order are unchanged, so the generated `.frc` bytes remain stable.
 - **The embedded default pack was regenerated** for `frensense-engine` 0.9.1:
   a sanitizer vocabulary entry no longer carries the class/family fields the
   engine's published `SanitizerFact` does not have, so

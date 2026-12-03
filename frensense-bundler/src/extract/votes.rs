@@ -5,9 +5,10 @@
 //! The vote map a proposal pass fills: one entry per fact, its support, its
 //! voting families and its independent shape cells.
 
+use rustc_hash::FxHashMap;
 use std::collections::BTreeSet;
 
-use super::*;
+use super::{shape, sink_role_for_metadata, vote_key, Candidate, Family};
 
 /// One fact's votes: the candidate, how many families support it, which
 /// families voted and the distinct shape cells (independent witnesses).

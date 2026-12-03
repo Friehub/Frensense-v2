@@ -1,0 +1,45 @@
+{
+  "_comment": "Expectations for the battery corpus. A `gap` names the issue that tracks a known defect; remove it when the case starts passing (the runner reports PROMOTE).",
+  "families": {
+    "p1_runraw": {"teaches": true},
+    "p3_quotearg": {"teaches": true},
+    "p4_conn_exec": {"teaches": true},
+    "p6_fasthash": {"teaches": true},
+    "p9_runraw_dup": {"teaches": true},
+    "j1_rawquery": {"teaches": true},
+    "j2_escapesql": {"teaches": true},
+    "p2_runquery": {"teaches": true, "gap": "gap-10", "why": "sink slots are all-args; bound-parameter negative alerts"},
+    "p5_custom_source": {"teaches": true, "gap": "gap-14", "why": "a corpus cannot teach a source"},
+    "p7_readany": {"teaches": true, "gap": "gap-09", "why": "learned sink has role Other; secure_filename cannot cut it"},
+    "p8_both": {"teaches": true, "gap": "gap-11", "why": "new sink and new sanitizer in one family are judged separately"}
+  },
+  "cases": {
+    "a1_alias_vuln.py": {"expect": "finding"},
+    "a2_fromimport_vuln.py": {"expect": "finding"},
+    "a3_const_safe.py": {"expect": "quiet"},
+    "a4_otherpkg_safe.py": {"expect": "quiet"},
+    "a5_wrapper_vuln.py": {"expect": "finding"},
+    "a6_django_vuln.py": {"expect": "finding"},
+    "a7_conn_vuln.py": {"expect": "finding"},
+    "a8_conn_factory_vuln.py": {"expect": "finding", "gap": "gap-16", "why": "receiver origin is lost through a helper"},
+    "a9_conn_otherpkg_safe.py": {"expect": "quiet"},
+    "b1_san_quiet.py": {"expect": "quiet"},
+    "b2_san_subprocess_quiet.py": {"expect": "quiet"},
+    "b3_nosan_vuln.py": {"expect": "finding"},
+    "b4_crossclass_vuln.py": {"expect": "finding"},
+    "b5_othershell_vuln.py": {"expect": "finding"},
+    "c1_hash_benign.py": {"expect": "quiet", "gap": "gap-13", "why": "weak-crypto learned from the call name alone"},
+    "c2_hash_pw.py": {"expect": "finding"},
+    "d1_js_destructure_vuln.js": {"expect": "finding"},
+    "d2_ts_esm_vuln.ts": {"expect": "finding", "gap": "gap-08", "why": "facts taught from JS do not apply to TS"},
+    "d3_js_method_vuln.js": {"expect": "finding"},
+    "d4_js_otherpkg_safe.js": {"expect": "quiet"},
+    "d5_js_san_quiet.js": {"expect": "quiet"},
+    "d6_js_san_method_quiet.js": {"expect": "quiet"}
+  },
+  "invariants": {
+    "lint_gates_build": {"gap": "gap-12"},
+    "no_silent_family_skip": {"gap": "gap-12"},
+    "no_empty_patterns": {"gap": "gap-12"}
+  }
+}

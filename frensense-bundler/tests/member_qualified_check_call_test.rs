@@ -22,7 +22,7 @@ fn member_qualified_check_call_learns_policy() {
         &pos,
         r#"
 // [frensense]
-// observation = unsafe path used
+// observation: unsafe path used
 // check-call: isSafePath
 function handler(cfg: any, raw: any) {
   if (!cfg.isSafePath(raw)) {
@@ -36,9 +36,6 @@ function handler(cfg: any, raw: any) {
     fs::write(
         &neg,
         r#"
-// [frensense]
-// observation = unsafe path used
-// check-call: isSafePath
 function handler(cfg: any, raw: any) {
   if (!isAllowed(raw)) {
     return sanitize(raw);

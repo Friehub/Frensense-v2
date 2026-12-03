@@ -14,6 +14,23 @@ use crate::extract::candidate::Candidate;
 use crate::extract::family::Family;
 use crate::extract::gate::{alerts, scan_variant};
 
+pub(super) fn lower_variant(
+    files: &[(String, String, String)],
+    builtin: &FactTable,
+) -> Vec<FunctionIR> {
+    let mut lowered = Vec::new();
+    for (path, source, ext) in files {
+        if let Ok(functions) =
+            frensense_engine::harness::lower_source_with_facts(path, source, ext, Some(builtin))
+        {
+            let mut functions: Vec<_> = functions.into_iter().collect();
+            functions.sort_by(|a, b| a.0.cmp(&b.0));
+            lowered.extend(functions.into_iter().map(|(_, ir)| ir));
+        }
+    }
+    lowered
+}
+
 /// Narrow a sink candidate to the slots the family's positive actually taints,
 /// and decide whether the remaining slots are a safe binding channel.
 ///

@@ -144,7 +144,7 @@ fn declared_check_call_survives_language_split() {
     write(
         &dir,
         "adm_positive.py",
-        "# check-call: admin_reset\ndef h():\n    admin_reset()\n",
+        "# [frensense]\n# check-call: admin_reset\ndef h():\n    admin_reset()\n",
     );
     write(&dir, "adm_negative.py", "def h():\n    return 1\n");
     write(
@@ -166,6 +166,21 @@ fn declared_check_call_survives_language_split() {
         .unwrap();
     assert_eq!(py.declared_check_call.as_deref(), Some("admin_reset"));
     assert_eq!(ts.declared_check_call, None);
+}
+
+#[test]
+fn check_call_outside_metadata_block_is_ignored() {
+    let dir = TempDir::new().unwrap();
+    write(
+        &dir,
+        "reset_positive.py",
+        "# check-call: admin_reset\ndef h():\n    admin_reset()\n",
+    );
+    write(&dir, "reset_negative.py", "def h():\n    return 1\n");
+
+    let families = group_families(dir.path()).unwrap();
+    assert_eq!(families.len(), 1);
+    assert_eq!(families[0].declared_check_call, None);
 }
 
 #[test]

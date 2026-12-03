@@ -9,6 +9,7 @@ use std::collections::BTreeSet;
 use rustc_hash::FxHashMap;
 
 use super::candidate::Candidate;
+use super::gate::PreparedFamily;
 
 /// Reverse index from a call/family to the prepared families a candidate can affect.
 pub(super) struct FamilyScopeIndex {
@@ -18,6 +19,10 @@ pub(super) struct FamilyScopeIndex {
 }
 
 impl FamilyScopeIndex {
+    pub(super) fn from_prepared(prepared: &[PreparedFamily]) -> Self {
+        Self::new(prepared.iter().map(|p| (p.id.as_str(), &p.calls)))
+    }
+
     pub(super) fn new<'a>(
         families: impl IntoIterator<Item = (&'a str, &'a BTreeSet<String>)>,
     ) -> Self {
@@ -66,6 +71,21 @@ impl FamilyScopeIndex {
         }
         indices.into_iter().collect()
     }
+}
+
+pub(super) fn initial_effective_flags(
+    prepared: &[PreparedFamily],
+    baseline_flags: &FxHashMap<String, (bool, bool)>,
+) -> FxHashMap<String, (bool, bool)> {
+    prepared
+        .iter()
+        .map(|p| {
+            (
+                p.id.clone(),
+                baseline_flags.get(&p.id).copied().unwrap_or((false, false)),
+            )
+        })
+        .collect()
 }
 
 /// Every call name the candidate's fact depends on: its trigger, its guard,

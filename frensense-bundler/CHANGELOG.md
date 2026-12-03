@@ -62,6 +62,21 @@ artifact compatibility.
 
 ### Changed
 
+- **Corpus trigger declarations now use the same `[frensense]` block parser as lint and metadata.**
+  `check-call` was previously discovered in any leading comment, even though
+  lint and advisory extraction required the marked block; it is now read only
+  from that block, and the lint key list comes from the same schema. Standalone
+  `check-call` comments no longer silently teach a trigger. The shared
+  30-line metadata-header limit now governs extraction and lint, with boundary
+  coverage.
+- **Bundle trust filtering and side-table joins are indexed once per evaluation.**
+  Effective-fact loading previously rescanned sanitizer scopes and policy
+  lifecycle rows for each fact, then rescanned facts and argument scopes for
+  each sanitizer scope. This quadratic join is now built from keyed indexes,
+  retaining first-row collision behavior while avoiding repeated full-table
+  scans. Alongside indexed engine installation, the full 1,230-case OWASP
+  run with the 5,000-fact bundle dropped from 389s to 207.5s (about 47%
+  faster) with unchanged results.
 - Learning evidence is now capped per distinct candidate fact instead of per
   class/language family group. Independent candidate facts from the same
   language can all be proposed, while each fact still requires bounded,
@@ -77,6 +92,24 @@ artifact compatibility.
   `extract/scope.rs`, and the proposal passes in `extract/propose/`. The
   factory, the candidate applier and the V4 payload types are likewise
   submodules of their parents. No behaviour or bundle-format change.
+- The replay pipeline, versioned payload definitions/decoder, and FRC
+  header/envelope I/O are split into focused modules behind their existing
+  facades. Exported paths, replay ordering, and bundle bytes are unchanged.
+- Guard-bypass and schema-policy proposal discovery now live in their own
+  module. Positive and negative IR lowering is shared across proposal lanes
+  instead of independently lowering the same corpus variants; schema builder
+  and enforcer discovery now use one common method filter. Proposal ordering
+  and emitted candidates are unchanged.
+- Trigger-policy proposals, argument-literal policies, and source inference
+  have been moved out of the proposal coordinator into focused modules. The
+  two policy paths now share negative-variant guard evidence evaluation.
+- Taint delta proposals (sanitizers, declared sources/propagators, and unknown
+  sinks) now form their own pass, leaving `propose_with_trace` to coordinate
+  the domain-specific proposal lanes and their trace output.
+- The corpus lint implementation is split into focused modules for corpus
+  discovery, metadata validation, similarity, diversity, replay verdicts, and
+  output. Existing `lint::...` public paths remain available; lint behavior is
+  unchanged.
 
 ### Fixed
 

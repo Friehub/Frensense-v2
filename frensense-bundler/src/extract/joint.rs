@@ -7,7 +7,10 @@
 
 use super::learn_report::CandidateReport;
 use super::scope::FamilyScopeIndex;
-use super::*;
+use super::{apply_candidate, publish_fact, scope, Candidate, Family, LearnedFact, PreparedFamily};
+use frensense_engine::analysis::taint::config::TaintConfig;
+use frensense_engine::analysis::taint::facts::FactTable;
+use rustc_hash::FxHashMap;
 
 /// Publish the sink/sanitizer pairs that separate together, appending to the
 /// learned table, the published list and the per-candidate report.

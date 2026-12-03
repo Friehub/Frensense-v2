@@ -205,3 +205,7 @@ frensense-bench/cve_corpus/
 # Backward-compat wire-format fixtures (bincode is positional; these pin the
 # LearnedFactEntry schema so a serde-shape change is caught, not silently broken)
 !frensense-bundler/tests/fixtures/*.frc
+
+# Retained 5,000-fact synthetic scale bundle for reproducible benchmark runs
+!frensense-bench/fixtures/scale-1000-5000.frc
+!frensense-bench/fixtures/authz-python.frc

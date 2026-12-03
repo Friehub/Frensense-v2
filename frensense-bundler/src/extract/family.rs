@@ -6,6 +6,7 @@ use frensense_engine::analysis::taint::facts::LearnedFactEntry;
 use rustc_hash::FxHashMap;
 use std::path::Path;
 
+use super::corpus_block::{parse_corpus_block, CorpusField, CORPUS_METADATA_HEADER_LINES};
 pub use super::metadata::FamilyMetadata;
 
 /// A published learned fact with its provenance.
@@ -191,32 +192,21 @@ pub fn group_families(corpus_dir: &Path) -> Result<Vec<Family>, String> {
             continue;
         }
         let source = std::fs::read_to_string(&path).unwrap_or_default();
-        // Declared check trigger: `// check-call: <name>` inside the
-        // `[frensense]` metadata block of a positive variant. The comment
-        // prefix follows the language: `#` for Python/shell-family files,
-        // `//` everywhere else, so every supported language can declare a
-        // trigger in its own comment syntax.
-        let comment_prefix: &[&str] = if ext == "py" || ext == "pyi" || ext == "pyw" {
-            &["# check-call:", "// check-call:"]
-        } else {
-            &["// check-call:", "# check-call:"]
-        };
+        let (block, _) = parse_corpus_block(&source, &ext, CORPUS_METADATA_HEADER_LINES);
         // Advisory metadata: parsed from every variant's head (positives
         // are the ones that carry the block); later records for the same
         // family overwrite earlier ones, so a positive's block wins.
-        let metadata = FamilyMetadata::parse(&source, &ext, 30);
+        let metadata = block
+            .as_ref()
+            .map(FamilyMetadata::from_block)
+            .unwrap_or_default();
         let declared_check_call = if variant == "positive" {
-            source
-                .lines()
-                .take(30)
-                .find_map(|l| {
-                    let t = l.trim();
-                    comment_prefix
-                        .iter()
-                        .find_map(|p| t.strip_prefix(p))
-                        .map(|s| s.trim().to_string())
-                        .filter(|s| !s.is_empty())
-                })
+            block
+                .as_ref()
+                .and_then(|block| block.get_field(CorpusField::CheckCall))
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(str::to_string)
                 // An author may name the identity instead of the call:
                 // `expect: policy_<call>` declares the rule, and the rule
                 // name carries the trigger.

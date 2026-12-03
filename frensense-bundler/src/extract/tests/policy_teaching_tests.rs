@@ -20,6 +20,7 @@ fn security_policy_guard_call_extracted_and_fires() {
         &dir,
         "delete_account_positive.py",
         concat!(
+            "# [frensense]\n",
             "# check-call: delete_user_account\n",
             "def handle(uid):\n",
             "    delete_user_account(uid)\n",
@@ -244,6 +245,7 @@ fn bare_statement_guard_dom_gate_teaches() {
         &dir,
         "bare_guard_positive.py",
         concat!(
+            "# [frensense]\n",
             "# check-call: delete_user_account\n",
             "def handle(uid):\n",
             "    delete_user_account(uid)\n",
@@ -311,6 +313,7 @@ fn decorator_guard_teaches_and_scans() {
         &dir,
         "decorated_positive.py",
         concat!(
+            "# [frensense]\n",
             "# check-call: delete_user_account\n",
             "def handle(uid):\n",
             "    delete_user_account(uid)\n",
