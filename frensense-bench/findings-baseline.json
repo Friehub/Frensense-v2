@@ -2,15 +2,15 @@
  "meta": {
   "tool": "findings-benchmark",
   "version": 1,
-  "generated_at": "2026-12-03T21:03:01+00:00",
+  "generated_at": "2026-12-03T21:09:23+00:00",
   "identity": "repo::file::symbol::rule",
   "repos_toml": "frensense-bench/repos.toml",
   "binary": "frensense"
  },
  "totals": {
   "repos": 5,
-  "findings": 23,
-  "repos_with_findings": 5
+  "findings": 22,
+  "repos_with_findings": 4
  },
  "repos": {
   "axum": {
@@ -30,24 +30,22 @@
   },
   "flask": {
    "commit": "d086db856be187255b8ec61ef409357393020f32",
-   "findings": [
-    "flask::src/flask/sessions.py::_lazy_sha1::check.weak-hash"
-   ]
+   "findings": []
   },
   "gin": {
    "commit": "b5af7796535d97d9c7af42539af01d787fcb3b4d",
    "findings": [
     "gin::fs.go::Open::taint.path-traversal",
     "gin::gin.go::redirectRequest::taint.open-redirect",
-    "gin::render/html.go::/home/oxisrael/Friehub/Taas/Frensense-v2/Frensense-v2/target/real-repos/gin/render/html.go::Render::taint.template-injection",
-    "gin::render/redirect.go::/home/oxisrael/Friehub/Taas/Frensense-v2/Frensense-v2/target/real-repos/gin/render/redirect.go::Render::taint.open-redirect",
+    "gin::render/html.go::render/html.go::Render::taint.template-injection",
+    "gin::render/redirect.go::render/redirect.go::Render::taint.open-redirect",
     "gin::routergroup.go::<fn@8230>::taint.path-traversal"
    ]
   },
   "zlib": {
    "commit": "51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf",
    "findings": [
-    "zlib::contrib/minizip/minizip.c::/home/oxisrael/Friehub/Taas/Frensense-v2/Frensense-v2/target/real-repos/zlib/contrib/minizip/minizip.c::main::taint.buffer-overflow",
+    "zlib::contrib/minizip/minizip.c::contrib/minizip/minizip.c::main::taint.buffer-overflow",
     "zlib::contrib/puff/pufftest.c::load::check.double-free",
     "zlib::contrib/puff/pufftest.c::load::taint.path-traversal",
     "zlib::contrib/testzlib/testzlib.c::ReadFileMemory::taint.path-traversal",
@@ -56,7 +54,7 @@
     "zlib::examples/gun.c::copymeta::taint.path-traversal",
     "zlib::examples/gun.c::gunzip::taint.path-traversal",
     "zlib::examples/gzlog.c::log_recover::check.memory-leak",
-    "zlib::examples/zran.c::/home/oxisrael/Friehub/Taas/Frensense-v2/Frensense-v2/target/real-repos/zlib/examples/zran.c::main::taint.path-traversal",
+    "zlib::examples/zran.c::examples/zran.c::main::taint.path-traversal",
     "zlib::gzlib.c::gz_open::taint.buffer-overflow",
     "zlib::gzlib.c::gzdopen::check.memory-leak"
    ]

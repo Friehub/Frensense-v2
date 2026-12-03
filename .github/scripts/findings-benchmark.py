@@ -115,13 +115,23 @@ def scan_repo(binary: Path, repo: PinnedRepo, checkout: Path) -> dict[str, objec
         data = json.loads(payload)
         advisories = data.get("advisories") or data.get("findings") or []
 
+    def portable(value: str) -> str:
+        """Nothing machine-specific may reach the baseline.
+
+        The checkout lives in a different directory on every machine and on
+        CI, so both the file and the enclosing symbol are made relative to it;
+        a symbol that still looks like an absolute path keeps only its name.
+        """
+        value = value.replace(prefix, "").replace(ROOT.as_posix() + "/", "")
+        if value.startswith("/"):
+            value = Path(value).name
+        return value.strip() or "<top>"
+
     prefix = checkout.as_posix() + "/"
     findings = set()
     for advisory in advisories:
-        path = advisory.get("file_path", "")
-        if path.startswith(prefix):
-            path = path[len(prefix) :]
-        symbol = advisory.get("enclosing_symbol") or "<top>"
+        path = portable(advisory.get("file_path", ""))
+        symbol = portable(advisory.get("enclosing_symbol") or "<top>")
         rule = advisory.get("rule_id") or "<unknown>"
         findings.add(f"{repo.name}::{path}::{symbol}::{rule}")
     return {
