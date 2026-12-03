@@ -16,7 +16,7 @@ pub(super) struct Verdict {
     /// engine already separates the pair, since a separating pair needs no
     /// fact (an anchor) and a `knowledge`/`precision` family that still
     /// separates is already reported by the purpose checks.
-    trials: Vec<(String, bool, bool)>,
+    pub(crate) trials: Vec<(String, bool, bool)>,
 }
 
 impl Verdict {

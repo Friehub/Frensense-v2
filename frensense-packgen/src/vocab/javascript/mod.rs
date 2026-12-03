@@ -7,8 +7,9 @@
 //! Framework-specific knowledge lives in dedicated modules:
 //! - `core.rs`: Generic DOM, Node.js, and core JavaScript/TypeScript APIs.
 //! - `dom.rs`: Browser inputs (URL, referrer, cookie) a page hands to a component.
-//! - `angular.rs`: DomSanitizer bypass sinks (templates are sanitized).
-//! - `nextjs.rs`: Next.js App Router and Pages Router (`next/server`, `next/navigation`, `next/headers`, `next/cache`).
+//! - `angular.rs`: DomSanitizer bypass sinks and `ActivatedRoute` sources (templates are sanitized).
+//! - `nextjs.rs`: Next.js App Router and Pages Router (`next/server`, `next/navigation`, `next/headers`, `next/cache`, `next/router`).
+//! - `svelte.rs`: Svelte internals (`svelte/internal`, `svelte/internal/client`) and SvelteKit (`@sveltejs/kit`).
 //! - `vue.rs`: Vue 3, Vue Router (`vue-router`), and Pinia reactivity/routing.
 //! - `nestjs.rs`: NestJS controller route decorators and database ORM sinks (`@nestjs/typeorm`, `@nestjs/mongoose`).
 //! - `nuxt.rs`: Nuxt 3, Nitro, h3, and ofetch (`h3`, `ofetch`, `nuxt`).
@@ -25,6 +26,7 @@ mod nextjs;
 mod nuxt;
 mod propagators;
 mod sanitizers;
+mod svelte;
 mod vue;
 
 use std::sync::LazyLock;
@@ -91,6 +93,7 @@ static SHARED_TABLES: LazyLock<SharedJsVocabTables> = LazyLock::new(|| {
     package_scoped_sinks.extend_from_slice(vue::VUE_PACKAGE_SCOPED_SINKS);
     package_scoped_sinks.extend_from_slice(nestjs::NESTJS_PACKAGE_SCOPED_SINKS);
     package_scoped_sinks.extend_from_slice(nuxt::NUXT_PACKAGE_SCOPED_SINKS);
+    package_scoped_sinks.extend_from_slice(svelte::SVELTE_PACKAGE_SCOPED_SINKS);
     let package_scoped_sinks = Box::leak(package_scoped_sinks.into_boxed_slice());
 
     let mut sink_signatures = Vec::new();
@@ -100,9 +103,11 @@ static SHARED_TABLES: LazyLock<SharedJsVocabTables> = LazyLock::new(|| {
     let mut source_patterns = Vec::new();
     source_patterns.extend_from_slice(core::JS_SOURCE_PATTERNS);
     source_patterns.extend_from_slice(dom::DOM_SOURCE_PATTERNS);
+    source_patterns.extend_from_slice(angular::ANGULAR_SOURCE_PATTERNS);
     source_patterns.extend_from_slice(nextjs::NEXTJS_SOURCE_PATTERNS);
     source_patterns.extend_from_slice(vue::VUE_SOURCE_PATTERNS);
     source_patterns.extend_from_slice(nuxt::NUXT_SOURCE_PATTERNS);
+    source_patterns.extend_from_slice(svelte::SVELTE_SOURCE_PATTERNS);
     let source_patterns = Box::leak(source_patterns.into_boxed_slice());
 
     let mut propagators = Vec::new();

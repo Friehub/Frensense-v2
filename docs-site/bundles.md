@@ -5,7 +5,7 @@ description: What a Frensense bundle is, how to download and use one, and how to
 
 # Bundles (`.frc`)
 
-Frensense ships with a built-in knowledge pack: 1,627 facts about sources,
+Frensense ships with a built-in knowledge pack: 1,629 facts about sources,
 sinks and sanitizers for the languages it supports. A **bundle** is an extra
 pack you load on top, for frameworks and libraries the built-in pack does not
 know. If a scan misses a vulnerability because the engine has never heard of

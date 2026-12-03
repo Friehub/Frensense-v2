@@ -182,7 +182,7 @@ pub fn read_bundle_parts(bytes: &[u8]) -> Result<(BundleHeader, &[u8]), String> 
 ///
 /// Both are the first fields of every version of [`BundleHeader`], and bincode
 /// 1.x encodes them fixed-width little-endian, so the prefix is stable.
-pub(super) fn peek_header_prefix(header_data: &[u8]) -> Result<([u8; 4], u32), String> {
+pub(crate) fn peek_header_prefix(header_data: &[u8]) -> Result<([u8; 4], u32), String> {
     if header_data.len() < 8 {
         return Err(format!(
             "Bundle header truncated ({} bytes, need at least 8)",

@@ -303,3 +303,56 @@ fn language_pack_entries_are_the_sole_source_of_provider_knowledge() {
         );
     }
 }
+
+/// Framework knowledge ships in both JS packs and is package-qualified: a
+/// scoped sink installs under `(javascript|typescript, package)`, so it fires
+/// only when the call's import origin resolves to that package. A bare
+/// `LanguageSink` for the same call would match it anywhere, which is the
+/// duplicate this keeps out.
+#[test]
+fn framework_facts_are_package_scoped_in_both_js_packs() {
+    let entries = crate::default_pack_entries();
+    let scoped = |lang: &str, package: &str, call: &str| {
+        entries.iter().any(|e| {
+            matches!(
+                e,
+                LearnedFactEntry::LanguageSinkSlots {
+                    language,
+                    call: entry_call,
+                    package: Some(entry_package),
+                    ..
+                } if language.as_str() == lang
+                    && entry_call == call
+                    && entry_package == package
+            )
+        })
+    };
+    let bare = |call: &str| {
+        entries.iter().any(|e| {
+            matches!(e, LearnedFactEntry::LanguageSink { call: entry_call, .. } if entry_call == call)
+        })
+    };
+
+    for lang in ["javascript", "typescript"] {
+        for (package, call) in [
+            ("svelte/internal", "set_inner_html"),
+            ("svelte/internal/client", "set_inner_html"),
+            ("@sveltejs/kit", "setHeaders"),
+            ("next/server", "NextResponse.redirect"),
+            ("next/cache", "revalidatePath"),
+            ("@nestjs/mongoose", "find"),
+        ] {
+            assert!(
+                scoped(lang, package, call),
+                "{lang}: expected a `{call}` sink scoped to `{package}`"
+            );
+        }
+    }
+
+    for call in ["set_inner_html", "setHeaders"] {
+        assert!(
+            !bare(call),
+            "`{call}` must stay package-scoped, not a bare language sink"
+        );
+    }
+}

@@ -64,4 +64,11 @@ pub(super) static NEXTJS_SOURCE_PATTERNS: &[&str] = &[
     "req.nextUrl.pathname",
     // Next.js App Router PageProps / parameter destructuring
     "searchParams",
+    // App Router request-scoped APIs: `draftMode()` is attacker-controlled
+    // when it is on, and the layout segment hooks expose the raw URL path.
+    "draftMode",
+    "useSelectedLayoutSegments",
+    // Pages Router route object (`next/router`): `router.query` holds the
+    // parsed query string, which the App Router spells `searchParams`.
+    "router.query",
 ];

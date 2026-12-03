@@ -188,7 +188,7 @@ pub(super) struct BundleHeaderV7 {
 /// genuine pre-v7 envelope: hand-writing the four-field bytes is how we
 /// exercise the version branch without depending on a real v6 corpus file.
 #[derive(serde::Serialize, serde::Deserialize)]
-pub(super) struct BundleHeaderV6 {
+pub(crate) struct BundleHeaderV6 {
     #[allow(dead_code)]
     pub(super) magic: [u8; 4],
     #[allow(dead_code)]
