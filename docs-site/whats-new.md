@@ -9,7 +9,7 @@ A quick look at what changed in each release, written for everyone (no compiler 
 
 ---
 
-## 0.10.0 - Sinks That Know Where They Came From
+## 0.9.4 - Sinks That Know Where They Came From
 
 **A package-scoped sink now reports the class it was taught, more frameworks are recognized, and bundles install about twice as fast.**
 

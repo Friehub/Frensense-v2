@@ -58,7 +58,7 @@ needless_pass_by_value = "warn"
 
 [package]
 name = "frensense"
-version = "0.10.0"
+version = "0.9.4"
 authors = ["Friehub Developers"]
 edition = "2024"
 description = "Frensense: deterministic dataflow security scanner."

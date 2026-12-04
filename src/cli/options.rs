@@ -58,7 +58,7 @@ pub struct CliOptions {
     /// Output only code health and hygiene findings (e.g. function complexity).
     pub enable_hygiene: bool,
     /// Output only repository/corpus policy findings.
-    pub enable_policy: bool,
+    pub(crate) enable_policy: bool,
     /// Maximum cyclomatic complexity ceiling before emitting function_complexity.
     pub max_complexity: Option<usize>,
     /// Exit with code 2 if the scan was incomplete, degraded, or had errors.

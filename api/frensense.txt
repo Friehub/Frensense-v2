@@ -37,7 +37,6 @@ pub frensense::cli::options::CliOptions::diff_only: bool
 pub frensense::cli::options::CliOptions::disable_rules: alloc::vec::Vec<alloc::string::String>
 pub frensense::cli::options::CliOptions::emit_baseline_path: core::option::Option<alloc::string::String>
 pub frensense::cli::options::CliOptions::enable_hygiene: bool
-pub frensense::cli::options::CliOptions::enable_policy: bool
 pub frensense::cli::options::CliOptions::explain: bool
 pub frensense::cli::options::CliOptions::explain_json_path: core::option::Option<std::path::PathBuf>
 pub frensense::cli::options::CliOptions::fail_on_incomplete: bool
@@ -183,7 +182,6 @@ pub frensense::cli::CliOptions::diff_only: bool
 pub frensense::cli::CliOptions::disable_rules: alloc::vec::Vec<alloc::string::String>
 pub frensense::cli::CliOptions::emit_baseline_path: core::option::Option<alloc::string::String>
 pub frensense::cli::CliOptions::enable_hygiene: bool
-pub frensense::cli::CliOptions::enable_policy: bool
 pub frensense::cli::CliOptions::explain: bool
 pub frensense::cli::CliOptions::explain_json_path: core::option::Option<std::path::PathBuf>
 pub frensense::cli::CliOptions::fail_on_incomplete: bool
