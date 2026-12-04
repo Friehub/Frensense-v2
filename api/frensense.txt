@@ -366,21 +366,21 @@ pub fn frensense::identity::identity() -> serde_json::value::Value
 pub fn frensense::identity::producer() -> serde_json::value::Value
 pub mod frensense::lsp
 pub mod frensense::lsp::framing
-pub fn frensense::lsp::framing::read_message(&mut impl alloc::io::buf_read::BufRead) -> core::io::error::Result<core::option::Option<alloc::string::String>>
-pub fn frensense::lsp::framing::write_message(&mut impl core::io::write::Write, &str) -> core::io::error::Result<()>
+pub fn frensense::lsp::framing::read_message(&mut impl std::io::BufRead) -> std::io::error::Result<core::option::Option<alloc::string::String>>
+pub fn frensense::lsp::framing::write_message(&mut impl std::io::Write, &str) -> std::io::error::Result<()>
 pub mod frensense::lsp::server
 pub fn frensense::lsp::server::diagnostic_from_advisory(&frensense::Advisory) -> frensense::lsp::server::DiagnosticItem
 pub fn frensense::lsp::server::diagnostics_for_file(&mut frensense::engine::project::Engine, &std::path::Path) -> frensense::Result<alloc::vec::Vec<frensense::lsp::server::DiagnosticItem>>
 pub fn frensense::lsp::server::initialize_result() -> serde_json::value::Value
 pub fn frensense::lsp::server::path_to_uri(&str) -> alloc::string::String
 pub fn frensense::lsp::server::publish_params(&str, &[frensense::lsp::server::DiagnosticItem]) -> frensense::lsp::server::PublishParams
-pub fn frensense::lsp::server::run_server(&mut impl alloc::io::buf_read::BufRead, &mut impl core::io::write::Write, core::option::Option<&str>) -> core::io::error::Result<()>
+pub fn frensense::lsp::server::run_server(&mut impl std::io::BufRead, &mut impl std::io::Write, core::option::Option<&str>) -> std::io::error::Result<()>
 pub fn frensense::lsp::server::severity_code(frensense_lang::severity::Severity) -> u8
 pub fn frensense::lsp::server::uri_to_path(&str) -> alloc::string::String
 pub type frensense::lsp::server::DiagnosticItem = serde_json::value::Value
 pub type frensense::lsp::server::PublishParams = serde_json::value::Value
 pub fn frensense::lsp::diagnostics_for_file(&mut frensense::engine::project::Engine, &std::path::Path) -> frensense::Result<alloc::vec::Vec<frensense::lsp::server::DiagnosticItem>>
-pub fn frensense::lsp::run_server(&mut impl alloc::io::buf_read::BufRead, &mut impl core::io::write::Write, core::option::Option<&str>) -> core::io::error::Result<()>
+pub fn frensense::lsp::run_server(&mut impl std::io::BufRead, &mut impl std::io::Write, core::option::Option<&str>) -> std::io::error::Result<()>
 pub type frensense::lsp::DiagnosticItem = serde_json::value::Value
 pub type frensense::lsp::PublishParams = serde_json::value::Value
 pub mod frensense::mcp
@@ -496,7 +496,7 @@ pub fn frensense::reporter::render_taint_path(&frensense_engine::analysis::taint
 pub enum frensense::FrensenseError
 pub frensense::FrensenseError::Config(alloc::string::String)
 pub frensense::FrensenseError::Engine(alloc::string::String)
-pub frensense::FrensenseError::Io(core::io::error::Error)
+pub frensense::FrensenseError::Io(std::io::error::Error)
 #[non_exhaustive] pub struct frensense::Advisory
 pub frensense::Advisory::column: u32
 pub frensense::Advisory::confidence: f64

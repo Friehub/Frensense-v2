@@ -163,6 +163,7 @@ fn pattern_overlays_registry_when_rules_match() {
             "checker",
             "policy_custom_rule",
             "policy",
+            "policy_finding",
             "provenance:spec",
             "CWE-79",
             "CVSS:7.5",

@@ -192,7 +192,11 @@ pub(crate) fn apply_with_profile_modes_counted(
     let mut below_severity = 0;
 
     for a in advisories {
-        let is_policy = a.tags.iter().any(|tag| tag == "policy");
+        // `policy_finding` is the marker a policy conclusion carries; the
+        // plain `policy` tag is also every built-in checker card's family
+        // name, so selecting on it here hid checker findings from a normal
+        // scan (`--policy` was the only way to see a weak hash).
+        let is_policy = a.tags.iter().any(|tag| tag == "policy_finding");
         let tier_allowed = if is_policy {
             enable_policy
         } else if enable_hygiene {

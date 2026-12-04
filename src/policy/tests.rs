@@ -147,7 +147,7 @@ fn recommended_profile_includes_beta_only() {
 #[test]
 fn hygiene_flag_is_health_only() {
     let mut policy = mock_advisory(RuleTier::Hygiene, Severity::Warning);
-    policy.tags.push("policy".to_string());
+    policy.tags.push("policy_finding".to_string());
     let advisories = vec![
         mock_advisory(RuleTier::Stable, Severity::Warning),
         mock_advisory(RuleTier::Beta, Severity::Warning),
@@ -169,7 +169,7 @@ fn hygiene_flag_is_health_only() {
 #[test]
 fn policy_mode_excludes_normal_security_and_health() {
     let mut policy = mock_advisory(RuleTier::Stable, Severity::Info);
-    policy.tags.push("policy".to_string());
+    policy.tags.push("policy_finding".to_string());
     let security = mock_advisory(RuleTier::Stable, Severity::Info);
     let health = mock_advisory(RuleTier::Hygiene, Severity::Info);
 
@@ -187,10 +187,10 @@ fn policy_mode_excludes_normal_security_and_health() {
     );
 
     assert_eq!(reported.len(), 1);
-    assert!(reported[0].tags.iter().any(|tag| tag == "policy"));
+    assert!(reported[0].tags.iter().any(|tag| tag == "policy_finding"));
 
     let mut policy = mock_advisory(RuleTier::Stable, Severity::Warning);
-    policy.tags.push("policy".to_string());
+    policy.tags.push("policy_finding".to_string());
     let (reported, _, _, _) = apply_with_profile_modes_counted(
         vec![policy],
         0.0,
