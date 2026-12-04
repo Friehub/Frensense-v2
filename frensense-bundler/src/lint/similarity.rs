@@ -150,15 +150,21 @@ pub(super) fn edit_distance(a: &str, b: &str) -> usize {
     let a: Vec<char> = a.chars().collect();
     let b: Vec<char> = b.chars().collect();
     let mut prev: Vec<usize> = (0..=b.len()).collect();
-    for i in 1..=a.len() {
-        let mut cur = vec![i; b.len() + 1];
-        for j in 1..=b.len() {
-            let cost = usize::from(a[i - 1] != b[j - 1]);
-            cur[j] = (prev[j] + 1).min(cur[j - 1] + 1).min(prev[j - 1] + cost);
+    for (ei, ca) in a.iter().enumerate() {
+        let mut cur: Vec<usize> = Vec::with_capacity(b.len() + 1);
+        cur.push(ei + 1);
+        for (ej, cb) in b.iter().enumerate() {
+            let cost = usize::from(ca != cb);
+            // Rows are walked by adjacent pairs, so every lookup is one the
+            // loop itself has already filled: `unwrap_or` only states that.
+            let up = prev.get(ej + 1).copied().unwrap_or(ej + 1) + 1;
+            let left = cur.last().copied().unwrap_or(ei) + 1;
+            let diag = prev.get(ej).copied().unwrap_or(ej) + cost;
+            cur.push(up.min(left).min(diag));
         }
         prev = cur;
     }
-    prev[b.len()]
+    prev.last().copied().unwrap_or(b.len())
 }
 
 pub(super) fn canonical_cwe(raw: &str) -> Option<u32> {

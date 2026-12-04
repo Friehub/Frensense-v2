@@ -14,6 +14,19 @@ use crate::role_map::{
 };
 use frensense_engine::analysis::taint::facts::{LearnedFactEntry, PolicyRequirement, PolicyScope};
 
+/// One package-scoped sink row: `(call, package, label, dangerous slots)`.
+pub(crate) type PackageSinkRow = (&'static str, &'static str, SinkLabel, &'static [usize]);
+/// A table of [`PackageSinkRow`]s, as a pack ships it.
+pub(crate) type PackageSinkTable = &'static [PackageSinkRow];
+/// One language sink signature: `(call, dangerous slots, bound args safe)`.
+pub(crate) type SinkSignatureRow = (&'static str, &'static [usize], bool);
+/// A table of [`SinkSignatureRow`]s, as a pack ships it.
+pub(crate) type SinkSignatureTable = &'static [SinkSignatureRow];
+/// One IDOR sink: `(call, names of the arguments that carry the object id)`.
+pub(crate) type IdorSinkRow = (&'static str, &'static [&'static str]);
+/// A table of [`IdorSinkRow`]s, as a pack ships it.
+pub(crate) type IdorSinkTable = &'static [IdorSinkRow];
+
 mod bare_sinks;
 mod c;
 mod go;
@@ -49,10 +62,9 @@ pub(crate) struct LanguageVocab {
     /// Package-scoped framework sinks (dotted call, package, label):
     /// facts installed under (package, call) so a call only counts as a
     /// sink when import-origin resolution names the package.
-    pub package_scoped_sinks:
-        &'static [(&'static str, &'static str, SinkLabel, &'static [usize])],
-    pub sink_signatures: &'static [(&'static str, &'static [usize], bool)],
-    pub idor_sinks: &'static [(&'static str, &'static [&'static str])],
+    pub package_scoped_sinks: PackageSinkTable,
+    pub sink_signatures: SinkSignatureTable,
+    pub idor_sinks: IdorSinkTable,
     pub source_patterns: &'static [&'static str],
     pub request_param_names: &'static [&'static str],
     pub sanitizer_names: &'static [&'static str],
@@ -391,7 +403,7 @@ mod tier_tests {
             let card = frensense_lang::rule_card::checker_card(p.rule)
                 .unwrap_or_else(|| panic!("policy `{}` has no rule card", p.rule));
             assert!(
-                card.cwe.first().is_some(),
+                !card.cwe.is_empty(),
                 "policy `{}` card `{}` names no CWE",
                 p.rule,
                 card.id

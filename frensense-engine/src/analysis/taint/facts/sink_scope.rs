@@ -274,6 +274,20 @@ impl FactTable {
     }
 }
 
+impl FactTable {
+    /// Apply a whole `(call, package, kinds)` table, as a bundle payload
+    /// carries it. Returns how many installed signatures it reached.
+    pub fn apply_sink_base_kinds<'a, I>(&mut self, scopes: I) -> usize
+    where
+        I: IntoIterator<Item = (&'a str, Option<&'a str>, &'a [String])>,
+    {
+        scopes
+            .into_iter()
+            .filter(|(call, package, kinds)| self.qualify_sink_base_kinds(call, *package, kinds))
+            .count()
+    }
+}
+
 #[cfg(test)]
 mod role_tests {
     use super::*;
@@ -344,19 +358,5 @@ mod role_tests {
             assert_eq!(SinkRole::from_tag(role.tag()), Some(role));
         }
         assert_eq!(SinkRole::from_tag("nonsense"), None);
-    }
-}
-
-impl FactTable {
-    /// Apply a whole `(call, package, kinds)` table, as a bundle payload
-    /// carries it. Returns how many installed signatures it reached.
-    pub fn apply_sink_base_kinds<'a, I>(&mut self, scopes: I) -> usize
-    where
-        I: IntoIterator<Item = (&'a str, Option<&'a str>, &'a [String])>,
-    {
-        scopes
-            .into_iter()
-            .filter(|(call, package, kinds)| self.qualify_sink_base_kinds(call, *package, kinds))
-            .count()
     }
 }

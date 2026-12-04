@@ -158,7 +158,7 @@ pub fn group_families(corpus_dir: &Path) -> Result<Vec<Family>, String> {
         // `html` dropped every family of them.
         let Some(ext) = registry_ext(&path).map(str::to_string) else {
             let bare = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-            eprintln!(
+            crate::output::errln!(
                 "[facts] skip {}: extension `.{bare}` has no language spec",
                 path.display()
             );
@@ -173,7 +173,7 @@ pub fn group_families(corpus_dir: &Path) -> Result<Vec<Family>, String> {
             // A file the corpus walker found but the family naming cannot
             // place: it is not compensation for anything, and silently
             // dropping it made a mistyped variant look like a passing one.
-            eprintln!(
+            crate::output::errln!(
                 "[facts] skip {}: not a <family>_positive/_negative variant",
                 path.display()
             );
@@ -185,7 +185,7 @@ pub fn group_families(corpus_dir: &Path) -> Result<Vec<Family>, String> {
         // proof of generalization. The `_heldout_` infix marks them
         // (e.g. `<family>_heldout_positive.c`).
         if family.ends_with("_heldout") {
-            eprintln!(
+            crate::output::errln!(
                 "[facts] skip {}: held-out verification variant (never learned from)",
                 path.display()
             );
@@ -250,7 +250,7 @@ pub fn group_families(corpus_dir: &Path) -> Result<Vec<Family>, String> {
     let mut mixed_files: FxHashMap<&str, Vec<String>> =
         mixed.keys().map(|s| (*s, Vec::new())).collect();
     for stem in mixed.keys() {
-        eprintln!(
+        crate::output::errln!(
             "[facts] WARNING: family stem '{stem}' mixes languages; splitting into \
              per-language sub-families so votes never cross language boundaries"
         );
@@ -297,7 +297,7 @@ pub fn group_families(corpus_dir: &Path) -> Result<Vec<Family>, String> {
             .get(stem)
             .map(|v| v.join(", "))
             .unwrap_or_default();
-        eprintln!("[facts]   stem '{stem}' files: {files}");
+        crate::output::errln!("[facts]   stem '{stem}' files: {files}");
     }
 
     let mut out: Vec<Family> = families.into_values().collect();

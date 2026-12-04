@@ -9,7 +9,7 @@ use super::*;
 /// old fallback, `(package, call)` plus a bare twin changed nothing, so a
 /// conversion to package scoping was a no-op by construction. These are the
 /// rows of the decision matrix documented on `SinkOrigin`.
-mod origin_model_tests {
+mod matrix {
     use super::*;
     use crate::analysis::taint::facts::sink_scope::SinkOrigin;
 

@@ -12,7 +12,9 @@
 /// Includes dense-driver name variants (sqlx-style) so `db.Query` (any
 /// package) and `xx.Query` (sqlx export) arm the same fact under either
 /// import origin.
-pub(crate) static GO_SINK_SIGNATURES: &[(&str, &[usize], bool)] = &[
+use crate::vocab::{PackageSinkTable, SinkSignatureTable};
+
+pub(crate) static GO_SINK_SIGNATURES: SinkSignatureTable = &[
     // database/sql: Query/Exec(sql, args...)
     ("Query", &[0], true),
     ("QueryRow", &[0], true),
@@ -89,33 +91,32 @@ pub(crate) static GO_SINK_NAMES: &[(&str, crate::role_map::SinkLabel)] = &[
 /// their origin gives the walker the all-args slot layout for the actual
 /// `net/http` package while `db.Get` keeps the sqlx rule. `(dotted call,
 /// package, label)`.
-pub(crate) static GO_PACKAGE_SCOPED_SINKS: &[(&str, &str, crate::role_map::SinkLabel, &[usize])] =
-    &[
-        (
-            "http.Get",
-            "net/http",
-            crate::role_map::SinkLabel::Ssrf,
-            &[0],
-        ),
-        (
-            "http.Post",
-            "net/http",
-            crate::role_map::SinkLabel::Ssrf,
-            &[0],
-        ),
-        (
-            "http.Head",
-            "net/http",
-            crate::role_map::SinkLabel::Ssrf,
-            &[0],
-        ),
-        (
-            "http.Do",
-            "net/http",
-            crate::role_map::SinkLabel::Ssrf,
-            &[0],
-        ),
-    ];
+pub(crate) static GO_PACKAGE_SCOPED_SINKS: PackageSinkTable = &[
+    (
+        "http.Get",
+        "net/http",
+        crate::role_map::SinkLabel::Ssrf,
+        &[0],
+    ),
+    (
+        "http.Post",
+        "net/http",
+        crate::role_map::SinkLabel::Ssrf,
+        &[0],
+    ),
+    (
+        "http.Head",
+        "net/http",
+        crate::role_map::SinkLabel::Ssrf,
+        &[0],
+    ),
+    (
+        "http.Do",
+        "net/http",
+        crate::role_map::SinkLabel::Ssrf,
+        &[0],
+    ),
+];
 
 /// Sanitizer classification for Go.
 pub(crate) fn go_classify_sanitizer(call: &str) -> Option<crate::role_map::SanitizerKind> {

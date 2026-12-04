@@ -10,7 +10,9 @@
 /// *parameterized* values, the two largest structural FP classes.
 /// Empty `dangerous_slots` = every slot dangerous (the default when a call
 /// has no entry here).
-pub(crate) static JS_SINK_SIGNATURES: &[(&str, &[usize], bool)] = &[
+use crate::vocab::SinkSignatureTable;
+
+pub(crate) static JS_SINK_SIGNATURES: SinkSignatureTable = &[
     // ── Crypto / auth: slot 1 is a developer-controlled key/secret ──
     // NOTE: jwt.verify/jwt.decode are deliberately NOT here and NOT in the
     // sink table: verification APIs consume tainted tokens *by design*,

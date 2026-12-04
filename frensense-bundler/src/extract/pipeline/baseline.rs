@@ -37,13 +37,13 @@ pub(super) fn prepare(
     // every fact.
     let prepared: Vec<PreparedFamily> = parallel::map_ordered(families, |f| {
         let Some((_, facts)) = fam_tables.get(&f.id) else {
-            eprintln!("[facts] skip family {}: no seeded tables", f.id);
+            crate::output::errln!("[facts] skip family {}: no seeded tables", f.id);
             return None;
         };
         match PreparedFamily::new(f, facts) {
             Ok(p) => Some(p),
             Err(e) => {
-                eprintln!("[facts] skip family {}: {e}", f.id);
+                crate::output::errln!("[facts] skip family {}: {e}", f.id);
                 None
             }
         }
@@ -102,7 +102,7 @@ pub(super) fn prepare(
     if std::env::var("FXDBG").is_ok() {
         for p in &prepared {
             if let Some(b) = baseline.get(&p.id) {
-                eprintln!("[facts] {} baseline {b:?}", p.id);
+                crate::output::errln!("[facts] {} baseline {b:?}", p.id);
             }
         }
     }

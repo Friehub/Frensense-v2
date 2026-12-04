@@ -143,7 +143,7 @@ pub(super) fn run(
         // separates under it, and must not break any family that separated
         // at baseline. Trials run under each family's own tables.
         if std::env::var("FXDBG").is_ok() {
-            eprintln!("[gate] candidate key={} support={}", key, support);
+            crate::output::errln!("[gate] candidate key={} support={}", key, support);
         }
         // Candidate call names (trigger + guard), a family whose variants
         // never call any of them cannot change separation under this fact,
@@ -364,7 +364,7 @@ pub(super) fn run(
         }
         if let Some(reason) = reject {
             if std::env::var("FXDBG").is_ok() {
-                eprintln!("[gate] REJECT key={key} support={support} reason={reason}");
+                crate::output::errln!("[gate] REJECT key={key} support={support} reason={reason}");
             }
             rejected.push((key.clone(), cand.clone(), support, cell_count, fams.clone()));
             candidate_reports.push(CandidateReport {
@@ -378,7 +378,7 @@ pub(super) fn run(
             continue;
         }
         if std::env::var("FXDBG").is_ok() {
-            eprintln!("[gate] PUBLISH key={key} support={support}");
+            crate::output::errln!("[gate] PUBLISH key={key} support={support}");
         }
         candidate_reports.push(CandidateReport {
             key: key.clone(),

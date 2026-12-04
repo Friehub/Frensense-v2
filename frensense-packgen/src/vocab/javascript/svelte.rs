@@ -24,12 +24,13 @@
 //! Every sink row is package-qualified, so it installs under
 //! `(javascript|typescript, package)` and fires only when the call's import
 //! origin resolves to that package.
+use crate::vocab::PackageSinkTable;
 
 use crate::role_map::SinkLabel;
 
 /// Package-scoped sinks for Svelte internals and SvelteKit (`call`, `package`,
 /// `label`, dangerous slots).
-pub(super) static SVELTE_PACKAGE_SCOPED_SINKS: &[(&str, &str, SinkLabel, &[usize])] = &[
+pub(super) static SVELTE_PACKAGE_SCOPED_SINKS: PackageSinkTable = &[
     ("set_inner_html", "svelte/internal", SinkLabel::XssDom, &[1]),
     (
         "set_inner_html",

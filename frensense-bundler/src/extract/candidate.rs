@@ -245,40 +245,14 @@ impl Candidate {
                 unless_guard,
                 unless_range_check,
                 package,
-            } => {
-                // A family-declared package turns the check into a
-                // package-scoped policy (same engine mechanism as
-                // `Candidate::Policy` + package): the generic presence
-                // trigger can then never collide with unrelated bundle
-                // families that share the verb but not the package import.
-                if let Some(pkg) = package {
-                    let mut require = Vec::new();
-                    if let Some(g) = unless_guard {
-                        require.push(PolicyRequirement::GuardCall { call: g.clone() });
-                    }
-                    if let Some(ops) = unless_range_check {
-                        require.push(PolicyRequirement::RangeCheck { ops: ops.clone() });
-                    }
-                    LearnedFactEntry::PolicyScoped {
-                        rule: rule.clone(),
-                        when_call: call.clone(),
-                        require,
-                        scope: PolicyScope::Function,
-                        message: message.clone(),
-                        severity: "warning".into(),
-                        package: pkg.clone(),
-                    }
-                } else {
-                    LearnedFactEntry::Check {
-                        rule: rule.clone(),
-                        call: call.clone(),
-                        message: message.clone(),
-                        severity: "warning".into(),
-                        unless_guard: unless_guard.clone(),
-                        unless_range_check: unless_range_check.clone(),
-                    }
-                }
-            }
+            } => check_entry(
+                rule,
+                call,
+                message,
+                unless_guard,
+                unless_range_check,
+                package,
+            ),
             Candidate::Policy {
                 rule,
                 call,
@@ -286,28 +260,7 @@ impl Candidate {
                 require,
                 scope,
                 package,
-            } => {
-                if let Some(pkg) = package {
-                    LearnedFactEntry::PolicyScoped {
-                        rule: rule.clone(),
-                        when_call: call.clone(),
-                        require: require.clone(),
-                        scope: *scope,
-                        message: message.clone(),
-                        severity: "warning".into(),
-                        package: pkg.clone(),
-                    }
-                } else {
-                    LearnedFactEntry::Policy {
-                        rule: rule.clone(),
-                        when_call: call.clone(),
-                        require: require.clone(),
-                        scope: *scope,
-                        message: message.clone(),
-                        severity: "warning".into(),
-                    }
-                }
-            }
+            } => policy_entry(rule, call, message, require, *scope, package),
             Candidate::MemoryContract {
                 name,
                 returns_fresh,
@@ -357,6 +310,16 @@ impl Candidate {
 mod apply;
 
 pub use apply::apply_candidate;
+
+/// A `Check` candidate as a wire entry.
+///
+/// A family-declared package turns the check into a package-scoped policy (the
+/// same engine mechanism as [`Candidate::Policy`] with a package), so the
+/// generic presence trigger can never collide with unrelated bundle families
+/// that share the verb but not the package import.
+mod entry;
+
+pub(crate) use entry::{check_entry, check_requirements, policy_entry};
 
 pub fn fact_key(e: &LearnedFactEntry) -> (String, String) {
     match e {

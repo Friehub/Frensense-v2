@@ -436,7 +436,7 @@ fn handle_bundle_command(args: &[String]) -> Result<bool> {
             println!("Frensense Bundle Inspector: inspect metadata and facts of a .frc bundle.");
             println!();
             println!("Usage: frensense bundle info <file.frc> [--json]");
-            std::process::exit(0);
+            return Ok(true);
         }
         // `--json` may appear anywhere after `info`; the first non-flag arg
         // is the bundle path.

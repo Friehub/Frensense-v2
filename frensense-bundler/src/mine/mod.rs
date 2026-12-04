@@ -51,32 +51,32 @@ pub fn cli(args: &[String]) -> i32 {
     while let Some(arg) = it.next() {
         match arg.as_str() {
             "-h" | "--help" => {
-                println!("{USAGE}");
+                crate::output::outln!("{USAGE}");
                 return 0;
             }
             "--json" => json = true,
             "--out" | "-o" => match it.next() {
                 Some(v) => out_path = Some(PathBuf::from(v)),
                 None => {
-                    eprintln!("Error: missing value for {arg}");
+                    crate::output::errln!("Error: missing value for {arg}");
                     return 2;
                 }
             },
             "--discover-sinks" => match it.next() {
                 Some(v) => bundle_path = Some(PathBuf::from(v)),
                 None => {
-                    eprintln!("Error: missing value for --discover-sinks");
+                    crate::output::errln!("Error: missing value for --discover-sinks");
                     return 2;
                 }
             },
             other if other.starts_with('-') => {
-                eprintln!("Error: unknown flag: {other}");
-                eprintln!("{USAGE}");
+                crate::output::errln!("Error: unknown flag: {other}");
+                crate::output::errln!("{USAGE}");
                 return 2;
             }
             other if leads_path.is_none() => leads_path = Some(PathBuf::from(other)),
             other => {
-                eprintln!("Error: unexpected argument: {other}");
+                crate::output::errln!("Error: unexpected argument: {other}");
                 return 2;
             }
         }
@@ -87,12 +87,12 @@ pub fn cli(args: &[String]) -> i32 {
             Ok(text) => match parse_leads(&text) {
                 Ok(parsed) => leads.extend(parsed),
                 Err(e) => {
-                    eprintln!("Error: {}: {e}", path.display());
+                    crate::output::errln!("Error: {}: {e}", path.display());
                     return 1;
                 }
             },
             Err(e) => {
-                eprintln!("Error: read {}: {e}", path.display());
+                crate::output::errln!("Error: read {}: {e}", path.display());
                 return 1;
             }
         }
@@ -104,22 +104,24 @@ pub fn cli(args: &[String]) -> i32 {
         {
             Ok(loaded) => leads.extend(leads_from_bundle(&loaded)),
             Err(e) => {
-                eprintln!("Error: {e}");
+                crate::output::errln!("Error: {e}");
                 return 1;
             }
         }
     }
     if leads.is_empty() {
-        eprintln!("Error: no leads (pass a leads file or --discover-sinks <bundle.frc>)");
-        eprintln!("{USAGE}");
+        crate::output::errln!(
+            "Error: no leads (pass a leads file or --discover-sinks <bundle.frc>)"
+        );
+        crate::output::errln!("{USAGE}");
         return 2;
     }
 
     let report = mine(&leads);
     if json {
-        println!("{}", report.to_json());
+        crate::output::outln!("{}", report.to_json());
     } else {
-        println!(
+        crate::output::outln!(
             "Mined {} lead(s): {} accepted, {} rejected, {} untested, {} already modelled, {} unusable",
             report.leads.len(),
             report.count(Verdict::Accepted),
@@ -129,7 +131,7 @@ pub fn cli(args: &[String]) -> i32 {
             report.count(Verdict::Unusable)
         );
         for lead in &report.leads {
-            println!(
+            crate::output::outln!(
                 "  {} `{}`: {} ({})",
                 lead.verdict.label(),
                 lead.lead.call,
@@ -141,10 +143,10 @@ pub fn cli(args: &[String]) -> i32 {
     if let Some(path) = &out_path {
         let text = accepted_facts_txt(&report);
         if let Err(e) = std::fs::write(path, text) {
-            eprintln!("Error: write {}: {e}", path.display());
+            crate::output::errln!("Error: write {}: {e}", path.display());
             return 1;
         }
-        println!(
+        crate::output::outln!(
             "Wrote {} accepted fact line(s) to {}",
             report
                 .leads

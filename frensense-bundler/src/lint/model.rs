@@ -6,12 +6,14 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
+#[non_exhaustive]
 pub enum Level {
     Error,
     Warn,
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[non_exhaustive]
 pub struct Issue {
     pub code: &'static str,
     pub level: Level,
@@ -22,6 +24,7 @@ pub struct Issue {
 
 /// One accepted-or-not family, for coverage tracking.
 #[derive(Debug, Clone, Serialize)]
+#[non_exhaustive]
 pub struct FamilyRow {
     pub family: String,
     pub lang: String,
@@ -32,6 +35,7 @@ pub struct FamilyRow {
 }
 
 #[derive(Debug, Default, Serialize)]
+#[non_exhaustive]
 pub struct Report {
     pub issues: Vec<Issue>,
     pub families: Vec<FamilyRow>,
@@ -90,6 +94,7 @@ impl Default for Options {
 }
 
 #[derive(Debug, Deserialize, Clone)]
+#[non_exhaustive]
 pub struct ClassDef {
     pub id: String,
     pub name: String,
@@ -106,6 +111,7 @@ pub struct ClassDef {
 /// (`scripts/fetch_advisories.py`); the lint itself never touches the network,
 /// so a run is deterministic and reproducible offline.
 #[derive(Debug, Deserialize, Default, Clone)]
+#[non_exhaustive]
 pub struct Advisory {
     #[serde(default)]
     pub cwe: Vec<String>,

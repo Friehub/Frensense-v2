@@ -87,7 +87,7 @@ pub fn cli(args: &[String]) -> i32 {
     while let Some(a) = it.next() {
         match a.as_str() {
             "-h" | "--help" => {
-                println!("{USAGE}");
+                crate::output::outln!("{USAGE}");
                 return 0;
             }
             "--strict" => strict = true,
@@ -124,22 +124,22 @@ pub fn cli(args: &[String]) -> i32 {
     let report = match run(&corpus, &opts) {
         Ok(r) => r,
         Err(e) => {
-            eprintln!("Error: {e}");
+            crate::output::errln!("Error: {e}");
             return 2;
         }
     };
     if json {
         match serde_json::to_string_pretty(&report) {
-            Ok(s) => println!("{s}"),
+            Ok(s) => crate::output::outln!("{s}"),
             Err(e) => {
-                eprintln!("Error: {e}");
+                crate::output::errln!("Error: {e}");
                 return 2;
             }
         }
     } else {
         print!("{}", render_text(&report));
         if coverage {
-            println!("\n{}", coverage_table(&report));
+            crate::output::outln!("\n{}", coverage_table(&report));
         }
     }
     let failed = report.errors() > 0 || (strict && report.warnings() > 0);
@@ -147,6 +147,6 @@ pub fn cli(args: &[String]) -> i32 {
 }
 
 fn usage_error(msg: &str) -> i32 {
-    eprintln!("Error: {msg}\n{USAGE}");
+    crate::output::errln!("Error: {msg}\n{USAGE}");
     2
 }

@@ -10,11 +10,12 @@
 //!
 //! NOTE: `@nestjs/config` `ConfigService.get` is intentionally EXCLUDED from
 //! sources because it returns developer-controlled application configuration.
+use crate::vocab::PackageSinkTable;
 
 use crate::role_map::SinkLabel;
 
 /// Package-scoped sinks for NestJS integrations (`call`, `package`, `label`).
-pub(super) static NESTJS_PACKAGE_SCOPED_SINKS: &[(&str, &str, SinkLabel, &[usize])] = &[
+pub(super) static NESTJS_PACKAGE_SCOPED_SINKS: PackageSinkTable = &[
     ("query", "@nestjs/typeorm", SinkLabel::SqlInjection, &[0]),
     (
         "createQueryBuilder",

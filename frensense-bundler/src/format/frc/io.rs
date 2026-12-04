@@ -12,6 +12,10 @@ use super::header::{
 ///
 /// Use [`write_bundle_pinned`] when the bundle should also carry a coarse
 /// engine range for distribution.
+///
+/// # Errors
+///
+/// Returns the serializer's message when the payload cannot be encoded.
 pub fn write_bundle<T: serde::Serialize>(
     payload: &T,
     pattern_count: u32,
@@ -22,6 +26,10 @@ pub fn write_bundle<T: serde::Serialize>(
 /// Like [`write_bundle`], but stamps an engine range so a consumer can refuse
 /// the bundle before decoding it. This is what corpus-repo publishing should
 /// use: the range names the engine the families were replay-gated against.
+///
+/// # Errors
+///
+/// Returns the serializer's message when the payload cannot be encoded.
 pub fn write_bundle_pinned<T: serde::Serialize>(
     payload: &T,
     pattern_count: u32,
@@ -38,6 +46,10 @@ pub fn write_bundle_pinned<T: serde::Serialize>(
 /// [`write_bundle_pinned`] with an explicit trust tier. A `Community` bundle
 /// is subject to the loader's tier rules (class- and name-scoped sanitizers,
 /// policies capped at Hygiene).
+///
+/// # Errors
+///
+/// Returns the serializer's message when the payload cannot be encoded.
 pub fn write_bundle_pinned_with_trust<T: serde::Serialize>(
     payload: &T,
     pattern_count: u32,
@@ -100,6 +112,12 @@ pub(crate) fn write_legacy_envelope(version: u32, payload: &[u8]) -> Vec<u8> {
 /// The version gate rejects *newer* bundles with a clean error; which
 /// payload shape the bytes hold is the caller's decision (see the
 /// version-branched load in `format::load_bundle`).
+///
+/// # Errors
+///
+/// Returns a message when `bytes` is too short to hold the header length, or
+/// when the bytes end before the header it announces does. Which *version* the
+/// header names is not checked here: the caller branches on it.
 pub fn read_bundle_parts(bytes: &[u8]) -> Result<(BundleHeader, &[u8]), String> {
     if bytes.len() < 4 {
         return Err("Bundle too small (missing header length)".to_string());
@@ -197,6 +215,12 @@ pub(crate) fn peek_header_prefix(header_data: &[u8]) -> Result<([u8; 4], u32), S
 }
 
 /// Deserialize a payload from the .frc binary format.
+///
+/// # Errors
+///
+/// Returns [`read_bundle_parts`]'s error for a truncated bundle, the version
+/// gate's message for a bundle this build cannot read, or the deserializer's
+/// message when the payload does not match `T`.
 pub fn read_bundle<T: serde::de::DeserializeOwned>(
     bytes: &[u8],
 ) -> Result<(BundleHeader, T), String> {

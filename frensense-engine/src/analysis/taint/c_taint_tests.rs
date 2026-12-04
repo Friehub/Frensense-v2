@@ -3,7 +3,7 @@
 // Use in proprietary products without GPL obligations needs a separate license: https://friehub.cloud/licensing
 
 #[cfg(test)]
-mod c_taint_tests {
+mod c_cases {
     use crate::analysis::forward::ProgramSvfg;
     use crate::analysis::taint::config::TaintConfig;
     use crate::analysis::taint::engine::{BackwardTaintEngine, BackwardVerdict};

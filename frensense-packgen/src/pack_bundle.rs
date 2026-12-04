@@ -3,10 +3,10 @@
 // Use in proprietary products without GPL obligations needs a separate license: https://friehub.cloud/licensing
 
 //! The committed default pack, assembled into the `.frc` envelope.
+use crate::vocab::{default_policy_meta, default_sink_roles};
 
 use frensense_bundler::format::{write_bundle, BundlePayload};
 
-use crate::vocab::{default_policy_meta, default_sink_roles};
 use crate::{default_pack_entries, store_hints};
 
 /// Serialize [`default_pack_entries`] into the `.frc` envelope: zero patterns,

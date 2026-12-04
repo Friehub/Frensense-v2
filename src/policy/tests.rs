@@ -176,9 +176,11 @@ fn policy_mode_excludes_normal_security_and_health() {
     let (reported, _, _, _) = apply_with_profile_modes_counted(
         vec![policy, security, health],
         0.0,
-        Some(Severity::Warning),
-        None,
-        Some(Severity::Info),
+        SeverityFloors {
+            security: Some(Severity::Warning),
+            hygiene: None,
+            policy: Some(Severity::Info),
+        },
         Profile::Default,
         false,
         true,
@@ -192,9 +194,7 @@ fn policy_mode_excludes_normal_security_and_health() {
     let (reported, _, _, _) = apply_with_profile_modes_counted(
         vec![policy],
         0.0,
-        None,
-        None,
-        None,
+        SeverityFloors::default(),
         Profile::Strict,
         false,
         false,

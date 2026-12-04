@@ -9,6 +9,16 @@ use super::super::noise::looks_taint_relevant;
 use super::Candidate;
 
 pub(super) fn propose(pos_irs: &[FunctionIR], neg_irs: &[FunctionIR]) -> Vec<Candidate> {
+    let mut candidates = url_guard_bypass(pos_irs);
+    candidates.extend(credential_guard_bypass(pos_irs));
+    candidates.extend(schema_policies(pos_irs, neg_irs));
+    candidates
+}
+
+/// A URL-shaped parameter checked with a containment call is a guard-bypass
+/// candidate: the code tries to clamp a redirect or URL input, and the clamp is
+/// the thing worth teaching.
+fn url_guard_bypass(pos_irs: &[FunctionIR]) -> Vec<Candidate> {
     let mut candidates = Vec::new();
 
     for ir in pos_irs {
@@ -45,6 +55,14 @@ pub(super) fn propose(pos_irs: &[FunctionIR], neg_irs: &[FunctionIR]) -> Vec<Can
             }
         }
     }
+
+    candidates
+}
+
+/// A password-ish value reaching a sink that is not a hasher, or a secret-ish
+/// value reaching one that is, is a credential guard-bypass candidate.
+fn credential_guard_bypass(pos_irs: &[FunctionIR]) -> Vec<Candidate> {
+    let mut candidates = Vec::new();
 
     for ir in pos_irs {
         for block in ir.blocks.values() {
@@ -122,6 +140,15 @@ pub(super) fn propose(pos_irs: &[FunctionIR], neg_irs: &[FunctionIR]) -> Vec<Can
             }
         }
     }
+
+    candidates
+}
+
+/// Schema policies: a numeric `describe`/`description` hint teaches the
+/// builders and bound keywords, and a negative-only bound method teaches the
+/// enforcer.
+fn schema_policies(pos_irs: &[FunctionIR], neg_irs: &[FunctionIR]) -> Vec<Candidate> {
+    let mut candidates = Vec::new();
 
     for ir in pos_irs {
         for block in ir.blocks.values() {

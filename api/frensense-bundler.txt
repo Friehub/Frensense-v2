@@ -793,26 +793,26 @@ pub fn frensense_bundler::format::write_bundle_pinned<T: serde_core::ser::Serial
 pub fn frensense_bundler::format::write_bundle_pinned_with_trust<T: serde_core::ser::Serialize>(&T, u32, frensense_bundler::format::EngineRequirement, frensense_bundler::format::BundleTrust) -> core::result::Result<alloc::vec::Vec<u8>, alloc::string::String>
 pub type frensense_bundler::format::BundlePayload = frensense_bundler::format::BundlePayloadV11
 pub mod frensense_bundler::lint
-pub enum frensense_bundler::lint::Level
+#[non_exhaustive] pub enum frensense_bundler::lint::Level
 pub frensense_bundler::lint::Level::Error
 pub frensense_bundler::lint::Level::Warn
-pub struct frensense_bundler::lint::Advisory
+#[non_exhaustive] pub struct frensense_bundler::lint::Advisory
 pub frensense_bundler::lint::Advisory::cwe: alloc::vec::Vec<alloc::string::String>
-pub struct frensense_bundler::lint::ClassDef
+#[non_exhaustive] pub struct frensense_bundler::lint::ClassDef
 pub frensense_bundler::lint::ClassDef::cwe: alloc::string::String
 pub frensense_bundler::lint::ClassDef::id: alloc::string::String
 pub frensense_bundler::lint::ClassDef::mechanism: alloc::string::String
 pub frensense_bundler::lint::ClassDef::name: alloc::string::String
 pub frensense_bundler::lint::ClassDef::priority: alloc::string::String
 pub frensense_bundler::lint::ClassDef::related_cwe: alloc::vec::Vec<alloc::string::String>
-pub struct frensense_bundler::lint::FamilyRow
+#[non_exhaustive] pub struct frensense_bundler::lint::FamilyRow
 pub frensense_bundler::lint::FamilyRow::class: core::option::Option<alloc::string::String>
 pub frensense_bundler::lint::FamilyRow::errors: usize
 pub frensense_bundler::lint::FamilyRow::family: alloc::string::String
 pub frensense_bundler::lint::FamilyRow::has_heldout: bool
 pub frensense_bundler::lint::FamilyRow::lang: alloc::string::String
 pub frensense_bundler::lint::FamilyRow::purpose: core::option::Option<alloc::string::String>
-pub struct frensense_bundler::lint::Issue
+#[non_exhaustive] pub struct frensense_bundler::lint::Issue
 pub frensense_bundler::lint::Issue::code: &'static str
 pub frensense_bundler::lint::Issue::family: alloc::string::String
 pub frensense_bundler::lint::Issue::file: core::option::Option<alloc::string::String>
@@ -828,7 +828,7 @@ pub frensense_bundler::lint::Options::heldout_threshold: f64
 pub frensense_bundler::lint::Options::require_heldout: bool
 impl core::default::Default for frensense_bundler::lint::Options
 pub fn frensense_bundler::lint::Options::default() -> Self
-pub struct frensense_bundler::lint::Report
+#[non_exhaustive] pub struct frensense_bundler::lint::Report
 pub frensense_bundler::lint::Report::families: alloc::vec::Vec<frensense_bundler::lint::FamilyRow>
 pub frensense_bundler::lint::Report::issues: alloc::vec::Vec<frensense_bundler::lint::Issue>
 impl frensense_bundler::lint::Report
@@ -842,7 +842,7 @@ pub fn frensense_bundler::lint::declared_class_ids(&std::path::Path, core::optio
 pub fn frensense_bundler::lint::render_text(&frensense_bundler::lint::Report) -> alloc::string::String
 pub fn frensense_bundler::lint::run(&std::path::Path, &frensense_bundler::lint::Options) -> core::result::Result<frensense_bundler::lint::Report, alloc::string::String>
 pub mod frensense_bundler::mine
-pub enum frensense_bundler::mine::LeadSource
+#[non_exhaustive] pub enum frensense_bundler::mine::LeadSource
 pub frensense_bundler::mine::LeadSource::Bundle
 pub frensense_bundler::mine::LeadSource::Call
 pub frensense_bundler::mine::LeadSource::Pair
@@ -877,23 +877,28 @@ pub fn frensense_bundler::mine::cli(&[alloc::string::String]) -> i32
 pub fn frensense_bundler::mine::leads_from_bundle(&frensense_bundler::format::LoadedBundle) -> alloc::vec::Vec<frensense_bundler::mine::Lead>
 pub fn frensense_bundler::mine::mine(&[frensense_bundler::mine::Lead]) -> frensense_bundler::mine::Report
 pub fn frensense_bundler::mine::parse_leads(&str) -> core::result::Result<alloc::vec::Vec<frensense_bundler::mine::Lead>, alloc::string::String>
+pub mod frensense_bundler::output
+pub macro frensense_bundler::output::errln!
+pub macro frensense_bundler::output::outln!
+pub fn frensense_bundler::output::err(core::fmt::Arguments<'_>)
+pub fn frensense_bundler::output::out(core::fmt::Arguments<'_>)
 pub mod frensense_bundler::pipeline
 pub fn frensense_bundler::pipeline::run_facts_pipeline(&std::path::Path, &std::path::Path) -> core::result::Result<(), alloc::string::String>
 pub fn frensense_bundler::pipeline::run_facts_pipeline_with_trust(&std::path::Path, &std::path::Path, frensense_bundler::format::BundleTrust) -> core::result::Result<(), alloc::string::String>
 pub mod frensense_bundler::verify
-pub enum frensense_bundler::verify::Expectation
+#[non_exhaustive] pub enum frensense_bundler::verify::Expectation
 pub frensense_bundler::verify::Expectation::Alerts
 pub frensense_bundler::verify::Expectation::Quiet
-pub struct frensense_bundler::verify::Case
+#[non_exhaustive] pub struct frensense_bundler::verify::Case
 pub frensense_bundler::verify::Case::claims: frensense_bundler::verify::Expectation
 pub frensense_bundler::verify::Case::name: alloc::string::String
 pub frensense_bundler::verify::Case::observed: frensense_bundler::verify::Expectation
 pub frensense_bundler::verify::Case::recorded: core::option::Option<frensense_bundler::verify::Expectation>
-pub struct frensense_bundler::verify::Diagnostic
+#[non_exhaustive] pub struct frensense_bundler::verify::Diagnostic
 pub frensense_bundler::verify::Diagnostic::code: &'static str
 pub frensense_bundler::verify::Diagnostic::message: alloc::string::String
 pub frensense_bundler::verify::Diagnostic::warning: bool
-pub struct frensense_bundler::verify::Options
+#[non_exhaustive] pub struct frensense_bundler::verify::Options
 pub frensense_bundler::verify::Options::expected: core::option::Option<std::path::PathBuf>
 pub frensense_bundler::verify::Options::strict: bool
 pub struct frensense_bundler::verify::Report
@@ -908,5 +913,7 @@ pub fn frensense_bundler::verify::Report::ok(&self) -> bool
 pub fn frensense_bundler::verify::Report::warnings(&self) -> usize
 pub fn frensense_bundler::verify::cli(&[alloc::string::String]) -> i32
 pub fn frensense_bundler::verify::verify(&std::path::Path, &std::path::Path, &frensense_bundler::verify::Options) -> core::result::Result<frensense_bundler::verify::Report, alloc::string::String>
+pub macro frensense_bundler::errln!
+pub macro frensense_bundler::outln!
 pub fn frensense_bundler::run_facts_pipeline(&std::path::Path, &std::path::Path) -> core::result::Result<(), alloc::string::String>
 pub fn frensense_bundler::run_facts_pipeline_with_trust(&std::path::Path, &std::path::Path, frensense_bundler::format::BundleTrust) -> core::result::Result<(), alloc::string::String>

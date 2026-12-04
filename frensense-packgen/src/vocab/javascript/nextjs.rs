@@ -9,11 +9,12 @@
 //! - `next/navigation`: `redirect`, `permanentRedirect`, `useSearchParams`, `useParams`, `usePathname`
 //! - `next/headers`: `cookies()`, `headers()`
 //! - `next/cache`: `revalidatePath`, `revalidateTag`
+use crate::vocab::PackageSinkTable;
 
 use crate::role_map::SinkLabel;
 
 /// Package-scoped sinks for Next.js (`call`, `package`, `label`).
-pub(super) static NEXTJS_PACKAGE_SCOPED_SINKS: &[(&str, &str, SinkLabel, &[usize])] = &[
+pub(super) static NEXTJS_PACKAGE_SCOPED_SINKS: PackageSinkTable = &[
     (
         "NextResponse.redirect",
         "next/server",

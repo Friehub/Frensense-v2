@@ -193,10 +193,12 @@ pub(super) fn emit_learn_report(
     if let Some(path) = report_path {
         match serde_json::to_string_pretty(&report) {
             Ok(json) => match std::fs::write(&path, json) {
-                Ok(()) => eprintln!("[facts] learn report written to {path}"),
-                Err(e) => eprintln!("[facts] learn report write failed for {path}: {e}"),
+                Ok(()) => crate::output::errln!("[facts] learn report written to {path}"),
+                Err(e) => {
+                    crate::output::errln!("[facts] learn report write failed for {path}: {e}")
+                }
             },
-            Err(e) => eprintln!("[facts] learn report serialization failed: {e}"),
+            Err(e) => crate::output::errln!("[facts] learn report serialization failed: {e}"),
         }
     }
 }
@@ -226,7 +228,7 @@ fn print_family(
             .collect::<Vec<_>>()
             .join(", ")
     };
-    eprintln!(
+    crate::output::errln!(
         "[facts] family {id}: baseline positive_alerts={} negative_alerts={} separates={} | candidates: {cand_summary} | learned {} fact(s){}",
         baseline.positive_alerts,
         baseline.negative_alerts,
@@ -237,11 +239,11 @@ fn print_family(
     if learned.is_empty() {
         for c in candidates {
             if let Some(reason) = &c.reason {
-                eprintln!("[facts]   rejected {}: {reason}", c.key);
+                crate::output::errln!("[facts]   rejected {}: {reason}", c.key);
             }
         }
     }
     for note in notes {
-        eprintln!("[facts]   note: {note}");
+        crate::output::errln!("[facts]   note: {note}");
     }
 }

@@ -32,6 +32,9 @@ fn decode_payload(version: u32, payload_bytes: &[u8]) -> Result<PayloadParts, St
     // - == 5: frozen v5 payload with LearnedFactEntryV5 converted to modern entries
     // - == 4: frozen v4 payload with V4Pattern and LearnedFactEntryV5 converted to modern entries
     // - < 4: legacy pattern vector
+    if version < 6 {
+        return decode_legacy(version, payload_bytes);
+    }
     let (
         patterns,
         learned_facts,
@@ -93,7 +96,7 @@ fn decode_payload(version: u32, payload_bytes: &[u8]) -> Result<PayloadParts, St
             Vec::new(),
             Vec::new(),
         )
-    } else if version >= 6 {
+    } else {
         let payload: BundlePayloadV6 = bincode::deserialize(payload_bytes)
             .map_err(|e| format!("Failed to deserialize bundle: {}", e))?;
         (
@@ -106,7 +109,34 @@ fn decode_payload(version: u32, payload_bytes: &[u8]) -> Result<PayloadParts, St
             Vec::new(),
             Vec::new(),
         )
-    } else if version == 5 {
+    };
+
+    Ok(PayloadParts {
+        patterns,
+        learned_facts,
+        policy_pack,
+        sanitizer_scopes,
+        policy_meta,
+        sanitizer_args,
+        sink_base_kinds,
+        sink_roles,
+    })
+}
+
+/// Decode a bundle written before the v6 envelope: v5 carries modern-shaped
+/// entries through the frozen v5 struct, v4 wraps patterns and v5 entries, and
+/// anything older is an unordered pattern fingerprint that carries no facts.
+fn decode_legacy(version: u32, payload_bytes: &[u8]) -> Result<PayloadParts, String> {
+    let (
+        patterns,
+        learned_facts,
+        policy_pack,
+        sanitizer_scopes,
+        policy_meta,
+        sanitizer_args,
+        sink_base_kinds,
+        sink_roles,
+    ) = if version == 5 {
         let payload: BundlePayloadV5 = bincode::deserialize(payload_bytes)
             .map_err(|e| format!("Failed to deserialize bundle: {}", e))?;
         (

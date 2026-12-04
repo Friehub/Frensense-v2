@@ -20,97 +20,28 @@ pub fn apply_candidate(table: &mut FactTable, c: &Candidate) {
             role,
             label,
             binding_args_safe,
-        } => {
-            let mut sig = if dangerous.is_empty() {
-                SinkSignature::all_args(call)
-            } else {
-                SinkSignature::with_args(call, &dangerous.iter().copied().collect::<Vec<_>>())
-            };
-            sig.package = package.clone();
-            sig.binding_args_safe = *binding_args_safe;
-            sig.role = frensense_lang::severity::SinkRole::from_tag(role).unwrap_or_default();
-            sig.label = label.clone();
-            match package {
-                Some(pkg) => {
-                    // Package-scoped sink: install ONLY under (package, call),
-                    // exactly as `LearnedFactEntry::apply_with` publishes it.
-                    // A universal alias here would replay the fact with
-                    // semantics no consumer loads: the gate would approve a
-                    // sink that arms on any receiver, while the shipped
-                    // bundle arms only under a resolved origin. Same rule the
-                    // sanitizer arm below spells out.
-                    table
-                        .scoped_sink_signatures
-                        .insert((pkg.clone(), call.clone()), sig);
-                }
-                None => {
-                    table.sink_signatures.insert(call.clone(), sig);
-                }
-            }
-        }
-        Candidate::Source { pattern, package } => {
-            // The trial table must widen the config exactly as the consumer
-            // does: `scan_prepared` merges `learned_sources`, and a
-            // package-scoped fact also records its (package, pattern) pair so
-            // the shipped table matches what was replayed.
-            table.learned_sources.insert(pattern.clone());
-            if let Some(pkg) = package {
-                table.scoped_sources.insert((pkg.clone(), pattern.clone()));
-            }
-        }
+        } => apply_sink(
+            table,
+            call,
+            package,
+            dangerous,
+            role,
+            label,
+            *binding_args_safe,
+        ),
+        Candidate::Source { pattern, package } => apply_source(table, pattern, package),
         Candidate::Propagator {
             call,
             input_args,
             preserves_taint,
-        } => {
-            if input_args.is_empty() {
-                // A declaration with no slots states only that the call is
-                // not a barrier: no argument feeds the result, so the taint
-                // still has to arrive some other way. Arming an empty list
-                // would make the call a propagator for nothing.
-                table.propagators.remove(call);
-            } else {
-                table.propagators.insert(call.clone(), input_args.clone());
-            }
-            table
-                .propagator_blocks_receiver
-                .insert(call.clone(), !*preserves_taint);
-        }
+        } => apply_propagator(table, call, input_args, *preserves_taint),
         Candidate::Sanitizer {
             call,
             package,
             guard,
             classes,
             family: _,
-        } => {
-            let fact = SanitizerFact {
-                call: call.clone(),
-                package: package.clone(),
-                kind: if *guard {
-                    "allowlist".into()
-                } else {
-                    "encode".into()
-                },
-                sanitizes_args: Default::default(),
-                guard_style: *guard,
-            };
-            // The trial table replays exactly the shape a consumer installs:
-            // the fact in its package slot, then re-scoped to the classes the
-            // families proved (`FactTable::scope_sanitizer`). Installing it
-            // unscoped here would let the gate approve a fact that cuts
-            // another class once loaded.
-            match package {
-                Some(pkg) => {
-                    table
-                        .scoped_sanitizer_facts
-                        .insert((pkg.clone(), call.clone()), fact);
-                }
-                None => {
-                    table.sanitizer_facts.insert(call.clone(), fact);
-                }
-            }
-            table.scope_sanitizer(call, package.as_deref(), classes);
-        }
+        } => apply_sanitizer(table, call, package, *guard, classes),
         Candidate::Check {
             rule,
             call,
@@ -118,43 +49,15 @@ pub fn apply_candidate(table: &mut FactTable, c: &Candidate) {
             unless_guard,
             unless_range_check,
             package,
-        } => {
-            // Scoped checks are replayed as package-scoped policies so the
-            // trial scan exercises the exact publish shape.
-            if let Some(pkg) = package {
-                let mut require = Vec::new();
-                if let Some(g) = unless_guard {
-                    require.push(PolicyRequirement::GuardCall { call: g.clone() });
-                }
-                if let Some(ops) = unless_range_check {
-                    require.push(PolicyRequirement::RangeCheck { ops: ops.clone() });
-                }
-                table.policy_facts.push((
-                    PolicyFact {
-                        rule: rule.clone(),
-                        when_call: call.clone(),
-                        require,
-                        scope: PolicyScope::Function,
-                        message: message.clone(),
-                        severity: "warning".into(),
-                        package: Some(pkg.clone()),
-                    },
-                    Provenance::Learned,
-                ));
-            } else {
-                table.learned_checks.push((
-                    LearnedCheckFact {
-                        rule: rule.clone(),
-                        call: call.clone(),
-                        message: message.clone(),
-                        severity: "warning".into(),
-                        unless_guard: unless_guard.clone(),
-                        unless_range_check: unless_range_check.clone(),
-                    },
-                    Provenance::Learned,
-                ));
-            }
-        }
+        } => apply_check(
+            table,
+            rule,
+            call,
+            message,
+            unless_guard,
+            unless_range_check,
+            package,
+        ),
         Candidate::Policy {
             rule,
             call,
@@ -162,106 +65,301 @@ pub fn apply_candidate(table: &mut FactTable, c: &Candidate) {
             require,
             scope,
             package,
-        } => {
-            table.policy_facts.push((
-                PolicyFact {
-                    rule: rule.clone(),
-                    when_call: call.clone(),
-                    require: require.clone(),
-                    scope: *scope,
-                    message: message.clone(),
-                    severity: "warning".into(),
-                    package: package.clone(),
-                },
-                Provenance::Learned,
-            ));
-        }
+        } => apply_policy(table, rule, call, message, require, *scope, package),
         Candidate::MemoryContract {
             name,
             returns_fresh,
             return_capacity,
             consumes_params,
-        } => {
-            let fact = MemoryContractFact {
-                name: name.clone(),
-                returns_fresh: *returns_fresh,
-                return_capacity: return_capacity.clone(),
-                consumes_params: consumes_params.clone(),
-            };
-            if let Some(existing) = table
-                .memory_contracts
-                .iter_mut()
-                .find(|c| c.name == fact.name)
-            {
-                *existing = fact;
-            } else {
-                table.memory_contracts.push(fact);
-            }
-        }
-        Candidate::WeakCrypto { fact } => {
-            if let Some(existing) = table
-                .weak_crypto_rules
-                .iter_mut()
-                .find(|c| c.rule_id == fact.rule_id && c.call == fact.call)
-            {
-                *existing = fact.clone();
-            } else {
-                table.weak_crypto_rules.push(fact.clone());
-            }
-        }
-        Candidate::GuardBypass { fact } => {
-            for c in &fact.containment_callees {
-                table
-                    .containment_callees
-                    .insert(c.clone(), Provenance::Learned);
-            }
-            for s in &fact.credential_sinks {
-                table
-                    .credential_sinks
-                    .insert(s.clone(), Provenance::Learned);
-            }
-            for p in &fact.credential_params {
-                table
-                    .credential_params
-                    .insert(p.clone(), Provenance::Learned);
-            }
-        }
-        Candidate::SchemaPolicy { fact } => {
-            for b in &fact.builders {
-                table.schema_builders.insert(b.clone(), Provenance::Learned);
-            }
-            for e in &fact.enforcers {
-                table.schema_enforcers.insert(e.clone());
-            }
-            for k in &fact.bound_keywords {
-                table.schema_keywords.insert(k.clone(), Provenance::Learned);
-            }
-        }
+        } => apply_memory_contract(
+            table,
+            name,
+            *returns_fresh,
+            return_capacity,
+            consumes_params,
+        ),
+        Candidate::WeakCrypto { fact } => apply_weak_crypto(table, fact),
+        Candidate::GuardBypass { fact } => apply_guard_bypass(table, fact),
+        Candidate::SchemaPolicy { fact } => apply_schema_policy(table, fact),
         Candidate::IntegerOverflowRule {
             rule,
             wrap_threshold,
             severity,
             message,
             unbounded_product,
-        } => {
-            let fact = frensense_engine::analysis::taint::facts::IntegerOverflowRule {
-                rule_id: rule.clone(),
-                wrap_threshold: *wrap_threshold,
-                severity: severity.clone(),
-                message: message.clone(),
-                unbounded_product: *unbounded_product,
-            };
-            if let Some(existing) = table
-                .integer_overflow_rules
-                .iter_mut()
-                .find(|(r, _)| r.rule_id == fact.rule_id && r.wrap_threshold == fact.wrap_threshold)
-            {
-                *existing = (fact, Provenance::Learned);
-            } else {
-                table
-                    .integer_overflow_rules
-                    .push((fact, Provenance::Learned));
-            }
+        } => apply_overflow_rule(
+            table,
+            rule,
+            *wrap_threshold,
+            severity,
+            message,
+            *unbounded_product,
+        ),
+    }
+}
+
+/// Install a source: the trial table must widen the config exactly as the
+/// consumer does, including the (package, pattern) pair of a scoped fact.
+fn apply_source(table: &mut FactTable, pattern: &str, package: &Option<String>) {
+    table.learned_sources.insert(pattern.to_string());
+    if let Some(pkg) = package {
+        table
+            .scoped_sources
+            .insert((pkg.clone(), pattern.to_string()));
+    }
+}
+
+/// Install a propagator. A declaration with no slots states only that the call
+/// is not a barrier - no argument feeds the result - so arming an empty list
+/// would make the call a propagator for nothing.
+fn apply_propagator(
+    table: &mut FactTable,
+    call: &str,
+    input_args: &[usize],
+    preserves_taint: bool,
+) {
+    if input_args.is_empty() {
+        table.propagators.remove(call);
+    } else {
+        table
+            .propagators
+            .insert(call.to_string(), input_args.to_vec());
+    }
+    table
+        .propagator_blocks_receiver
+        .insert(call.to_string(), !preserves_taint);
+}
+
+/// Install a sanitizer, then re-scope it to the classes its families proved.
+/// Installing it unscoped here would let the gate approve a fact that cuts
+/// another class once loaded.
+fn apply_sanitizer(
+    table: &mut FactTable,
+    call: &str,
+    package: &Option<String>,
+    guard: bool,
+    classes: &[String],
+) {
+    let fact = SanitizerFact {
+        call: call.to_string(),
+        package: package.clone(),
+        kind: if guard {
+            "allowlist".into()
+        } else {
+            "encode".into()
+        },
+        sanitizes_args: Default::default(),
+        guard_style: guard,
+    };
+    match package {
+        Some(pkg) => {
+            table
+                .scoped_sanitizer_facts
+                .insert((pkg.clone(), call.to_string()), fact);
         }
+        None => {
+            table.sanitizer_facts.insert(call.to_string(), fact);
+        }
+    }
+    table.scope_sanitizer(call, package.as_deref(), classes);
+}
+
+/// Install or replace a weak-crypto rule, keyed by `(rule, call)`.
+fn apply_weak_crypto(table: &mut FactTable, fact: &WeakCryptoFact) {
+    if let Some(existing) = table
+        .weak_crypto_rules
+        .iter_mut()
+        .find(|c| c.rule_id == fact.rule_id && c.call == fact.call)
+    {
+        *existing = fact.clone();
+    } else {
+        table.weak_crypto_rules.push(fact.clone());
+    }
+}
+
+/// Install the three vocabularies a guard-bypass fact names.
+fn apply_guard_bypass(table: &mut FactTable, fact: &GuardBypassFact) {
+    for c in &fact.containment_callees {
+        table
+            .containment_callees
+            .insert(c.clone(), Provenance::Learned);
+    }
+    for s in &fact.credential_sinks {
+        table
+            .credential_sinks
+            .insert(s.clone(), Provenance::Learned);
+    }
+    for p in &fact.credential_params {
+        table
+            .credential_params
+            .insert(p.clone(), Provenance::Learned);
+    }
+}
+
+/// Install the builders, enforcers and bound keywords a schema policy names.
+fn apply_schema_policy(table: &mut FactTable, fact: &SchemaPolicyFact) {
+    for b in &fact.builders {
+        table.schema_builders.insert(b.clone(), Provenance::Learned);
+    }
+    for e in &fact.enforcers {
+        table.schema_enforcers.insert(e.clone());
+    }
+    for k in &fact.bound_keywords {
+        table.schema_keywords.insert(k.clone(), Provenance::Learned);
+    }
+}
+
+/// Install or replace an integer-overflow rule, keyed by `(rule, threshold)`.
+fn apply_overflow_rule(
+    table: &mut FactTable,
+    rule: &str,
+    wrap_threshold: u128,
+    severity: &str,
+    message: &str,
+    unbounded_product: bool,
+) {
+    let fact = frensense_engine::analysis::taint::facts::IntegerOverflowRule {
+        rule_id: rule.to_string(),
+        wrap_threshold,
+        severity: severity.to_string(),
+        message: message.to_string(),
+        unbounded_product,
+    };
+    let existing = table
+        .integer_overflow_rules
+        .iter_mut()
+        .find(|(r, _)| r.rule_id == fact.rule_id && r.wrap_threshold == fact.wrap_threshold);
+    if let Some(slot) = existing {
+        *slot = (fact, Provenance::Learned);
+    } else {
+        table
+            .integer_overflow_rules
+            .push((fact, Provenance::Learned));
+    }
+}
+
+/// Install a sink exactly as the wire entry publishes it: package-scoped under
+/// `(package, call)`, universal under the bare call name otherwise.
+///
+/// A universal alias for a scoped fact would replay with semantics no consumer
+/// loads: the gate would approve a sink that arms on any receiver, while the
+/// shipped bundle arms only under a resolved origin.
+fn apply_sink(
+    table: &mut FactTable,
+    call: &str,
+    package: &Option<String>,
+    dangerous: &BTreeSet<usize>,
+    role: &str,
+    label: &Option<String>,
+    binding_args_safe: bool,
+) {
+    let mut sig = if dangerous.is_empty() {
+        SinkSignature::all_args(call)
+    } else {
+        SinkSignature::with_args(call, &dangerous.iter().copied().collect::<Vec<_>>())
+    };
+    sig.package = package.clone();
+    sig.binding_args_safe = binding_args_safe;
+    sig.role = frensense_lang::severity::SinkRole::from_tag(role).unwrap_or_default();
+    sig.label = label.clone();
+    match package {
+        Some(pkg) => {
+            table
+                .scoped_sink_signatures
+                .insert((pkg.clone(), call.to_string()), sig);
+        }
+        None => {
+            table.sink_signatures.insert(call.to_string(), sig);
+        }
+    }
+}
+
+/// Install a check: a package-scoped one is replayed as a package-scoped
+/// policy so the trial scan exercises the exact publish shape.
+fn apply_check(
+    table: &mut FactTable,
+    rule: &str,
+    call: &str,
+    message: &str,
+    unless_guard: &Option<String>,
+    unless_range_check: &Option<Vec<String>>,
+    package: &Option<String>,
+) {
+    let Some(pkg) = package else {
+        table.learned_checks.push((
+            LearnedCheckFact {
+                rule: rule.to_string(),
+                call: call.to_string(),
+                message: message.to_string(),
+                severity: "warning".into(),
+                unless_guard: unless_guard.clone(),
+                unless_range_check: unless_range_check.clone(),
+            },
+            Provenance::Learned,
+        ));
+        return;
+    };
+    table.policy_facts.push((
+        PolicyFact {
+            rule: rule.to_string(),
+            when_call: call.to_string(),
+            require: super::check_requirements(unless_guard, unless_range_check),
+            scope: PolicyScope::Function,
+            message: message.to_string(),
+            severity: "warning".into(),
+            package: Some(pkg.clone()),
+        },
+        Provenance::Learned,
+    ));
+}
+
+/// Install a policy fact, keeping the package qualification the family declared.
+fn apply_policy(
+    table: &mut FactTable,
+    rule: &str,
+    call: &str,
+    message: &str,
+    require: &[PolicyRequirement],
+    scope: PolicyScope,
+    package: &Option<String>,
+) {
+    table.policy_facts.push((
+        PolicyFact {
+            rule: rule.to_string(),
+            when_call: call.to_string(),
+            require: require.to_vec(),
+            scope,
+            message: message.to_string(),
+            severity: "warning".into(),
+            package: package.clone(),
+        },
+        Provenance::Learned,
+    ));
+}
+
+/// Install or replace a memory contract. Replacement is by name: a bundle
+/// states one contract per wrapper, and a later family's statement is the one
+/// that survives.
+fn apply_memory_contract(
+    table: &mut FactTable,
+    name: &str,
+    returns_fresh: bool,
+    return_capacity: &CapacitySpec,
+    consumes_params: &[usize],
+) {
+    let fact = MemoryContractFact {
+        name: name.to_string(),
+        returns_fresh,
+        return_capacity: return_capacity.clone(),
+        consumes_params: consumes_params.to_vec(),
+    };
+    if let Some(existing) = table
+        .memory_contracts
+        .iter_mut()
+        .find(|c| c.name == fact.name)
+    {
+        *existing = fact;
+    } else {
+        table.memory_contracts.push(fact);
     }
 }

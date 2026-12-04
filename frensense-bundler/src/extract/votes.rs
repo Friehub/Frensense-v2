@@ -79,7 +79,7 @@ pub(super) fn add_declared(
     // does for a fact the delta derived.
     for (fam_id, cand) in declared {
         let Some(family) = families.iter().find(|f| &f.id == fam_id) else {
-            eprintln!(
+            crate::output::errln!(
                 "[facts] declared fact for unknown family `{fam_id}`: {} ignored",
                 vote_key(cand)
             );

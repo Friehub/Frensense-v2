@@ -139,7 +139,7 @@ fn main() {
         workspace_root.join("frensense-corpus.frc"),
     ) {
         Ok(Parsed::Help) => {
-            println!("{USAGE}");
+            frensense_bundler::output::outln!("{USAGE}");
             return;
         }
         Ok(Parsed::Paths {
@@ -150,8 +150,8 @@ fn main() {
             no_lint,
         }) => (corpus, output, trust, strict, no_lint),
         Err(e) => {
-            eprintln!("Error: {e}");
-            eprintln!("{USAGE}");
+            frensense_bundler::output::errln!("Error: {e}");
+            frensense_bundler::output::errln!("{USAGE}");
             std::process::exit(2);
         }
     };
@@ -168,16 +168,18 @@ fn main() {
         match frensense_bundler::lint::run(&corpus_dir, &options) {
             Ok(report) => {
                 let (errors, warnings) = (report.errors(), report.warnings());
-                eprintln!("[facts] lint: {errors} error(s), {warnings} warning(s)");
+                frensense_bundler::output::errln!(
+                    "[facts] lint: {errors} error(s), {warnings} warning(s)"
+                );
                 if errors > 0 || (strict && warnings > 0) {
-                    eprintln!(
+                    frensense_bundler::output::errln!(
                         "[facts] lint failed; fix the corpus, or pass --no-lint to build anyway"
                     );
                     std::process::exit(1);
                 }
             }
             Err(e) => {
-                eprintln!("[facts] lint: {e}");
+                frensense_bundler::output::errln!("[facts] lint: {e}");
                 std::process::exit(1);
             }
         }
@@ -186,7 +188,7 @@ fn main() {
     if let Err(e) =
         frensense_bundler::run_facts_pipeline_with_trust(&corpus_dir, &output_path, trust)
     {
-        eprintln!("Error in facts pipeline: {e}");
+        frensense_bundler::output::errln!("Error in facts pipeline: {e}");
         std::process::exit(1);
     }
 }

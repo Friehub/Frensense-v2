@@ -98,7 +98,7 @@ fn format_structural_entry(entry: &LearnedFactEntry) -> String {
 fn print_published_facts(facts: &[LearnedFact]) {
     for f in facts {
         let call = format_entry_tag(&f.entry);
-        eprintln!(
+        crate::output::errln!(
             "  [{}] {} <- {}  (applies to {})",
             f.status,
             call,
@@ -143,7 +143,7 @@ pub fn run_facts_pipeline_with_trust(
     let (bytes, facts) = build_facts_bundle_with_trust(corpus_dir, trust)?;
 
     let loaded = load_bundle(&bytes)?;
-    eprintln!(
+    crate::output::errln!(
         "[facts] round-trip OK: {} learned facts in bundle ({} effective at this trust tier, {} sanitizer scopes)",
         loaded.learned_facts.len(),
         loaded.effective_learned_facts().len(),
@@ -154,7 +154,7 @@ pub fn run_facts_pipeline_with_trust(
 
     std::fs::write(output_path, &bytes)
         .map_err(|e| format!("write {}: {e}", output_path.display()))?;
-    eprintln!(
+    crate::output::errln!(
         "Facts bundle written to {} ({} bytes)",
         output_path.display(),
         bytes.len()

@@ -619,26 +619,23 @@ impl<'a> SvfgBuilder<'a> {
         for &block_id in block_ids {
             let block = &self.ir.blocks[&block_id];
             for (idx, instr) in block.instructions.iter().enumerate() {
-                let (base, field) = match instr {
-                    Instruction::LoadField { base, field, .. } => (*base, field.clone()),
-                    Instruction::LoadElement { base, index, .. } => (
+                let (base, field, dest) = match instr {
+                    Instruction::LoadField {
+                        base, field, dest, ..
+                    } => (*base, field.clone(), *dest),
+                    Instruction::LoadElement {
+                        base, index, dest, ..
+                    } => (
                         *base,
                         match index {
                             Operand::StringLiteral(s) => s.clone(),
                             _ => "*".to_string(),
                         },
+                        *dest,
                     ),
                     _ => continue,
                 };
-                let load_dest_key = NodeKey::instr(
-                    block_id,
-                    idx,
-                    match instr {
-                        Instruction::LoadField { dest, .. }
-                        | Instruction::LoadElement { dest, .. } => *dest,
-                        _ => unreachable!(),
-                    },
-                );
+                let load_dest_key = NodeKey::instr(block_id, idx, dest);
                 for (sbase, sfield, src_use_key) in &stores {
                     if sfield != &field && field != "*" && sfield != "*" {
                         continue; // field-sensitive: exact match or a wildcard side

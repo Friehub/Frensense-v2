@@ -23,76 +23,15 @@ pub(super) fn propose(
     let mut candidates = Vec::new();
     let mut notes = Vec::new();
 
-    for (call, shape) in neg_calls {
-        if pos_calls.contains_key(call) {
-            notes.push(format!(
-                "sanitizer `{call}` not proposed: the positives call it too, so it is not a difference"
-            ));
-            continue;
-        }
-        if builtin.sanitizer_fact(call).is_some() {
-            notes.push(format!(
-                "sanitizer `{call}` not proposed: already a built-in sanitizer"
-            ));
-            continue;
-        }
-        if !looks_taint_relevant(call) {
-            notes.push(format!(
-                "sanitizer `{call}` not proposed: filtered as non-taint-relevant"
-            ));
-            continue;
-        }
-        notes.push(format!(
-            "sanitizer candidate: `{call}` ({}), present only in negatives",
-            if *shape == CallShape::Predicate {
-                "predicate-style"
-            } else {
-                "transform"
-            }
-        ));
-        candidates.push(Candidate::Sanitizer {
-            call: call.clone(),
-            package: package_for_call(family, call, true),
-            guard: *shape == CallShape::Predicate,
-            classes: family.metadata.class.iter().cloned().collect(),
-            family: Some(family.id.clone()),
-        });
-    }
-
-    for pattern in &family.metadata.sources {
-        if builtin.source_patterns().any(|known| known == pattern) {
-            notes.push(format!(
-                "source `{pattern}` not proposed: already a built-in source"
-            ));
-            continue;
-        }
-        notes.push(format!(
-            "source candidate: `{pattern}` (declared by `source:`)"
-        ));
-        candidates.push(Candidate::Source {
-            pattern: pattern.clone(),
-            package: package_for_call(family, pattern, false),
-        });
-    }
-    for (call, slots) in &family.metadata.propagators {
-        notes.push(format!(
-            "propagator candidate: `{call}` slots {} (declared by `propagator:`)",
-            if slots.is_empty() {
-                "(none: not a barrier)".to_string()
-            } else {
-                slots
-                    .iter()
-                    .map(usize::to_string)
-                    .collect::<Vec<_>>()
-                    .join(",")
-            }
-        ));
-        candidates.push(Candidate::Propagator {
-            call: call.clone(),
-            input_args: slots.clone(),
-            preserves_taint: true,
-        });
-    }
+    propose_sanitizers(
+        family,
+        builtin,
+        pos_calls,
+        neg_calls,
+        &mut candidates,
+        &mut notes,
+    );
+    declare_calls(family, builtin, &mut candidates, &mut notes);
 
     if positive_alerts {
         notes.push(
@@ -164,4 +103,97 @@ pub(super) fn propose(
         candidates.push(candidate);
     }
     (candidates, notes)
+}
+
+/// A call only the negatives make is a sanitizer candidate: it is the one thing
+/// the negative does that the positive does not, which is what "this call makes
+/// the value safe" looks like from the outside.
+fn propose_sanitizers(
+    family: &Family,
+    builtin: &FactTable,
+    pos_calls: &rustc_hash::FxHashMap<String, CallShape>,
+    neg_calls: &rustc_hash::FxHashMap<String, CallShape>,
+    candidates: &mut Vec<Candidate>,
+    notes: &mut Vec<String>,
+) {
+    for (call, shape) in neg_calls {
+        if pos_calls.contains_key(call) {
+            notes.push(format!(
+                "sanitizer `{call}` not proposed: the positives call it too, so it is not a difference"
+            ));
+            continue;
+        }
+        if builtin.sanitizer_fact(call).is_some() {
+            notes.push(format!(
+                "sanitizer `{call}` not proposed: already a built-in sanitizer"
+            ));
+            continue;
+        }
+        if !looks_taint_relevant(call) {
+            notes.push(format!(
+                "sanitizer `{call}` not proposed: filtered as non-taint-relevant"
+            ));
+            continue;
+        }
+        notes.push(format!(
+            "sanitizer candidate: `{call}` ({}), present only in negatives",
+            if *shape == CallShape::Predicate {
+                "predicate-style"
+            } else {
+                "transform"
+            }
+        ));
+        candidates.push(Candidate::Sanitizer {
+            call: call.clone(),
+            package: package_for_call(family, call, true),
+            guard: *shape == CallShape::Predicate,
+            classes: family.metadata.class.iter().cloned().collect(),
+            family: Some(family.id.clone()),
+        });
+    }
+}
+
+/// Sources and propagators the family declares in its metadata are proposals by
+/// definition: the corpus author already named them, so the engine's silence is
+/// the thing being taught.
+fn declare_calls(
+    family: &Family,
+    builtin: &FactTable,
+    candidates: &mut Vec<Candidate>,
+    notes: &mut Vec<String>,
+) {
+    for pattern in &family.metadata.sources {
+        if builtin.source_patterns().any(|known| known == pattern) {
+            notes.push(format!(
+                "source `{pattern}` not proposed: already a built-in source"
+            ));
+            continue;
+        }
+        notes.push(format!(
+            "source candidate: `{pattern}` (declared by `source:`)"
+        ));
+        candidates.push(Candidate::Source {
+            pattern: pattern.clone(),
+            package: package_for_call(family, pattern, false),
+        });
+    }
+    for (call, slots) in &family.metadata.propagators {
+        notes.push(format!(
+            "propagator candidate: `{call}` slots {} (declared by `propagator:`)",
+            if slots.is_empty() {
+                "(none: not a barrier)".to_string()
+            } else {
+                slots
+                    .iter()
+                    .map(usize::to_string)
+                    .collect::<Vec<_>>()
+                    .join(",")
+            }
+        ));
+        candidates.push(Candidate::Propagator {
+            call: call.clone(),
+            input_args: slots.clone(),
+            preserves_taint: true,
+        });
+    }
 }

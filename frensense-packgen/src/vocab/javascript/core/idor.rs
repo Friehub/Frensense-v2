@@ -7,11 +7,13 @@
 /// NOT include clause wrappers (`where`, `$where`, `filter`, ...): the
 /// driver parameterizes clause leaf values, so a where-wrapped taint is
 /// structurally unprovable as a violation and must not report (zero-FP).
+use crate::vocab::IdorSinkTable;
+
 const JS_IDOR_IDENTITY_KEYS: &[&str] = &["_id", "id", "owner", "userId", "user"];
 
 /// IDOR-class finder/updater sinks: these only report when the tainted
 /// argument IS an identity payload (see `LanguageSpec::known_idor_sinks`).
-pub(crate) static JS_IDOR_SINKS: &[(&str, &[&str])] = &[
+pub(crate) static JS_IDOR_SINKS: IdorSinkTable = &[
     ("findOne", JS_IDOR_IDENTITY_KEYS),
     ("findOneAndUpdate", JS_IDOR_IDENTITY_KEYS),
     ("findOneAndDelete", JS_IDOR_IDENTITY_KEYS),

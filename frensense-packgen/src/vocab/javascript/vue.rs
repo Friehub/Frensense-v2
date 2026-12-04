@@ -8,11 +8,12 @@
 //! - `vue-router` / `@vue/router`: `navigateTo`, `router.push`, `router.replace`, `useRoute`, `useRouter`
 //! - `vue`: reactivity wrappers (`ref`, `reactive`, `computed`, `toRef`, `toRefs`)
 //! - `pinia`: `defineStore` state management
+use crate::vocab::PackageSinkTable;
 
 use crate::role_map::{PropagatorRule, SinkLabel};
 
 /// Package-scoped sinks for Vue and Vue Router (`call`, `package`, `label`).
-pub(super) static VUE_PACKAGE_SCOPED_SINKS: &[(&str, &str, SinkLabel, &[usize])] = &[
+pub(super) static VUE_PACKAGE_SCOPED_SINKS: PackageSinkTable = &[
     ("navigateTo", "vue-router", SinkLabel::OpenRedirect, &[0]),
     ("router.push", "vue-router", SinkLabel::OpenRedirect, &[0]),
     (

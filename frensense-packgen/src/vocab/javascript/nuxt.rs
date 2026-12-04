@@ -8,11 +8,12 @@
 //! - `h3`: server event handlers, redirects, header injections, request extractors
 //! - `ofetch`: HTTP client `$fetch` SSRF sink
 //! - `nuxt`: data fetching hooks (`useFetch`, `useAsyncData`) and navigation (`navigateTo`)
+use crate::vocab::PackageSinkTable;
 
 use crate::role_map::SinkLabel;
 
 /// Package-scoped sinks for Nuxt, Nitro, h3, and ofetch (`call`, `package`, `label`).
-pub(super) static NUXT_PACKAGE_SCOPED_SINKS: &[(&str, &str, SinkLabel, &[usize])] = &[
+pub(super) static NUXT_PACKAGE_SCOPED_SINKS: PackageSinkTable = &[
     ("sendRedirect", "h3", SinkLabel::OpenRedirect, &[0]),
     (
         "setResponseHeader",

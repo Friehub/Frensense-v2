@@ -119,7 +119,7 @@ pub fn apply_with_profile_and_hygiene_counted(
     severity_floor: Option<Severity>,
     profile: Profile,
     enable_hygiene: bool,
-) -> (Vec<Advisory>, BTreeMap<RuleTier, usize>, usize, usize) {
+) -> PolicyOutcome {
     let hygiene_severity_floor = if severity_floor == Some(Severity::Warning)
         && (enable_hygiene || profile == Profile::Strict)
     {
@@ -146,29 +146,46 @@ pub(crate) fn apply_with_profile_and_hygiene_counted_with_floor(
     policy_severity_floor: Option<Severity>,
     profile: Profile,
     enable_hygiene: bool,
-) -> (Vec<Advisory>, BTreeMap<RuleTier, usize>, usize, usize) {
+) -> PolicyOutcome {
     apply_with_profile_modes_counted(
         advisories,
         min_confidence,
-        severity_floor,
-        hygiene_severity_floor,
-        policy_severity_floor,
+        SeverityFloors {
+            security: severity_floor,
+            hygiene: hygiene_severity_floor,
+            policy: policy_severity_floor,
+        },
         profile,
         enable_hygiene,
         false,
     )
 }
 
+/// What a filtering pass hands back: the surviving advisories, the count it
+/// hid per tier, and the counts that fell below the confidence and severity
+/// floors.
+pub(crate) type PolicyOutcome = (Vec<Advisory>, BTreeMap<RuleTier, usize>, usize, usize);
+
+/// The severity floors a run reports at, one per report mode.
+///
+/// They always travel together - the ordinary security floor, the health floor
+/// (lowered so `--hygiene` is not hidden by the warning default) and the policy
+/// floor - so they arrive as one value instead of three positional arguments.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct SeverityFloors {
+    pub(crate) security: Option<Severity>,
+    pub(crate) hygiene: Option<Severity>,
+    pub(crate) policy: Option<Severity>,
+}
+
 pub(crate) fn apply_with_profile_modes_counted(
     advisories: Vec<Advisory>,
     min_confidence: f64,
-    severity_floor: Option<Severity>,
-    hygiene_severity_floor: Option<Severity>,
-    policy_severity_floor: Option<Severity>,
+    floors: SeverityFloors,
     profile: Profile,
     enable_hygiene: bool,
     enable_policy: bool,
-) -> (Vec<Advisory>, BTreeMap<RuleTier, usize>, usize, usize) {
+) -> PolicyOutcome {
     let mut kept = Vec::new();
     let mut hidden_by_tier = BTreeMap::new();
     let mut below_confidence = 0;
@@ -192,11 +209,11 @@ pub(crate) fn apply_with_profile_modes_counted(
             continue;
         }
         let effective_severity_floor = if is_policy {
-            policy_severity_floor.or(severity_floor)
+            floors.policy.or(floors.security)
         } else if a.tier == RuleTier::Hygiene {
-            hygiene_severity_floor.or(severity_floor)
+            floors.hygiene.or(floors.security)
         } else {
-            severity_floor
+            floors.security
         };
         if !effective_severity_floor.is_none_or(|floor| a.severity.meets_threshold(floor)) {
             below_severity += 1;

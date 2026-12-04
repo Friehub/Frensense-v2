@@ -163,21 +163,20 @@ impl BundleTrust {
 
 /// The v7 header, kept so v7 bundles keep loading after the v8 trust field
 /// widened the shape. Do not use for new writes.
+///
+/// The fields exist to consume the v7 wire layout: the loader reads the shape
+/// and hands the envelope to the current header, so they are deliberately
+/// unread here rather than removed (dropping one would move every later byte
+/// of a v7 bundle).
 #[derive(serde::Serialize, serde::Deserialize)]
+#[allow(dead_code)]
 pub(super) struct BundleHeaderV7 {
-    #[allow(dead_code)]
     pub(super) magic: [u8; 4],
-    #[allow(dead_code)]
     pub(super) version: u32,
-    #[allow(dead_code)]
     pub(super) pattern_count: u32,
-    #[allow(dead_code)]
     pub(super) checksum: [u8; 32],
-    #[allow(dead_code)]
     pub(super) vocabulary: Option<u64>,
-    #[allow(dead_code)]
     pub(super) requires_engine: Option<EngineRequirement>,
-    #[allow(dead_code)]
     pub(super) built_by_engine: Option<String>,
 }
 
@@ -187,15 +186,14 @@ pub(super) struct BundleHeaderV7 {
 /// `Serialize` is derived (not just `Deserialize`) so a test can fabricate a
 /// genuine pre-v7 envelope: hand-writing the four-field bytes is how we
 /// exercise the version branch without depending on a real v6 corpus file.
+///
+/// Like [`BundleHeaderV7`], the fields exist to consume the v6 wire layout.
 #[derive(serde::Serialize, serde::Deserialize)]
+#[allow(dead_code)]
 pub(crate) struct BundleHeaderV6 {
-    #[allow(dead_code)]
     pub(super) magic: [u8; 4],
-    #[allow(dead_code)]
     pub(super) version: u32,
-    #[allow(dead_code)]
     pub(super) pattern_count: u32,
-    #[allow(dead_code)]
     pub(super) checksum: [u8; 32],
 }
 

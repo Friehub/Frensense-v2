@@ -47,8 +47,11 @@ pub(crate) fn upsert_by_provenance_indexed<T>(
     provenance: Provenance,
 ) {
     if let Some(index) = indices.get(&key).copied() {
-        if provenance_supersedes(provenance, items[index].1) {
-            items[index] = (fact, provenance);
+        let supersedes = items
+            .get(index)
+            .is_some_and(|(_, existing)| provenance_supersedes(provenance, *existing));
+        if supersedes && let Some(slot) = items.get_mut(index) {
+            *slot = (fact, provenance);
         }
     } else {
         indices.insert(key, items.len());

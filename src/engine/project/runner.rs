@@ -502,9 +502,11 @@ impl Engine {
             crate::policy::apply_with_profile_modes_counted(
                 advisories,
                 self.min_confidence,
-                self.severity_filter,
-                self.hygiene_severity_filter,
-                self.policy_severity_filter,
+                crate::policy::SeverityFloors {
+                    security: self.severity_filter,
+                    hygiene: self.hygiene_severity_filter,
+                    policy: self.policy_severity_filter,
+                },
                 self.profile,
                 self.enable_hygiene,
                 self.enable_policy,
@@ -825,13 +827,11 @@ fn advisory_from_checker(
         .iter()
         .find(|(key, _)| *key == "finding_kind")
         .map(|(_, value)| value.as_str());
-    if c.rule.starts_with("policy_")
+    let is_policy = c.rule.starts_with("policy_")
         || c.rule.starts_with("policy.")
-        || finding_kind == Some("policy")
-    {
-        if !advisory.tags.iter().any(|tag| tag == "policy") {
-            advisory.tags.push("policy".to_string());
-        }
+        || finding_kind == Some("policy");
+    if is_policy && !advisory.tags.iter().any(|tag| tag == "policy") {
+        advisory.tags.push("policy".to_string());
     }
     advisory.tags.push(format!(
         "provenance:{}",
