@@ -30,7 +30,7 @@
 <a href=#30 id=30 data-nosnippet>30</a>    trust: BundleTrust,
 <a href=#31 id=31 data-nosnippet>31</a>) -&gt; <span class="prelude-ty">Result</span>&lt;(Vec&lt;u8&gt;, Vec&lt;<span class="kw">crate</span>::fact_extract::LearnedFact&gt;), String&gt; {
 <a href=#32 id=32 data-nosnippet>32</a>    <span class="kw">let </span>families = group_families(corpus_dir)<span class="question-mark">?</span>;
-<a href=#33 id=33 data-nosnippet>33</a>    <span class="macro">eprintln!</span>(
+<a href=#33 id=33 data-nosnippet>33</a>    <span class="macro">crate::output::errln!</span>(
 <a href=#34 id=34 data-nosnippet>34</a>        <span class="string">"[facts] {} families grouped from {}"</span>,
 <a href=#35 id=35 data-nosnippet>35</a>        families.len(),
 <a href=#36 id=36 data-nosnippet>36</a>        corpus_dir.display()
@@ -77,7 +77,7 @@
 <a href=#77 id=77 data-nosnippet>77</a>    // supports publishes nothing.
 <a href=#78 id=78 data-nosnippet>78</a>    </span><span class="kw">let </span>declared = <span class="kw">crate</span>::extract::facts_file::load(corpus_dir)<span class="question-mark">?</span>;
 <a href=#79 id=79 data-nosnippet>79</a>    <span class="kw">if </span>!declared.is_empty() {
-<a href=#80 id=80 data-nosnippet>80</a>        <span class="macro">eprintln!</span>(<span class="string">"[facts] {} declared fact(s) from facts.txt"</span>, declared.len());
+<a href=#80 id=80 data-nosnippet>80</a>        <span class="macro">crate::output::errln!</span>(<span class="string">"[facts] {} declared fact(s) from facts.txt"</span>, declared.len());
 <a href=#81 id=81 data-nosnippet>81</a>    }
 <a href=#82 id=82 data-nosnippet>82</a>
 <a href=#83 id=83 data-nosnippet>83</a>    <span class="comment">// The table is the gate's working set; the payload ships the entries.
@@ -100,155 +100,196 @@
 <a href=#100 id=100 data-nosnippet>100</a>    verify_sanitizer_class_scope(<span class="kw-2">&amp;</span>families, <span class="kw-2">&amp;</span>published, <span class="kw-2">&amp;</span>evidence)<span class="question-mark">?</span>;
 <a href=#101 id=101 data-nosnippet>101</a>
 <a href=#102 id=102 data-nosnippet>102</a>    <span class="comment">// Payload: one metadata pattern per family + the published facts.
-<a href=#103 id=103 data-nosnippet>103</a>    </span><span class="kw">let </span><span class="kw-2">mut </span>entries: Vec&lt;frensense_engine::analysis::taint::facts::LearnedFactEntry&gt; =
-<a href=#104 id=104 data-nosnippet>104</a>        Vec::with_capacity(published.len());
-<a href=#105 id=105 data-nosnippet>105</a>    <span class="kw">let </span><span class="kw-2">mut </span>policy_meta: Vec&lt;<span class="kw">crate</span>::format::PolicyMeta&gt; = Vec::new();
-<a href=#106 id=106 data-nosnippet>106</a>    <span class="kw">let </span>(sanitizer_scopes, sanitizer_args) = sanitizer_tables(<span class="kw-2">&amp;</span>published, <span class="kw-2">&amp;</span>evidence);
-<a href=#107 id=107 data-nosnippet>107</a>    <span class="comment">// A learned sink is built neutral (`role: Other`, no label) and pack
-<a href=#108 id=108 data-nosnippet>108</a>    // sanitizers are role-gated, so a sink shipped without a role is cut by
-<a href=#109 id=109 data-nosnippet>109</a>    // nothing: the family whose negative proves `secure_filename` could never
-<a href=#110 id=110 data-nosnippet>110</a>    // publish. The role comes from what the family declared - its `class:` or,
-<a href=#111 id=111 data-nosnippet>111</a>    // failing that, its `cwe:`, the same pair the reporting path classifies by.
-<a href=#112 id=112 data-nosnippet>112</a>    </span><span class="kw">let </span><span class="kw-2">mut </span>sink_roles: Vec&lt;<span class="kw">crate</span>::format::SinkRoleScope&gt; = Vec::new();
-<a href=#113 id=113 data-nosnippet>113</a>    <span class="kw">for </span>f <span class="kw">in </span><span class="kw-2">&amp;</span>published {
-<a href=#114 id=114 data-nosnippet>114</a>        <span class="kw">let </span>(call, package) = <span class="kw">match </span><span class="kw-2">&amp;</span>f.entry {
-<a href=#115 id=115 data-nosnippet>115</a>            LearnedFactEntry::Sink { call, package, .. }
-<a href=#116 id=116 data-nosnippet>116</a>            | LearnedFactEntry::LanguageSinkSlots { call, package, .. } =&gt; (call, package),
-<a href=#117 id=117 data-nosnippet>117</a>            <span class="kw">_ </span>=&gt; <span class="kw">continue</span>,
-<a href=#118 id=118 data-nosnippet>118</a>        };
-<a href=#119 id=119 data-nosnippet>119</a>        <span class="kw">let </span>derived = f
-<a href=#120 id=120 data-nosnippet>120</a>            .families
-<a href=#121 id=121 data-nosnippet>121</a>            .iter()
-<a href=#122 id=122 data-nosnippet>122</a>            .filter_map(|id| families.iter().find(|fam| <span class="kw-2">&amp;</span>fam.id == id))
-<a href=#123 id=123 data-nosnippet>123</a>            .find_map(|fam| <span class="kw">crate</span>::extract::sink_role_for_metadata(<span class="kw-2">&amp;</span>fam.metadata));
-<a href=#124 id=124 data-nosnippet>124</a>        <span class="kw">let </span><span class="prelude-val">Some</span>((role, label)) = derived <span class="kw">else </span>{
-<a href=#125 id=125 data-nosnippet>125</a>            <span class="kw">continue</span>;
-<a href=#126 id=126 data-nosnippet>126</a>        };
-<a href=#127 id=127 data-nosnippet>127</a>        sink_roles.push(
-<a href=#128 id=128 data-nosnippet>128</a>            <span class="kw">crate</span>::format::SinkRoleScope::new(call.clone(), package.clone(), role)
-<a href=#129 id=129 data-nosnippet>129</a>                .with_label(label),
-<a href=#130 id=130 data-nosnippet>130</a>        );
-<a href=#131 id=131 data-nosnippet>131</a>    }
-<a href=#132 id=132 data-nosnippet>132</a>    <span class="kw">for </span>f <span class="kw">in </span><span class="kw-2">&amp;</span>published {
-<a href=#133 id=133 data-nosnippet>133</a>        <span class="comment">// One entry per language in the fact's group: a `.js`-taught fact also
-<a href=#134 id=134 data-nosnippet>134</a>        // arms on `.ts`/`.tsx`, and a `.ts`-taught fact on `.js`/`.jsx`, so the
-<a href=#135 id=135 data-nosnippet>135</a>        // fixture's extension stops deciding which files the bundle covers.
-<a href=#136 id=136 data-nosnippet>136</a>        </span>entries
-<a href=#137 id=137 data-nosnippet>137</a>            .extend(frensense_engine::analysis::taint::facts::distribute_fact_language(<span class="kw-2">&amp;</span>f.entry));
-<a href=#138 id=138 data-nosnippet>138</a>        <span class="comment">// A policy's tier/lifecycle are authored family metadata. They ride in
-<a href=#139 id=139 data-nosnippet>139</a>        // the payload's `policy_meta` table rather than in a wire variant, so
-<a href=#140 id=140 data-nosnippet>140</a>        // the engine's `PolicyFact` keeps its published shape.
-<a href=#141 id=141 data-nosnippet>141</a>        </span><span class="kw">if let </span>LearnedFactEntry::Policy { rule, .. } | LearnedFactEntry::PolicyScoped { rule, .. } =
-<a href=#142 id=142 data-nosnippet>142</a>            <span class="kw-2">&amp;</span>f.entry
-<a href=#143 id=143 data-nosnippet>143</a>        {
-<a href=#144 id=144 data-nosnippet>144</a>            <span class="kw">let </span>meta = f
-<a href=#145 id=145 data-nosnippet>145</a>                .families
-<a href=#146 id=146 data-nosnippet>146</a>                .iter()
-<a href=#147 id=147 data-nosnippet>147</a>                .filter_map(|id| families.iter().find(|fam| <span class="kw-2">&amp;</span>fam.id == id))
-<a href=#148 id=148 data-nosnippet>148</a>                .map(|fam| <span class="kw-2">&amp;</span>fam.metadata)
-<a href=#149 id=149 data-nosnippet>149</a>                .find(|m| m.tier.is_some() || m.status.is_some());
-<a href=#150 id=150 data-nosnippet>150</a>            <span class="kw">if let </span><span class="prelude-val">Some</span>(meta) = meta {
-<a href=#151 id=151 data-nosnippet>151</a>                policy_meta.push(<span class="kw">crate</span>::format::PolicyMeta {
-<a href=#152 id=152 data-nosnippet>152</a>                    rule: rule.clone(),
-<a href=#153 id=153 data-nosnippet>153</a>                    tier: meta.tier.clone().unwrap_or_default(),
-<a href=#154 id=154 data-nosnippet>154</a>                    status: meta.status.clone().unwrap_or_default(),
-<a href=#155 id=155 data-nosnippet>155</a>                });
-<a href=#156 id=156 data-nosnippet>156</a>            }
-<a href=#157 id=157 data-nosnippet>157</a>        }
-<a href=#158 id=158 data-nosnippet>158</a>    }
-<a href=#159 id=159 data-nosnippet>159</a>
-<a href=#160 id=160 data-nosnippet>160</a>    <span class="comment">// Tier transparency: a non-certified bundle is filtered on load, so warn
-<a href=#161 id=161 data-nosnippet>161</a>    // at build time when facts it just verified will not ship.
-<a href=#162 id=162 data-nosnippet>162</a>    </span><span class="kw">if </span>!<span class="macro">matches!</span>(trust, BundleTrust::Certified) {
-<a href=#163 id=163 data-nosnippet>163</a>        <span class="kw">let </span><span class="kw-2">mut </span>sanitizers = <span class="number">0usize</span>;
-<a href=#164 id=164 data-nosnippet>164</a>        <span class="kw">let </span><span class="kw-2">mut </span>shippable = <span class="number">0usize</span>;
-<a href=#165 id=165 data-nosnippet>165</a>        <span class="kw">for </span>f <span class="kw">in </span><span class="kw-2">&amp;</span>published {
-<a href=#166 id=166 data-nosnippet>166</a>            <span class="kw">let </span>package = <span class="kw">match </span><span class="kw-2">&amp;</span>f.entry {
-<a href=#167 id=167 data-nosnippet>167</a>                LearnedFactEntry::Sanitizer { package, .. }
-<a href=#168 id=168 data-nosnippet>168</a>                | LearnedFactEntry::LanguageSanitizer { package, .. } =&gt; package,
-<a href=#169 id=169 data-nosnippet>169</a>                <span class="kw">_ </span>=&gt; <span class="kw">continue</span>,
-<a href=#170 id=170 data-nosnippet>170</a>            };
-<a href=#171 id=171 data-nosnippet>171</a>            sanitizers += <span class="number">1</span>;
-<a href=#172 id=172 data-nosnippet>172</a>            <span class="kw">if </span>trust.may_ship_sanitizer(<span class="kw-2">&amp;</span>f.classes, package.as_deref()) {
-<a href=#173 id=173 data-nosnippet>173</a>                shippable += <span class="number">1</span>;
-<a href=#174 id=174 data-nosnippet>174</a>            }
-<a href=#175 id=175 data-nosnippet>175</a>        }
-<a href=#176 id=176 data-nosnippet>176</a>        <span class="kw">if </span>shippable &lt; sanitizers {
-<a href=#177 id=177 data-nosnippet>177</a>            <span class="macro">eprintln!</span>(
-<a href=#178 id=178 data-nosnippet>178</a>                <span class="string">"[facts] trust {trust:?}: {shippable}/{sanitizers} sanitizer facts ship; the rest lack a \
-<a href=#179 id=179 data-nosnippet>179</a>                 package/receiver scope the tier requires"</span>,
-<a href=#180 id=180 data-nosnippet>180</a>            );
-<a href=#181 id=181 data-nosnippet>181</a>        }
+<a href=#103 id=103 data-nosnippet>103</a>    </span><span class="kw">let </span>tables = payload_tables(<span class="kw-2">&amp;</span>published, <span class="kw-2">&amp;</span>families);
+<a href=#104 id=104 data-nosnippet>104</a>    <span class="kw">let </span>(sanitizer_scopes, sanitizer_args) = sanitizer_tables(<span class="kw-2">&amp;</span>published, <span class="kw-2">&amp;</span>evidence);
+<a href=#105 id=105 data-nosnippet>105</a>    <span class="kw">let </span>patterns = family_patterns(<span class="kw-2">&amp;</span>families, <span class="kw-2">&amp;</span>published);
+<a href=#106 id=106 data-nosnippet>106</a>    warn_unshippable_by_trust(trust, <span class="kw-2">&amp;</span>published);
+<a href=#107 id=107 data-nosnippet>107</a>
+<a href=#108 id=108 data-nosnippet>108</a>    <span class="kw">let </span>count = tables.entries.len().max(patterns.len()) <span class="kw">as </span>u32;
+<a href=#109 id=109 data-nosnippet>109</a>    <span class="comment">// Current payload version (`format::BUNDLE_VERSION`); its shape is the
+<a href=#110 id=110 data-nosnippet>110</a>    // `BundlePayload` alias, so the writer and the reader cannot drift.
+<a href=#111 id=111 data-nosnippet>111</a>    </span><span class="kw">let </span>payload = BundlePayload {
+<a href=#112 id=112 data-nosnippet>112</a>        patterns,
+<a href=#113 id=113 data-nosnippet>113</a>        learned_facts: tables.entries,
+<a href=#114 id=114 data-nosnippet>114</a>        policy_pack: Vec::new(),
+<a href=#115 id=115 data-nosnippet>115</a>        sanitizer_scopes,
+<a href=#116 id=116 data-nosnippet>116</a>        policy_meta: tables.policy_meta,
+<a href=#117 id=117 data-nosnippet>117</a>        sanitizer_args,
+<a href=#118 id=118 data-nosnippet>118</a>        sink_base_kinds: Vec::new(),
+<a href=#119 id=119 data-nosnippet>119</a>        sink_roles: tables.sink_roles,
+<a href=#120 id=120 data-nosnippet>120</a>    };
+<a href=#121 id=121 data-nosnippet>121</a>
+<a href=#122 id=122 data-nosnippet>122</a>    <span class="comment">// A corpus bundle is meant to be handed to other people's scanners, so it
+<a href=#123 id=123 data-nosnippet>123</a>    // declares the engine series its families were replay-gated against.
+<a href=#124 id=124 data-nosnippet>124</a>    // Bundles without the range still load (the strict vocabulary fingerprint
+<a href=#125 id=125 data-nosnippet>125</a>    // is always checked), but a distribution that can say "this targets 0.9"
+<a href=#126 id=126 data-nosnippet>126</a>    // should.
+<a href=#127 id=127 data-nosnippet>127</a>    </span><span class="kw">let </span>engine = EngineRequirement::parse_triple(frensense_engine::VERSION).unwrap_or([<span class="number">0</span>, <span class="number">0</span>, <span class="number">0</span>]);
+<a href=#128 id=128 data-nosnippet>128</a>    <span class="kw">let </span>bytes = write_bundle_pinned_with_trust(
+<a href=#129 id=129 data-nosnippet>129</a>        <span class="kw-2">&amp;</span>payload,
+<a href=#130 id=130 data-nosnippet>130</a>        count,
+<a href=#131 id=131 data-nosnippet>131</a>        EngineRequirement::same_series(engine),
+<a href=#132 id=132 data-nosnippet>132</a>        trust,
+<a href=#133 id=133 data-nosnippet>133</a>    )<span class="question-mark">?</span>;
+<a href=#134 id=134 data-nosnippet>134</a>    <span class="prelude-val">Ok</span>((bytes, published))
+<a href=#135 id=135 data-nosnippet>135</a>}
+<a href=#136 id=136 data-nosnippet>136</a>
+<a href=#137 id=137 data-nosnippet>137</a><span class="doccomment">/// The fact tables a payload ships beside its patterns.
+<a href=#138 id=138 data-nosnippet>138</a></span><span class="kw">struct </span>PayloadTables {
+<a href=#139 id=139 data-nosnippet>139</a>    entries: Vec&lt;LearnedFactEntry&gt;,
+<a href=#140 id=140 data-nosnippet>140</a>    policy_meta: Vec&lt;<span class="kw">crate</span>::format::PolicyMeta&gt;,
+<a href=#141 id=141 data-nosnippet>141</a>    sink_roles: Vec&lt;<span class="kw">crate</span>::format::SinkRoleScope&gt;,
+<a href=#142 id=142 data-nosnippet>142</a>}
+<a href=#143 id=143 data-nosnippet>143</a>
+<a href=#144 id=144 data-nosnippet>144</a><span class="doccomment">/// Build the payload's fact entries.
+<a href=#145 id=145 data-nosnippet>145</a>///
+<a href=#146 id=146 data-nosnippet>146</a>/// A learned sink is built neutral (`role: Other`, no label) and pack
+<a href=#147 id=147 data-nosnippet>147</a>/// sanitizers are role-gated, so a sink shipped without a role is cut by
+<a href=#148 id=148 data-nosnippet>148</a>/// nothing: the family whose negative proves `secure_filename` could never
+<a href=#149 id=149 data-nosnippet>149</a>/// publish. The role comes from what the family declared - its `class:` or,
+<a href=#150 id=150 data-nosnippet>150</a>/// failing that, its `cwe:` - the same pair the reporting path classifies by.
+<a href=#151 id=151 data-nosnippet>151</a></span><span class="kw">fn </span>payload_tables(
+<a href=#152 id=152 data-nosnippet>152</a>    published: <span class="kw-2">&amp;</span>[<span class="kw">crate</span>::fact_extract::LearnedFact],
+<a href=#153 id=153 data-nosnippet>153</a>    families: <span class="kw-2">&amp;</span>[<span class="kw">crate</span>::extract::Family],
+<a href=#154 id=154 data-nosnippet>154</a>) -&gt; PayloadTables {
+<a href=#155 id=155 data-nosnippet>155</a>    <span class="kw">let </span><span class="kw-2">mut </span>entries: Vec&lt;frensense_engine::analysis::taint::facts::LearnedFactEntry&gt; =
+<a href=#156 id=156 data-nosnippet>156</a>        Vec::with_capacity(published.len());
+<a href=#157 id=157 data-nosnippet>157</a>    <span class="kw">let </span><span class="kw-2">mut </span>policy_meta: Vec&lt;<span class="kw">crate</span>::format::PolicyMeta&gt; = Vec::new();
+<a href=#158 id=158 data-nosnippet>158</a>    <span class="comment">// A learned sink is built neutral (`role: Other`, no label) and pack
+<a href=#159 id=159 data-nosnippet>159</a>    // sanitizers are role-gated, so a sink shipped without a role is cut by
+<a href=#160 id=160 data-nosnippet>160</a>    // nothing: the family whose negative proves `secure_filename` could never
+<a href=#161 id=161 data-nosnippet>161</a>    // publish. The role comes from what the family declared - its `class:` or,
+<a href=#162 id=162 data-nosnippet>162</a>    // failing that, its `cwe:`, the same pair the reporting path classifies by.
+<a href=#163 id=163 data-nosnippet>163</a>    </span><span class="kw">let </span><span class="kw-2">mut </span>sink_roles: Vec&lt;<span class="kw">crate</span>::format::SinkRoleScope&gt; = Vec::new();
+<a href=#164 id=164 data-nosnippet>164</a>    <span class="kw">for </span>f <span class="kw">in </span>published {
+<a href=#165 id=165 data-nosnippet>165</a>        <span class="kw">let </span>(call, package) = <span class="kw">match </span><span class="kw-2">&amp;</span>f.entry {
+<a href=#166 id=166 data-nosnippet>166</a>            LearnedFactEntry::Sink { call, package, .. }
+<a href=#167 id=167 data-nosnippet>167</a>            | LearnedFactEntry::LanguageSinkSlots { call, package, .. } =&gt; (call, package),
+<a href=#168 id=168 data-nosnippet>168</a>            <span class="kw">_ </span>=&gt; <span class="kw">continue</span>,
+<a href=#169 id=169 data-nosnippet>169</a>        };
+<a href=#170 id=170 data-nosnippet>170</a>        <span class="kw">let </span>derived = f
+<a href=#171 id=171 data-nosnippet>171</a>            .families
+<a href=#172 id=172 data-nosnippet>172</a>            .iter()
+<a href=#173 id=173 data-nosnippet>173</a>            .filter_map(|id| families.iter().find(|fam| <span class="kw-2">&amp;</span>fam.id == id))
+<a href=#174 id=174 data-nosnippet>174</a>            .find_map(|fam| <span class="kw">crate</span>::extract::sink_role_for_metadata(<span class="kw-2">&amp;</span>fam.metadata));
+<a href=#175 id=175 data-nosnippet>175</a>        <span class="kw">let </span><span class="prelude-val">Some</span>((role, label)) = derived <span class="kw">else </span>{
+<a href=#176 id=176 data-nosnippet>176</a>            <span class="kw">continue</span>;
+<a href=#177 id=177 data-nosnippet>177</a>        };
+<a href=#178 id=178 data-nosnippet>178</a>        sink_roles.push(
+<a href=#179 id=179 data-nosnippet>179</a>            <span class="kw">crate</span>::format::SinkRoleScope::new(call.clone(), package.clone(), role)
+<a href=#180 id=180 data-nosnippet>180</a>                .with_label(label),
+<a href=#181 id=181 data-nosnippet>181</a>        );
 <a href=#182 id=182 data-nosnippet>182</a>    }
-<a href=#183 id=183 data-nosnippet>183</a>
-<a href=#184 id=184 data-nosnippet>184</a>    <span class="comment">// One advisory pattern per family, sorted by id for a deterministic
-<a href=#185 id=185 data-nosnippet>185</a>    // payload. Metadata comes from the family's `[frensense]` comment block
-<a href=#186 id=186 data-nosnippet>186</a>    // (parsed during grouping); families without a block ship all-None.
-<a href=#187 id=187 data-nosnippet>187</a>    // `rules` joins the pattern to the findings the family's published
-<a href=#188 id=188 data-nosnippet>188</a>    // facts cause (checker rule ids + learned sink names), so the consumer
-<a href=#189 id=189 data-nosnippet>189</a>    // can attach this metadata when one of those findings fires.
-<a href=#190 id=190 data-nosnippet>190</a>    </span><span class="kw">let </span><span class="kw-2">mut </span>family_ids: Vec&lt;String&gt; = families.iter().map(|f| f.id.clone()).collect();
-<a href=#191 id=191 data-nosnippet>191</a>    family_ids.sort();
-<a href=#192 id=192 data-nosnippet>192</a>    <span class="comment">// Only families that published something ship a pattern. A pattern is an
-<a href=#193 id=193 data-nosnippet>193</a>    // advisory join: its metadata is attached to the findings its `rules`
-<a href=#194 id=194 data-nosnippet>194</a>    // cause, and a family the gate taught nothing from causes none. Shipping it
-<a href=#195 id=195 data-nosnippet>195</a>    // anyway added report cards for defects the bundle can never report.
-<a href=#196 id=196 data-nosnippet>196</a>    </span><span class="kw">let </span>teaching: std::collections::BTreeSet&lt;<span class="kw-2">&amp;</span>str&gt; = published
-<a href=#197 id=197 data-nosnippet>197</a>        .iter()
-<a href=#198 id=198 data-nosnippet>198</a>        .flat_map(|f| f.families.iter().map(String::as_str))
-<a href=#199 id=199 data-nosnippet>199</a>        .collect();
-<a href=#200 id=200 data-nosnippet>200</a>    family_ids.retain(|id| teaching.contains(id.as_str()));
-<a href=#201 id=201 data-nosnippet>201</a>    <span class="kw">let </span><span class="kw-2">mut </span>patterns: Vec&lt;BundlePattern&gt; = Vec::with_capacity(family_ids.len());
-<a href=#202 id=202 data-nosnippet>202</a>    <span class="kw">let </span>empty = <span class="kw">crate</span>::fact_extract::FamilyMetadata::default();
-<a href=#203 id=203 data-nosnippet>203</a>    <span class="kw">for </span>id <span class="kw">in </span><span class="kw-2">&amp;</span>family_ids {
-<a href=#204 id=204 data-nosnippet>204</a>        <span class="kw">let </span>family = families.iter().find(|f| f.id == <span class="kw-2">*</span>id);
-<a href=#205 id=205 data-nosnippet>205</a>        <span class="kw">let </span>meta = family.map(|f| <span class="kw-2">&amp;</span>f.metadata).unwrap_or(<span class="kw-2">&amp;</span>empty);
-<a href=#206 id=206 data-nosnippet>206</a>        <span class="kw">let </span><span class="kw-2">mut </span>rules: Vec&lt;String&gt; = published
-<a href=#207 id=207 data-nosnippet>207</a>            .iter()
-<a href=#208 id=208 data-nosnippet>208</a>            .filter(|f| f.families.iter().any(|fam| fam == id))
-<a href=#209 id=209 data-nosnippet>209</a>            .flat_map(|f| f.entry.finding_identities())
-<a href=#210 id=210 data-nosnippet>210</a>            .collect();
-<a href=#211 id=211 data-nosnippet>211</a>        rules.sort();
-<a href=#212 id=212 data-nosnippet>212</a>        rules.dedup();
-<a href=#213 id=213 data-nosnippet>213</a>        patterns.push(BundlePattern {
-<a href=#214 id=214 data-nosnippet>214</a>            id: id.clone(),
-<a href=#215 id=215 data-nosnippet>215</a>            observation: meta.observation.clone(),
-<a href=#216 id=216 data-nosnippet>216</a>            impact: meta.impact.clone(),
-<a href=#217 id=217 data-nosnippet>217</a>            improvement: meta.improvement.clone(),
-<a href=#218 id=218 data-nosnippet>218</a>            cwe: meta.cwe.clone(),
-<a href=#219 id=219 data-nosnippet>219</a>            cvss: meta.cvss,
-<a href=#220 id=220 data-nosnippet>220</a>            owasp: meta.owasp.clone(),
-<a href=#221 id=221 data-nosnippet>221</a>            severity: meta.severity.clone(),
-<a href=#222 id=222 data-nosnippet>222</a>            rules,
-<a href=#223 id=223 data-nosnippet>223</a>        });
-<a href=#224 id=224 data-nosnippet>224</a>    }
-<a href=#225 id=225 data-nosnippet>225</a>
-<a href=#226 id=226 data-nosnippet>226</a>    <span class="kw">let </span>count = entries.len().max(patterns.len()) <span class="kw">as </span>u32;
-<a href=#227 id=227 data-nosnippet>227</a>    <span class="comment">// Current payload version (`format::BUNDLE_VERSION`); its shape is the
-<a href=#228 id=228 data-nosnippet>228</a>    // `BundlePayload` alias, so the writer and the reader cannot drift.
-<a href=#229 id=229 data-nosnippet>229</a>    </span><span class="kw">let </span>payload = BundlePayload {
-<a href=#230 id=230 data-nosnippet>230</a>        patterns,
-<a href=#231 id=231 data-nosnippet>231</a>        learned_facts: entries,
-<a href=#232 id=232 data-nosnippet>232</a>        policy_pack: Vec::new(),
-<a href=#233 id=233 data-nosnippet>233</a>        sanitizer_scopes,
-<a href=#234 id=234 data-nosnippet>234</a>        policy_meta,
-<a href=#235 id=235 data-nosnippet>235</a>        sanitizer_args,
-<a href=#236 id=236 data-nosnippet>236</a>        sink_base_kinds: Vec::new(),
-<a href=#237 id=237 data-nosnippet>237</a>        sink_roles,
-<a href=#238 id=238 data-nosnippet>238</a>    };
-<a href=#239 id=239 data-nosnippet>239</a>
-<a href=#240 id=240 data-nosnippet>240</a>    <span class="comment">// A corpus bundle is meant to be handed to other people's scanners, so it
-<a href=#241 id=241 data-nosnippet>241</a>    // declares the engine series its families were replay-gated against.
-<a href=#242 id=242 data-nosnippet>242</a>    // Bundles without the range still load (the strict vocabulary fingerprint
-<a href=#243 id=243 data-nosnippet>243</a>    // is always checked), but a distribution that can say "this targets 0.9"
-<a href=#244 id=244 data-nosnippet>244</a>    // should.
-<a href=#245 id=245 data-nosnippet>245</a>    </span><span class="kw">let </span>engine = EngineRequirement::parse_triple(frensense_engine::VERSION).unwrap_or([<span class="number">0</span>, <span class="number">0</span>, <span class="number">0</span>]);
-<a href=#246 id=246 data-nosnippet>246</a>    <span class="kw">let </span>bytes = write_bundle_pinned_with_trust(
-<a href=#247 id=247 data-nosnippet>247</a>        <span class="kw-2">&amp;</span>payload,
-<a href=#248 id=248 data-nosnippet>248</a>        count,
-<a href=#249 id=249 data-nosnippet>249</a>        EngineRequirement::same_series(engine),
-<a href=#250 id=250 data-nosnippet>250</a>        trust,
-<a href=#251 id=251 data-nosnippet>251</a>    )<span class="question-mark">?</span>;
-<a href=#252 id=252 data-nosnippet>252</a>    <span class="prelude-val">Ok</span>((bytes, published))
-<a href=#253 id=253 data-nosnippet>253</a>}
+<a href=#183 id=183 data-nosnippet>183</a>    <span class="kw">for </span>f <span class="kw">in </span>published {
+<a href=#184 id=184 data-nosnippet>184</a>        <span class="comment">// One entry per language in the fact's group: a `.js`-taught fact also
+<a href=#185 id=185 data-nosnippet>185</a>        // arms on `.ts`/`.tsx`, and a `.ts`-taught fact on `.js`/`.jsx`, so the
+<a href=#186 id=186 data-nosnippet>186</a>        // fixture's extension stops deciding which files the bundle covers.
+<a href=#187 id=187 data-nosnippet>187</a>        </span>entries
+<a href=#188 id=188 data-nosnippet>188</a>            .extend(frensense_engine::analysis::taint::facts::distribute_fact_language(<span class="kw-2">&amp;</span>f.entry));
+<a href=#189 id=189 data-nosnippet>189</a>        <span class="comment">// A policy's tier/lifecycle are authored family metadata. They ride in
+<a href=#190 id=190 data-nosnippet>190</a>        // the payload's `policy_meta` table rather than in a wire variant, so
+<a href=#191 id=191 data-nosnippet>191</a>        // the engine's `PolicyFact` keeps its published shape.
+<a href=#192 id=192 data-nosnippet>192</a>        </span><span class="kw">if let </span>LearnedFactEntry::Policy { rule, .. } | LearnedFactEntry::PolicyScoped { rule, .. } =
+<a href=#193 id=193 data-nosnippet>193</a>            <span class="kw-2">&amp;</span>f.entry
+<a href=#194 id=194 data-nosnippet>194</a>        {
+<a href=#195 id=195 data-nosnippet>195</a>            <span class="kw">let </span>meta = f
+<a href=#196 id=196 data-nosnippet>196</a>                .families
+<a href=#197 id=197 data-nosnippet>197</a>                .iter()
+<a href=#198 id=198 data-nosnippet>198</a>                .filter_map(|id| families.iter().find(|fam| <span class="kw-2">&amp;</span>fam.id == id))
+<a href=#199 id=199 data-nosnippet>199</a>                .map(|fam| <span class="kw-2">&amp;</span>fam.metadata)
+<a href=#200 id=200 data-nosnippet>200</a>                .find(|m| m.tier.is_some() || m.status.is_some());
+<a href=#201 id=201 data-nosnippet>201</a>            <span class="kw">if let </span><span class="prelude-val">Some</span>(meta) = meta {
+<a href=#202 id=202 data-nosnippet>202</a>                policy_meta.push(<span class="kw">crate</span>::format::PolicyMeta {
+<a href=#203 id=203 data-nosnippet>203</a>                    rule: rule.clone(),
+<a href=#204 id=204 data-nosnippet>204</a>                    tier: meta.tier.clone().unwrap_or_default(),
+<a href=#205 id=205 data-nosnippet>205</a>                    status: meta.status.clone().unwrap_or_default(),
+<a href=#206 id=206 data-nosnippet>206</a>                });
+<a href=#207 id=207 data-nosnippet>207</a>            }
+<a href=#208 id=208 data-nosnippet>208</a>        }
+<a href=#209 id=209 data-nosnippet>209</a>    }
+<a href=#210 id=210 data-nosnippet>210</a>    PayloadTables {
+<a href=#211 id=211 data-nosnippet>211</a>        entries,
+<a href=#212 id=212 data-nosnippet>212</a>        policy_meta,
+<a href=#213 id=213 data-nosnippet>213</a>        sink_roles,
+<a href=#214 id=214 data-nosnippet>214</a>    }
+<a href=#215 id=215 data-nosnippet>215</a>}
+<a href=#216 id=216 data-nosnippet>216</a>
+<a href=#217 id=217 data-nosnippet>217</a><span class="doccomment">/// Warn at build time when facts the gate just verified will not ship: a
+<a href=#218 id=218 data-nosnippet>218</a>/// non-certified bundle is filtered on load by the trust tier's rules.
+<a href=#219 id=219 data-nosnippet>219</a></span><span class="kw">fn </span>warn_unshippable_by_trust(trust: BundleTrust, published: <span class="kw-2">&amp;</span>[<span class="kw">crate</span>::fact_extract::LearnedFact]) {
+<a href=#220 id=220 data-nosnippet>220</a>    <span class="kw">if </span>!<span class="macro">matches!</span>(trust, BundleTrust::Certified) {
+<a href=#221 id=221 data-nosnippet>221</a>        <span class="kw">let </span><span class="kw-2">mut </span>sanitizers = <span class="number">0usize</span>;
+<a href=#222 id=222 data-nosnippet>222</a>        <span class="kw">let </span><span class="kw-2">mut </span>shippable = <span class="number">0usize</span>;
+<a href=#223 id=223 data-nosnippet>223</a>        <span class="kw">for </span>f <span class="kw">in </span>published {
+<a href=#224 id=224 data-nosnippet>224</a>            <span class="kw">let </span>package = <span class="kw">match </span><span class="kw-2">&amp;</span>f.entry {
+<a href=#225 id=225 data-nosnippet>225</a>                LearnedFactEntry::Sanitizer { package, .. }
+<a href=#226 id=226 data-nosnippet>226</a>                | LearnedFactEntry::LanguageSanitizer { package, .. } =&gt; package,
+<a href=#227 id=227 data-nosnippet>227</a>                <span class="kw">_ </span>=&gt; <span class="kw">continue</span>,
+<a href=#228 id=228 data-nosnippet>228</a>            };
+<a href=#229 id=229 data-nosnippet>229</a>            sanitizers += <span class="number">1</span>;
+<a href=#230 id=230 data-nosnippet>230</a>            <span class="kw">if </span>trust.may_ship_sanitizer(<span class="kw-2">&amp;</span>f.classes, package.as_deref()) {
+<a href=#231 id=231 data-nosnippet>231</a>                shippable += <span class="number">1</span>;
+<a href=#232 id=232 data-nosnippet>232</a>            }
+<a href=#233 id=233 data-nosnippet>233</a>        }
+<a href=#234 id=234 data-nosnippet>234</a>        <span class="kw">if </span>shippable &lt; sanitizers {
+<a href=#235 id=235 data-nosnippet>235</a>            <span class="macro">crate::output::errln!</span>(
+<a href=#236 id=236 data-nosnippet>236</a>                <span class="string">"[facts] trust {trust:?}: {shippable}/{sanitizers} sanitizer facts ship; the rest lack a \
+<a href=#237 id=237 data-nosnippet>237</a>                 package/receiver scope the tier requires"</span>,
+<a href=#238 id=238 data-nosnippet>238</a>            );
+<a href=#239 id=239 data-nosnippet>239</a>        }
+<a href=#240 id=240 data-nosnippet>240</a>    }
+<a href=#241 id=241 data-nosnippet>241</a>}
+<a href=#242 id=242 data-nosnippet>242</a>
+<a href=#243 id=243 data-nosnippet>243</a><span class="doccomment">/// One advisory pattern per family that published something, sorted by id for a
+<a href=#244 id=244 data-nosnippet>244</a>/// deterministic payload.
+<a href=#245 id=245 data-nosnippet>245</a>///
+<a href=#246 id=246 data-nosnippet>246</a>/// A pattern is an advisory join: its metadata is attached to the findings its
+<a href=#247 id=247 data-nosnippet>247</a>/// `rules` cause, and a family the gate taught nothing from causes none.
+<a href=#248 id=248 data-nosnippet>248</a></span><span class="kw">fn </span>family_patterns(
+<a href=#249 id=249 data-nosnippet>249</a>    families: <span class="kw-2">&amp;</span>[<span class="kw">crate</span>::extract::Family],
+<a href=#250 id=250 data-nosnippet>250</a>    published: <span class="kw-2">&amp;</span>[<span class="kw">crate</span>::fact_extract::LearnedFact],
+<a href=#251 id=251 data-nosnippet>251</a>) -&gt; Vec&lt;BundlePattern&gt; {
+<a href=#252 id=252 data-nosnippet>252</a>    <span class="comment">// One advisory pattern per family, sorted by id for a deterministic
+<a href=#253 id=253 data-nosnippet>253</a>    // payload. Metadata comes from the family's `[frensense]` comment block
+<a href=#254 id=254 data-nosnippet>254</a>    // (parsed during grouping); families without a block ship all-None.
+<a href=#255 id=255 data-nosnippet>255</a>    // `rules` joins the pattern to the findings the family's published
+<a href=#256 id=256 data-nosnippet>256</a>    // facts cause (checker rule ids + learned sink names), so the consumer
+<a href=#257 id=257 data-nosnippet>257</a>    // can attach this metadata when one of those findings fires.
+<a href=#258 id=258 data-nosnippet>258</a>    </span><span class="kw">let </span><span class="kw-2">mut </span>family_ids: Vec&lt;String&gt; = families.iter().map(|f| f.id.clone()).collect();
+<a href=#259 id=259 data-nosnippet>259</a>    family_ids.sort();
+<a href=#260 id=260 data-nosnippet>260</a>    <span class="comment">// Only families that published something ship a pattern. A pattern is an
+<a href=#261 id=261 data-nosnippet>261</a>    // advisory join: its metadata is attached to the findings its `rules`
+<a href=#262 id=262 data-nosnippet>262</a>    // cause, and a family the gate taught nothing from causes none. Shipping it
+<a href=#263 id=263 data-nosnippet>263</a>    // anyway added report cards for defects the bundle can never report.
+<a href=#264 id=264 data-nosnippet>264</a>    </span><span class="kw">let </span>teaching: std::collections::BTreeSet&lt;<span class="kw-2">&amp;</span>str&gt; = published
+<a href=#265 id=265 data-nosnippet>265</a>        .iter()
+<a href=#266 id=266 data-nosnippet>266</a>        .flat_map(|f| f.families.iter().map(String::as_str))
+<a href=#267 id=267 data-nosnippet>267</a>        .collect();
+<a href=#268 id=268 data-nosnippet>268</a>    family_ids.retain(|id| teaching.contains(id.as_str()));
+<a href=#269 id=269 data-nosnippet>269</a>    <span class="kw">let </span><span class="kw-2">mut </span>patterns: Vec&lt;BundlePattern&gt; = Vec::with_capacity(family_ids.len());
+<a href=#270 id=270 data-nosnippet>270</a>    <span class="kw">let </span>empty = <span class="kw">crate</span>::fact_extract::FamilyMetadata::default();
+<a href=#271 id=271 data-nosnippet>271</a>    <span class="kw">for </span>id <span class="kw">in </span><span class="kw-2">&amp;</span>family_ids {
+<a href=#272 id=272 data-nosnippet>272</a>        <span class="kw">let </span>family = families.iter().find(|f| f.id == <span class="kw-2">*</span>id);
+<a href=#273 id=273 data-nosnippet>273</a>        <span class="kw">let </span>meta = family.map(|f| <span class="kw-2">&amp;</span>f.metadata).unwrap_or(<span class="kw-2">&amp;</span>empty);
+<a href=#274 id=274 data-nosnippet>274</a>        <span class="kw">let </span><span class="kw-2">mut </span>rules: Vec&lt;String&gt; = published
+<a href=#275 id=275 data-nosnippet>275</a>            .iter()
+<a href=#276 id=276 data-nosnippet>276</a>            .filter(|f| f.families.iter().any(|fam| fam == id))
+<a href=#277 id=277 data-nosnippet>277</a>            .flat_map(|f| f.entry.finding_identities())
+<a href=#278 id=278 data-nosnippet>278</a>            .collect();
+<a href=#279 id=279 data-nosnippet>279</a>        rules.sort();
+<a href=#280 id=280 data-nosnippet>280</a>        rules.dedup();
+<a href=#281 id=281 data-nosnippet>281</a>        patterns.push(BundlePattern {
+<a href=#282 id=282 data-nosnippet>282</a>            id: id.clone(),
+<a href=#283 id=283 data-nosnippet>283</a>            observation: meta.observation.clone(),
+<a href=#284 id=284 data-nosnippet>284</a>            impact: meta.impact.clone(),
+<a href=#285 id=285 data-nosnippet>285</a>            improvement: meta.improvement.clone(),
+<a href=#286 id=286 data-nosnippet>286</a>            cwe: meta.cwe.clone(),
+<a href=#287 id=287 data-nosnippet>287</a>            cvss: meta.cvss,
+<a href=#288 id=288 data-nosnippet>288</a>            owasp: meta.owasp.clone(),
+<a href=#289 id=289 data-nosnippet>289</a>            severity: meta.severity.clone(),
+<a href=#290 id=290 data-nosnippet>290</a>            rules,
+<a href=#291 id=291 data-nosnippet>291</a>        });
+<a href=#292 id=292 data-nosnippet>292</a>    }
+<a href=#293 id=293 data-nosnippet>293</a>    patterns
+<a href=#294 id=294 data-nosnippet>294</a>}
 </code></pre></div></section></main></body></html>

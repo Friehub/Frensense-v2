@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"mod":["builder","extract","fact_extract","format","lint","mine","pipeline","verify"]};
+window.SIDEBAR_ITEMS = {"macro":[["errln",1],["outln",1]],"mod":["builder","extract","fact_extract","format","lint","mine","output","pipeline","verify"]};

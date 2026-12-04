@@ -124,18 +124,33 @@
 <a href=#124 id=124 data-nosnippet>124</a>                        <span class="kw">continue</span>;
 <a href=#125 id=125 data-nosnippet>125</a>                    }
 <a href=#126 id=126 data-nosnippet>126</a>                }
-<a href=#127 id=127 data-nosnippet>127</a>                findings.push(CheckerFinding {
-<a href=#128 id=128 data-nosnippet>128</a>                    function: ir.name.clone(),
-<a href=#129 id=129 data-nosnippet>129</a>                    rule: fact.rule.clone(),
-<a href=#130 id=130 data-nosnippet>130</a>                    message: fact.message.clone(),
-<a href=#131 id=131 data-nosnippet>131</a>                    params: Vec::new(),
-<a href=#132 id=132 data-nosnippet>132</a>                    span: ir.instr_span(instr),
-<a href=#133 id=133 data-nosnippet>133</a>                    severity: fact.severity.clone(),
-<a href=#134 id=134 data-nosnippet>134</a>                    provenance,
-<a href=#135 id=135 data-nosnippet>135</a>                });
-<a href=#136 id=136 data-nosnippet>136</a>            }
-<a href=#137 id=137 data-nosnippet>137</a>        }
-<a href=#138 id=138 data-nosnippet>138</a>    }
-<a href=#139 id=139 data-nosnippet>139</a>    findings
-<a href=#140 id=140 data-nosnippet>140</a>}
+<a href=#127 id=127 data-nosnippet>127</a>                <span class="comment">// Name what fired and what enforcement was missing, not just
+<a href=#128 id=128 data-nosnippet>128</a>                // the fact that a policy did: the report reads this as the
+<a href=#129 id=129 data-nosnippet>129</a>                // observation (#243). Structured evidence only - the wording
+<a href=#130 id=130 data-nosnippet>130</a>                // is the consumer's (`frensense_lang::severity`).
+<a href=#131 id=131 data-nosnippet>131</a>                </span><span class="kw">let </span><span class="kw-2">mut </span>params = <span class="macro">vec!</span>[
+<a href=#132 id=132 data-nosnippet>132</a>                    (<span class="string">"finding_kind"</span>, <span class="string">"policy"</span>.to_string()),
+<a href=#133 id=133 data-nosnippet>133</a>                    (<span class="string">"policy_call"</span>, callee.clone()),
+<a href=#134 id=134 data-nosnippet>134</a>                ];
+<a href=#135 id=135 data-nosnippet>135</a>                <span class="kw">if let </span><span class="prelude-val">Some</span>(guard) = <span class="kw-2">&amp;</span>fact.unless_guard {
+<a href=#136 id=136 data-nosnippet>136</a>                    params.push((<span class="string">"policy_unmet"</span>, <span class="string">"guard_call"</span>.to_string()));
+<a href=#137 id=137 data-nosnippet>137</a>                    params.push((<span class="string">"policy_arg"</span>, guard.clone()));
+<a href=#138 id=138 data-nosnippet>138</a>                } <span class="kw">else if let </span><span class="prelude-val">Some</span>(ops) = <span class="kw-2">&amp;</span>fact.unless_range_check {
+<a href=#139 id=139 data-nosnippet>139</a>                    params.push((<span class="string">"policy_unmet"</span>, <span class="string">"range_check"</span>.to_string()));
+<a href=#140 id=140 data-nosnippet>140</a>                    params.push((<span class="string">"policy_arg"</span>, ops.join(<span class="string">" "</span>)));
+<a href=#141 id=141 data-nosnippet>141</a>                }
+<a href=#142 id=142 data-nosnippet>142</a>                findings.push(CheckerFinding {
+<a href=#143 id=143 data-nosnippet>143</a>                    function: ir.name.clone(),
+<a href=#144 id=144 data-nosnippet>144</a>                    rule: fact.rule.clone(),
+<a href=#145 id=145 data-nosnippet>145</a>                    message: fact.message.clone(),
+<a href=#146 id=146 data-nosnippet>146</a>                    params,
+<a href=#147 id=147 data-nosnippet>147</a>                    span: ir.instr_span(instr),
+<a href=#148 id=148 data-nosnippet>148</a>                    severity: fact.severity.clone(),
+<a href=#149 id=149 data-nosnippet>149</a>                    provenance,
+<a href=#150 id=150 data-nosnippet>150</a>                });
+<a href=#151 id=151 data-nosnippet>151</a>            }
+<a href=#152 id=152 data-nosnippet>152</a>        }
+<a href=#153 id=153 data-nosnippet>153</a>    }
+<a href=#154 id=154 data-nosnippet>154</a>    findings
+<a href=#155 id=155 data-nosnippet>155</a>}
 </code></pre></div></section></main></body></html>

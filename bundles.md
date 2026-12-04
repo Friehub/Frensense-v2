@@ -7,12 +7,12 @@ description: >-
 
 # Bundles (`.frc`)
 
-Frensense ships with a built-in knowledge pack: 1,627 facts about sources,
-sinks and sanitizers for the languages it supports. A **bundle** is an extra
-pack you load on top, for frameworks and libraries the built-in pack does not
-know. If a scan misses a vulnerability because the engine has never heard of
-your web framework's request object or database call, a bundle is how you tell
-it.
+Frensense ships with a built-in knowledge pack: 2,020 learned facts about
+sources, sinks and sanitizers for the languages it supports. `frensense --version --json` prints the pack's BLAKE3 checksum, format and fact count for the binary
+you have. A **bundle** is an extra pack you load on top, for frameworks and
+libraries the built-in pack does not know. If a scan misses a vulnerability
+because the engine has never heard of your web framework's request object or
+database call, a bundle is how you tell it.
 
 A `.frc` file is a versioned, checksummed archive of two things:
 
@@ -24,6 +24,9 @@ A `.frc` file is a versioned, checksummed archive of two things:
 
 A bundle is data, not code. It cannot run anything. It can change what the
 engine reports, in both directions (see "Check that a bundle helps").
+
+Current `.frc` envelope version: **12** (`BUNDLE_VERSION`). The reader checks
+this wire-format version before decoding a bundle payload.
 
 ## Use a bundle
 
@@ -105,10 +108,19 @@ pair. A fact backed by one family is marked `provisional`; two or more make it
 `confirmed`.
 
 ```bash
-frensense lint mycorpus --strict     # check the examples first
-frensense bundle mycorpus my.frc     # compile
-frensense bundle info my.frc         # read what was actually published
+frensense lint mycorpus --strict         # check the examples first
+frensense bundle mycorpus my.frc          # compile (or -c mycorpus -o my.frc)
+frensense bundle verify mycorpus my.frc    # replay it through the consumer path
+frensense bundle info my.frc               # read what was actually published
 ```
+
+`frensense bundle` takes the corpus and the output path as positionals or as
+`-c`/`--corpus` and `-o`/`--output`, and writes `frensense-corpus.frc` when no
+output path is given. With no arguments it prints the bundle help.
+
+`frensense bundle verify <corpus> <file.frc>` reloads the bundle the way a
+consumer does and re-scans the corpus (`--strict` makes warnings fail too), so a
+bundle is only done when the compile, the replay and the inspection all agree.
 
 Start with [How teaching works](/guide/teachability), then the
 [authoring guide](/corpus/authoring).

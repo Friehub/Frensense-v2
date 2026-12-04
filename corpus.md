@@ -24,16 +24,21 @@ family; a directory with `positive.ts` and `negative.ts` groups **zero**
 families. Supported extensions: `ts`, `tsx`, `js`, `jsx`, `py`, `go`, `rs`,
 `c`, `h`. (C++ files are not analysed by the engine, so C++ examples teach it nothing.)
 
-## Lint, build, inspect
+## Lint, build, verify, inspect
 
 ```bash
 # 1. Pre-flight: metadata, layout, provenance, diversity, teachability.
 frensense lint mycorpus --strict
 
-# 2. Compile the families into a bundle.
+# 2. Compile the families into a bundle (default output: frensense-corpus.frc).
 frensense bundle mycorpus my.frc
+#    the same with named slots:
+frensense bundle -c mycorpus -o my.frc
 
-# 3. Read what was actually published.
+# 3. Replay the built bundle through the consumer path.
+frensense bundle verify mycorpus my.frc
+
+# 4. Read what was actually published.
 frensense bundle info my.frc
 ```
 
@@ -41,7 +46,13 @@ frensense bundle info my.frc
 the mistakes the replay gate cannot see: a mislabelled class, copied families,
 placeholder advisory prose, and a pair that would teach nothing (`PU004`).
 `frensense bundle` is the current spelling of the old `frensense-bundler`
-invocation that took a corpus and an output path.
+invocation that took a corpus and an output path; the standalone
+`frensense-bundler <corpus> <out.frc>` and `frensense-bundler verify <corpus> <out.frc>` still work as the same entry points.
+
+`frensense bundle verify` is the post-build check: it reloads the `.frc` the way
+a consumer does, rebuilds its tables and re-scans every family variant. Its
+expectations live in `<corpus>/expected.json`, so a fact that stopped
+separating a pair fails the run instead of shipping quietly.
 
 ## Use the bundle
 

@@ -9,6 +9,20 @@ A quick look at what changed in each release, written for everyone (no compiler 
 
 ***
 
+## 0.9.4 - Sinks That Know Where They Came From
+
+**A package-scoped sink now reports the class it was taught, more frameworks are recognized, and bundles install about twice as fast.**
+
+Frensense learns sinks per package: `mongoose.findOneAndUpdate` is a NoSQL sink because Mongoose says so, not because the method name looks dangerous. Those scoped rows could lose their class on the way in, so the finding appeared without knowing what it was - and a sanitizer taught for one class could not be matched against it. That is fixed, and the same pass made bundle installation roughly 47% faster on the 1,230-case OWASP Python run.
+
+* **Package-scoped sinks keep their class.** A scoped sink row installs with its own role instead of falling back to "other", so a NoSQL write under Mongoose reports as NoSQL and a class-scoped sanitizer can clear exactly that.
+* **Svelte, Angular and Next.js are better understood.** Svelte's `{@html}` helper and SvelteKit `setHeaders` are sinks, with the load/page accessors as sources; Angular components pick up `ActivatedRoute` snapshot and `ParamMap` values; Next.js adds the App Router `draftMode` and `useSelectedLayoutSegments` sources and the Pages Router `router.query`.
+* **Faster with a big bundle.** Learned facts are indexed instead of rescanned per insert, and bundle sanitizer/policy joins are built once per evaluation: the OWASP run with 5,000 learned facts fell from 389s to 207.5s with identical results.
+* **Policy and hygiene output are separate modes.** `--policy` reports only repository/corpus policy findings, with recorded provenance and a heuristic confidence score; `--hygiene` reports only health findings, including low-severity ones that the default warning floor used to hide.
+* **Bundle format 12.** An older bundle still loads unchanged; a bundle built by this release needs this release or newer.
+
+***
+
 ## 0.9.3 - Scans You Can Audit
 
 **A scan now says what it read, what it skipped, and which values a component is handed, so a result can be checked instead of taken on faith.**

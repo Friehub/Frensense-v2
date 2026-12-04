@@ -84,21 +84,22 @@
 <a href=#84 id=84 data-nosnippet>84</a>        LearnedFactEntry::LanguageSink { language, .. }
 <a href=#85 id=85 data-nosnippet>85</a>        | LearnedFactEntry::LanguageSinkGlobalOnly { language, .. }
 <a href=#86 id=86 data-nosnippet>86</a>        | LearnedFactEntry::LanguageSinkSlots { language, .. }
-<a href=#87 id=87 data-nosnippet>87</a>        | LearnedFactEntry::LanguageIdorSink { language, .. }
-<a href=#88 id=88 data-nosnippet>88</a>        | LearnedFactEntry::LanguageSource { language, .. }
-<a href=#89 id=89 data-nosnippet>89</a>        | LearnedFactEntry::LanguageSanitizer { language, .. }
-<a href=#90 id=90 data-nosnippet>90</a>        | LearnedFactEntry::LanguagePropagator { language, .. }
-<a href=#91 id=91 data-nosnippet>91</a>        | LearnedFactEntry::LanguageSessionRoot { language, .. }
-<a href=#92 id=92 data-nosnippet>92</a>        | LearnedFactEntry::LanguageRoutePattern { language, .. }
-<a href=#93 id=93 data-nosnippet>93</a>        | LearnedFactEntry::LanguageAmbiguousVerbs { language, .. } =&gt; <span class="prelude-val">Some</span>(language),
-<a href=#94 id=94 data-nosnippet>94</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
-<a href=#95 id=95 data-nosnippet>95</a>    }
-<a href=#96 id=96 data-nosnippet>96</a>}
-<a href=#97 id=97 data-nosnippet>97</a>
-<a href=#98 id=98 data-nosnippet>98</a><span class="doccomment">/// Every entry a language-keyed learned fact must be written as, one per
-<a href=#99 id=99 data-nosnippet>99</a>/// language in its fact-language group ([`frensense_lang::fact_language_group`]).
-<a href=#100 id=100 data-nosnippet>100</a>///
-<a href=#101 id=101 data-nosnippet>101</a></span><span class="kw">mod </span>language;
-<a href=#102 id=102 data-nosnippet>102</a>
-<a href=#103 id=103 data-nosnippet>103</a><span class="kw">pub use </span><span class="self">self</span>::language::{apply_language_entries, distribute_fact_language};
+<a href=#87 id=87 data-nosnippet>87</a>        | LearnedFactEntry::LanguageSinkScopedRole { language, .. }
+<a href=#88 id=88 data-nosnippet>88</a>        | LearnedFactEntry::LanguageIdorSink { language, .. }
+<a href=#89 id=89 data-nosnippet>89</a>        | LearnedFactEntry::LanguageSource { language, .. }
+<a href=#90 id=90 data-nosnippet>90</a>        | LearnedFactEntry::LanguageSanitizer { language, .. }
+<a href=#91 id=91 data-nosnippet>91</a>        | LearnedFactEntry::LanguagePropagator { language, .. }
+<a href=#92 id=92 data-nosnippet>92</a>        | LearnedFactEntry::LanguageSessionRoot { language, .. }
+<a href=#93 id=93 data-nosnippet>93</a>        | LearnedFactEntry::LanguageRoutePattern { language, .. }
+<a href=#94 id=94 data-nosnippet>94</a>        | LearnedFactEntry::LanguageAmbiguousVerbs { language, .. } =&gt; <span class="prelude-val">Some</span>(language),
+<a href=#95 id=95 data-nosnippet>95</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
+<a href=#96 id=96 data-nosnippet>96</a>    }
+<a href=#97 id=97 data-nosnippet>97</a>}
+<a href=#98 id=98 data-nosnippet>98</a>
+<a href=#99 id=99 data-nosnippet>99</a><span class="doccomment">/// Every entry a language-keyed learned fact must be written as, one per
+<a href=#100 id=100 data-nosnippet>100</a>/// language in its fact-language group ([`frensense_lang::fact_language_group`]).
+<a href=#101 id=101 data-nosnippet>101</a>///
+<a href=#102 id=102 data-nosnippet>102</a></span><span class="kw">mod </span>language;
+<a href=#103 id=103 data-nosnippet>103</a>
+<a href=#104 id=104 data-nosnippet>104</a><span class="kw">pub use </span><span class="self">self</span>::language::{apply_language_entries, distribute_fact_language};
 </code></pre></div></section></main></body></html>

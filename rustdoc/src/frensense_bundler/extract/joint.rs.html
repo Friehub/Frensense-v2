@@ -6,129 +6,187 @@
 <a href=#6 id=6 data-nosnippet>6</a>//! together, neither of which separates the family alone.
 <a href=#7 id=7 data-nosnippet>7</a>
 <a href=#8 id=8 data-nosnippet>8</a></span><span class="kw">use </span><span class="kw">super</span>::learn_report::CandidateReport;
-<a href=#9 id=9 data-nosnippet>9</a><span class="kw">use super</span>::<span class="kw-2">*</span>;
-<a href=#10 id=10 data-nosnippet>10</a>
-<a href=#11 id=11 data-nosnippet>11</a><span class="doccomment">/// Publish the sink/sanitizer pairs that separate together, appending to the
-<a href=#12 id=12 data-nosnippet>12</a>/// learned table, the published list and the per-candidate report.
-<a href=#13 id=13 data-nosnippet>13</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">struct </span>Outputs&lt;<span class="lifetime">'a</span>&gt; {
-<a href=#14 id=14 data-nosnippet>14</a>    <span class="kw">pub </span>learned: <span class="kw-2">&amp;</span><span class="lifetime">'a </span><span class="kw-2">mut </span>FactTable,
-<a href=#15 id=15 data-nosnippet>15</a>    <span class="kw">pub </span>published: <span class="kw-2">&amp;</span><span class="lifetime">'a </span><span class="kw-2">mut </span>Vec&lt;LearnedFact&gt;,
-<a href=#16 id=16 data-nosnippet>16</a>    <span class="kw">pub </span>published_cands: <span class="kw-2">&amp;</span><span class="lifetime">'a </span><span class="kw-2">mut </span>Vec&lt;Candidate&gt;,
-<a href=#17 id=17 data-nosnippet>17</a>    <span class="kw">pub </span>reports: <span class="kw-2">&amp;</span><span class="lifetime">'a </span><span class="kw-2">mut </span>Vec&lt;CandidateReport&gt;,
-<a href=#18 id=18 data-nosnippet>18</a>}
-<a href=#19 id=19 data-nosnippet>19</a>
-<a href=#20 id=20 data-nosnippet>20</a><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>joint_pass(
-<a href=#21 id=21 data-nosnippet>21</a>    rejected: <span class="kw-2">&amp;</span>[(String, Candidate, u32, u32, Vec&lt;String&gt;)],
-<a href=#22 id=22 data-nosnippet>22</a>    families: <span class="kw-2">&amp;</span>[Family],
-<a href=#23 id=23 data-nosnippet>23</a>    prepared: <span class="kw-2">&amp;</span>[PreparedFamily],
-<a href=#24 id=24 data-nosnippet>24</a>    fam_tables: <span class="kw-2">&amp;</span>FxHashMap&lt;String, (TaintConfig, FactTable)&gt;,
-<a href=#25 id=25 data-nosnippet>25</a>    out: <span class="kw-2">&amp;mut </span>Outputs&lt;<span class="lifetime">'_</span>&gt;,
-<a href=#26 id=26 data-nosnippet>26</a>) {
-<a href=#27 id=27 data-nosnippet>27</a>    <span class="kw">let </span><span class="kw-2">mut </span>jointed: std::collections::BTreeSet&lt;String&gt; = std::collections::BTreeSet::new();
-<a href=#28 id=28 data-nosnippet>28</a>    <span class="kw">let </span><span class="kw-2">mut </span>family_ids: Vec&lt;String&gt; = families.iter().map(|f| f.id.clone()).collect();
-<a href=#29 id=29 data-nosnippet>29</a>    family_ids.sort();
-<a href=#30 id=30 data-nosnippet>30</a>    <span class="kw">for </span>fam_id <span class="kw">in </span><span class="kw-2">&amp;</span>family_ids {
-<a href=#31 id=31 data-nosnippet>31</a>        <span class="kw">let </span>sinks: Vec&lt;(String, Candidate, u32, u32, Vec&lt;String&gt;)&gt; = rejected
-<a href=#32 id=32 data-nosnippet>32</a>            .iter()
-<a href=#33 id=33 data-nosnippet>33</a>            .filter(|(<span class="kw">_</span>, c, <span class="kw">_</span>, <span class="kw">_</span>, fams)| {
-<a href=#34 id=34 data-nosnippet>34</a>                fams.contains(fam_id) &amp;&amp; <span class="macro">matches!</span>(c, Candidate::Sink { .. })
-<a href=#35 id=35 data-nosnippet>35</a>            })
-<a href=#36 id=36 data-nosnippet>36</a>            .cloned()
-<a href=#37 id=37 data-nosnippet>37</a>            .collect();
-<a href=#38 id=38 data-nosnippet>38</a>        <span class="kw">let </span>sanitizers: Vec&lt;(String, Candidate, u32, u32, Vec&lt;String&gt;)&gt; = rejected
-<a href=#39 id=39 data-nosnippet>39</a>            .iter()
-<a href=#40 id=40 data-nosnippet>40</a>            .filter(|(<span class="kw">_</span>, c, <span class="kw">_</span>, <span class="kw">_</span>, fams)| {
-<a href=#41 id=41 data-nosnippet>41</a>                fams.contains(fam_id) &amp;&amp; <span class="macro">matches!</span>(c, Candidate::Sanitizer { .. })
-<a href=#42 id=42 data-nosnippet>42</a>            })
-<a href=#43 id=43 data-nosnippet>43</a>            .cloned()
-<a href=#44 id=44 data-nosnippet>44</a>            .collect();
-<a href=#45 id=45 data-nosnippet>45</a>        <span class="kw">for </span>(sink_key, sink, sink_support, sink_cells, sink_fams) <span class="kw">in </span><span class="kw-2">&amp;</span>sinks {
-<a href=#46 id=46 data-nosnippet>46</a>            <span class="kw">for </span>(san_key, san, san_support, san_cells, san_fams) <span class="kw">in </span><span class="kw-2">&amp;</span>sanitizers {
-<a href=#47 id=47 data-nosnippet>47</a>                <span class="kw">if </span>jointed.contains(sink_key) || jointed.contains(san_key) {
-<a href=#48 id=48 data-nosnippet>48</a>                    <span class="kw">continue</span>;
-<a href=#49 id=49 data-nosnippet>49</a>                }
-<a href=#50 id=50 data-nosnippet>50</a>                <span class="comment">// A class-scoped sanitizer is mandatory in every path: the
-<a href=#51 id=51 data-nosnippet>51</a>                // engine would otherwise fall back to the legacy
-<a href=#52 id=52 data-nosnippet>52</a>                // cross-class cut.
-<a href=#53 id=53 data-nosnippet>53</a>                </span><span class="kw">if let </span>Candidate::Sanitizer { classes, .. } = san {
-<a href=#54 id=54 data-nosnippet>54</a>                    <span class="kw">if </span>classes.is_empty() {
-<a href=#55 id=55 data-nosnippet>55</a>                        <span class="kw">continue</span>;
-<a href=#56 id=56 data-nosnippet>56</a>                    }
-<a href=#57 id=57 data-nosnippet>57</a>                }
-<a href=#58 id=58 data-nosnippet>58</a>                <span class="kw">let </span>pair = [sink.clone(), san.clone()];
-<a href=#59 id=59 data-nosnippet>59</a>                <span class="kw">let </span><span class="kw-2">mut </span>separated = <span class="bool-val">false</span>;
-<a href=#60 id=60 data-nosnippet>60</a>                <span class="kw">let </span><span class="kw-2">mut </span>regressed = <span class="bool-val">false</span>;
-<a href=#61 id=61 data-nosnippet>61</a>                <span class="kw">for </span>p <span class="kw">in </span>prepared {
-<a href=#62 id=62 data-nosnippet>62</a>                    <span class="kw">let </span>(f_config, f_builtin) = <span class="kw-2">&amp;</span>fam_tables[<span class="kw-2">&amp;</span>p.id];
-<a href=#63 id=63 data-nosnippet>63</a>                    <span class="kw">let </span><span class="kw-2">mut </span>base_trial = f_builtin.clone();
-<a href=#64 id=64 data-nosnippet>64</a>                    <span class="kw">for </span>pc <span class="kw">in </span>out.published_cands.iter() {
-<a href=#65 id=65 data-nosnippet>65</a>                        apply_candidate(<span class="kw-2">&amp;mut </span>base_trial, pc);
-<a href=#66 id=66 data-nosnippet>66</a>                    }
-<a href=#67 id=67 data-nosnippet>67</a>                    <span class="kw">let </span>(base_pos, base_neg) = p.alert_flags(f_config, <span class="kw-2">&amp;</span>base_trial);
-<a href=#68 id=68 data-nosnippet>68</a>                    <span class="kw">let </span><span class="kw-2">mut </span>trial = base_trial.clone();
-<a href=#69 id=69 data-nosnippet>69</a>                    <span class="kw">for </span>c <span class="kw">in </span><span class="kw-2">&amp;</span>pair {
-<a href=#70 id=70 data-nosnippet>70</a>                        apply_candidate(<span class="kw-2">&amp;mut </span>trial, c);
-<a href=#71 id=71 data-nosnippet>71</a>                    }
-<a href=#72 id=72 data-nosnippet>72</a>                    <span class="kw">let </span>(pos_alerts, neg_alerts) = p.alert_flags(f_config, <span class="kw-2">&amp;</span>trial);
-<a href=#73 id=73 data-nosnippet>73</a>                    <span class="kw">if </span>!base_neg &amp;&amp; neg_alerts {
-<a href=#74 id=74 data-nosnippet>74</a>                        regressed = <span class="bool-val">true</span>;
-<a href=#75 id=75 data-nosnippet>75</a>                        <span class="kw">break</span>;
-<a href=#76 id=76 data-nosnippet>76</a>                    }
-<a href=#77 id=77 data-nosnippet>77</a>                    <span class="kw">if </span><span class="kw-2">&amp;</span>p.id != fam_id &amp;&amp; base_pos &amp;&amp; !(pos_alerts &amp;&amp; !neg_alerts) {
-<a href=#78 id=78 data-nosnippet>78</a>                        regressed = <span class="bool-val">true</span>;
-<a href=#79 id=79 data-nosnippet>79</a>                        <span class="kw">break</span>;
-<a href=#80 id=80 data-nosnippet>80</a>                    }
-<a href=#81 id=81 data-nosnippet>81</a>                    <span class="kw">if </span><span class="kw-2">&amp;</span>p.id == fam_id &amp;&amp; pos_alerts &amp;&amp; !neg_alerts {
-<a href=#82 id=82 data-nosnippet>82</a>                        separated = <span class="bool-val">true</span>;
+<a href=#9 id=9 data-nosnippet>9</a><span class="kw">use </span><span class="kw">super</span>::scope::FamilyScopeIndex;
+<a href=#10 id=10 data-nosnippet>10</a><span class="kw">use super</span>::{apply_candidate, publish_fact, scope, Candidate, Family, LearnedFact, PreparedFamily};
+<a href=#11 id=11 data-nosnippet>11</a><span class="kw">use </span>frensense_engine::analysis::taint::config::TaintConfig;
+<a href=#12 id=12 data-nosnippet>12</a><span class="kw">use </span>frensense_engine::analysis::taint::facts::FactTable;
+<a href=#13 id=13 data-nosnippet>13</a><span class="kw">use </span>rustc_hash::FxHashMap;
+<a href=#14 id=14 data-nosnippet>14</a>
+<a href=#15 id=15 data-nosnippet>15</a><span class="doccomment">/// Publish the sink/sanitizer pairs that separate together, appending to the
+<a href=#16 id=16 data-nosnippet>16</a>/// learned table, the published list and the per-candidate report.
+<a href=#17 id=17 data-nosnippet>17</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">struct </span>Outputs&lt;<span class="lifetime">'a</span>&gt; {
+<a href=#18 id=18 data-nosnippet>18</a>    <span class="kw">pub </span>learned: <span class="kw-2">&amp;</span><span class="lifetime">'a </span><span class="kw-2">mut </span>FactTable,
+<a href=#19 id=19 data-nosnippet>19</a>    <span class="kw">pub </span>published: <span class="kw-2">&amp;</span><span class="lifetime">'a </span><span class="kw-2">mut </span>Vec&lt;LearnedFact&gt;,
+<a href=#20 id=20 data-nosnippet>20</a>    <span class="kw">pub </span>published_cands: <span class="kw-2">&amp;</span><span class="lifetime">'a </span><span class="kw-2">mut </span>Vec&lt;Candidate&gt;,
+<a href=#21 id=21 data-nosnippet>21</a>    <span class="kw">pub </span>reports: <span class="kw-2">&amp;</span><span class="lifetime">'a </span><span class="kw-2">mut </span>Vec&lt;CandidateReport&gt;,
+<a href=#22 id=22 data-nosnippet>22</a>}
+<a href=#23 id=23 data-nosnippet>23</a>
+<a href=#24 id=24 data-nosnippet>24</a><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">struct </span>ReplayState&lt;<span class="lifetime">'a</span>&gt; {
+<a href=#25 id=25 data-nosnippet>25</a>    <span class="kw">pub </span>families: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>[Family],
+<a href=#26 id=26 data-nosnippet>26</a>    <span class="kw">pub </span>prepared: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>[PreparedFamily],
+<a href=#27 id=27 data-nosnippet>27</a>    <span class="kw">pub </span>fam_tables: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>FxHashMap&lt;String, (TaintConfig, FactTable)&gt;,
+<a href=#28 id=28 data-nosnippet>28</a>    <span class="kw">pub </span>family_scope: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>FamilyScopeIndex,
+<a href=#29 id=29 data-nosnippet>29</a>    <span class="kw">pub </span>effective_facts: <span class="kw-2">&amp;</span><span class="lifetime">'a </span><span class="kw-2">mut </span>FxHashMap&lt;String, FactTable&gt;,
+<a href=#30 id=30 data-nosnippet>30</a>    <span class="kw">pub </span>effective_flags: <span class="kw-2">&amp;</span><span class="lifetime">'a </span><span class="kw-2">mut </span>FxHashMap&lt;String, (bool, bool)&gt;,
+<a href=#31 id=31 data-nosnippet>31</a>}
+<a href=#32 id=32 data-nosnippet>32</a>
+<a href=#33 id=33 data-nosnippet>33</a><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>joint_pass(
+<a href=#34 id=34 data-nosnippet>34</a>    rejected: <span class="kw-2">&amp;</span>[(String, Candidate, u32, u32, Vec&lt;String&gt;)],
+<a href=#35 id=35 data-nosnippet>35</a>    state: <span class="kw-2">&amp;mut </span>ReplayState&lt;<span class="lifetime">'_</span>&gt;,
+<a href=#36 id=36 data-nosnippet>36</a>    out: <span class="kw-2">&amp;mut </span>Outputs&lt;<span class="lifetime">'_</span>&gt;,
+<a href=#37 id=37 data-nosnippet>37</a>) {
+<a href=#38 id=38 data-nosnippet>38</a>    <span class="kw">let </span><span class="kw-2">mut </span>jointed: std::collections::BTreeSet&lt;String&gt; = std::collections::BTreeSet::new();
+<a href=#39 id=39 data-nosnippet>39</a>    <span class="kw">let </span><span class="kw-2">mut </span>rejected_by_family: FxHashMap&lt;String, (Vec&lt;usize&gt;, Vec&lt;usize&gt;)&gt; = FxHashMap::default();
+<a href=#40 id=40 data-nosnippet>40</a>    <span class="kw">for </span>(candidate_index, (<span class="kw">_</span>, candidate, <span class="kw">_</span>, <span class="kw">_</span>, voters)) <span class="kw">in </span>rejected.iter().enumerate() {
+<a href=#41 id=41 data-nosnippet>41</a>        <span class="kw">let </span>is_sink = <span class="macro">matches!</span>(candidate, Candidate::Sink { .. });
+<a href=#42 id=42 data-nosnippet>42</a>        <span class="kw">let </span>is_sanitizer = <span class="macro">matches!</span>(candidate, Candidate::Sanitizer { .. });
+<a href=#43 id=43 data-nosnippet>43</a>        <span class="kw">if </span>!is_sink &amp;&amp; !is_sanitizer {
+<a href=#44 id=44 data-nosnippet>44</a>            <span class="kw">continue</span>;
+<a href=#45 id=45 data-nosnippet>45</a>        }
+<a href=#46 id=46 data-nosnippet>46</a>        <span class="kw">for </span>voter <span class="kw">in </span>voters {
+<a href=#47 id=47 data-nosnippet>47</a>            <span class="kw">let </span>entry = rejected_by_family.entry(voter.clone()).or_default();
+<a href=#48 id=48 data-nosnippet>48</a>            <span class="kw">if </span>is_sink {
+<a href=#49 id=49 data-nosnippet>49</a>                entry.<span class="number">0</span>.push(candidate_index);
+<a href=#50 id=50 data-nosnippet>50</a>            } <span class="kw">else </span>{
+<a href=#51 id=51 data-nosnippet>51</a>                entry.<span class="number">1</span>.push(candidate_index);
+<a href=#52 id=52 data-nosnippet>52</a>            }
+<a href=#53 id=53 data-nosnippet>53</a>        }
+<a href=#54 id=54 data-nosnippet>54</a>    }
+<a href=#55 id=55 data-nosnippet>55</a>
+<a href=#56 id=56 data-nosnippet>56</a>    <span class="kw">let </span><span class="kw-2">mut </span>family_ids: Vec&lt;String&gt; = state.families.iter().map(|f| f.id.clone()).collect();
+<a href=#57 id=57 data-nosnippet>57</a>    family_ids.sort();
+<a href=#58 id=58 data-nosnippet>58</a>    <span class="kw">for </span>fam_id <span class="kw">in </span><span class="kw-2">&amp;</span>family_ids {
+<a href=#59 id=59 data-nosnippet>59</a>        <span class="kw">let </span><span class="prelude-val">Some</span>((sinks, sanitizers)) = rejected_by_family.get(fam_id) <span class="kw">else </span>{
+<a href=#60 id=60 data-nosnippet>60</a>            <span class="kw">continue</span>;
+<a href=#61 id=61 data-nosnippet>61</a>        };
+<a href=#62 id=62 data-nosnippet>62</a>        <span class="kw">for </span>sink_index <span class="kw">in </span>sinks {
+<a href=#63 id=63 data-nosnippet>63</a>            <span class="kw">let </span><span class="prelude-val">Some</span>((sink_key, sink, sink_support, sink_cells, sink_fams)) =
+<a href=#64 id=64 data-nosnippet>64</a>                rejected.get(<span class="kw-2">*</span>sink_index)
+<a href=#65 id=65 data-nosnippet>65</a>            <span class="kw">else </span>{
+<a href=#66 id=66 data-nosnippet>66</a>                <span class="kw">continue</span>;
+<a href=#67 id=67 data-nosnippet>67</a>            };
+<a href=#68 id=68 data-nosnippet>68</a>            <span class="kw">for </span>sanitizer_index <span class="kw">in </span>sanitizers {
+<a href=#69 id=69 data-nosnippet>69</a>                <span class="kw">let </span><span class="prelude-val">Some</span>((san_key, san, san_support, san_cells, san_fams)) =
+<a href=#70 id=70 data-nosnippet>70</a>                    rejected.get(<span class="kw-2">*</span>sanitizer_index)
+<a href=#71 id=71 data-nosnippet>71</a>                <span class="kw">else </span>{
+<a href=#72 id=72 data-nosnippet>72</a>                    <span class="kw">continue</span>;
+<a href=#73 id=73 data-nosnippet>73</a>                };
+<a href=#74 id=74 data-nosnippet>74</a>                <span class="kw">if </span>jointed.contains(sink_key) || jointed.contains(san_key) {
+<a href=#75 id=75 data-nosnippet>75</a>                    <span class="kw">continue</span>;
+<a href=#76 id=76 data-nosnippet>76</a>                }
+<a href=#77 id=77 data-nosnippet>77</a>                <span class="comment">// A class-scoped sanitizer is mandatory in every path: the
+<a href=#78 id=78 data-nosnippet>78</a>                // engine would otherwise fall back to the legacy
+<a href=#79 id=79 data-nosnippet>79</a>                // cross-class cut.
+<a href=#80 id=80 data-nosnippet>80</a>                </span><span class="kw">if let </span>Candidate::Sanitizer { classes, .. } = san {
+<a href=#81 id=81 data-nosnippet>81</a>                    <span class="kw">if </span>classes.is_empty() {
+<a href=#82 id=82 data-nosnippet>82</a>                        <span class="kw">continue</span>;
 <a href=#83 id=83 data-nosnippet>83</a>                    }
 <a href=#84 id=84 data-nosnippet>84</a>                }
-<a href=#85 id=85 data-nosnippet>85</a>                <span class="kw">if </span>regressed || !separated {
-<a href=#86 id=86 data-nosnippet>86</a>                    <span class="kw">continue</span>;
-<a href=#87 id=87 data-nosnippet>87</a>                }
-<a href=#88 id=88 data-nosnippet>88</a>                <span class="kw">for </span>(cand, support, cells, fams) <span class="kw">in </span>[
-<a href=#89 id=89 data-nosnippet>89</a>                    (sink, <span class="kw-2">*</span>sink_support, <span class="kw-2">*</span>sink_cells, sink_fams),
-<a href=#90 id=90 data-nosnippet>90</a>                    (san, <span class="kw-2">*</span>san_support, <span class="kw-2">*</span>san_cells, san_fams),
-<a href=#91 id=91 data-nosnippet>91</a>                ] {
-<a href=#92 id=92 data-nosnippet>92</a>                    publish_fact(
-<a href=#93 id=93 data-nosnippet>93</a>                        cand,
-<a href=#94 id=94 data-nosnippet>94</a>                        support,
-<a href=#95 id=95 data-nosnippet>95</a>                        cells,
-<a href=#96 id=96 data-nosnippet>96</a>                        fams,
-<a href=#97 id=97 data-nosnippet>97</a>                        families,
-<a href=#98 id=98 data-nosnippet>98</a>                        out.learned,
-<a href=#99 id=99 data-nosnippet>99</a>                        out.published_cands,
-<a href=#100 id=100 data-nosnippet>100</a>                        out.published,
-<a href=#101 id=101 data-nosnippet>101</a>                    );
-<a href=#102 id=102 data-nosnippet>102</a>                }
-<a href=#103 id=103 data-nosnippet>103</a>                jointed.insert(sink_key.clone());
-<a href=#104 id=104 data-nosnippet>104</a>                jointed.insert(san_key.clone());
-<a href=#105 id=105 data-nosnippet>105</a>                <span class="kw">for </span>(key, other) <span class="kw">in </span>[(sink_key, san_key), (san_key, sink_key)] {
-<a href=#106 id=106 data-nosnippet>106</a>                    out.reports.push(CandidateReport {
-<a href=#107 id=107 data-nosnippet>107</a>                        key: key.clone(),
-<a href=#108 id=108 data-nosnippet>108</a>                        support: <span class="kw">if </span>key == sink_key {
-<a href=#109 id=109 data-nosnippet>109</a>                            <span class="kw-2">*</span>sink_support
-<a href=#110 id=110 data-nosnippet>110</a>                        } <span class="kw">else </span>{
-<a href=#111 id=111 data-nosnippet>111</a>                            <span class="kw-2">*</span>san_support
-<a href=#112 id=112 data-nosnippet>112</a>                        },
-<a href=#113 id=113 data-nosnippet>113</a>                        cells: <span class="kw">if </span>key == sink_key {
-<a href=#114 id=114 data-nosnippet>114</a>                            <span class="kw-2">*</span>sink_cells
-<a href=#115 id=115 data-nosnippet>115</a>                        } <span class="kw">else </span>{
-<a href=#116 id=116 data-nosnippet>116</a>                            <span class="kw-2">*</span>san_cells
-<a href=#117 id=117 data-nosnippet>117</a>                        },
-<a href=#118 id=118 data-nosnippet>118</a>                        voted_by: <span class="kw">if </span>key == sink_key {
-<a href=#119 id=119 data-nosnippet>119</a>                            sink_fams.clone()
-<a href=#120 id=120 data-nosnippet>120</a>                        } <span class="kw">else </span>{
-<a href=#121 id=121 data-nosnippet>121</a>                            san_fams.clone()
-<a href=#122 id=122 data-nosnippet>122</a>                        },
-<a href=#123 id=123 data-nosnippet>123</a>                        verdict: <span class="string">"published"</span>,
-<a href=#124 id=124 data-nosnippet>124</a>                        reason: <span class="prelude-val">Some</span>(<span class="macro">format!</span>(
-<a href=#125 id=125 data-nosnippet>125</a>                            <span class="string">"joint trial with `{other}`: neither fact separates the family alone, \
-<a href=#126 id=126 data-nosnippet>126</a>                             the pair does"
-<a href=#127 id=127 data-nosnippet>127</a>                        </span>)),
-<a href=#128 id=128 data-nosnippet>128</a>                    });
-<a href=#129 id=129 data-nosnippet>129</a>                }
-<a href=#130 id=130 data-nosnippet>130</a>            }
-<a href=#131 id=131 data-nosnippet>131</a>        }
-<a href=#132 id=132 data-nosnippet>132</a>    }
-<a href=#133 id=133 data-nosnippet>133</a>}
+<a href=#85 id=85 data-nosnippet>85</a>                <span class="kw">let </span>pair = [sink.clone(), san.clone()];
+<a href=#86 id=86 data-nosnippet>86</a>                <span class="kw">let </span><span class="kw-2">mut </span>calls = scope::candidate_calls(sink);
+<a href=#87 id=87 data-nosnippet>87</a>                <span class="kw">for </span>call <span class="kw">in </span>scope::candidate_calls(san) {
+<a href=#88 id=88 data-nosnippet>88</a>                    <span class="kw">if </span>!calls.contains(<span class="kw-2">&amp;</span>call) {
+<a href=#89 id=89 data-nosnippet>89</a>                        calls.push(call);
+<a href=#90 id=90 data-nosnippet>90</a>                    }
+<a href=#91 id=91 data-nosnippet>91</a>                }
+<a href=#92 id=92 data-nosnippet>92</a>                <span class="kw">let </span><span class="prelude-val">Some</span>(candidate_flags) = trial_pair(fam_id, <span class="kw-2">&amp;</span>pair, <span class="kw-2">&amp;</span>calls, state) <span class="kw">else </span>{
+<a href=#93 id=93 data-nosnippet>93</a>                    <span class="kw">continue</span>;
+<a href=#94 id=94 data-nosnippet>94</a>                };
+<a href=#95 id=95 data-nosnippet>95</a>                <span class="kw">for </span>(family_id, flags) <span class="kw">in </span>candidate_flags {
+<a href=#96 id=96 data-nosnippet>96</a>                    <span class="kw">let </span><span class="prelude-val">Some</span>((<span class="kw">_</span>, builtin)) = state.fam_tables.get(<span class="kw-2">&amp;</span>family_id) <span class="kw">else </span>{
+<a href=#97 id=97 data-nosnippet>97</a>                        <span class="kw">continue</span>;
+<a href=#98 id=98 data-nosnippet>98</a>                    };
+<a href=#99 id=99 data-nosnippet>99</a>                    <span class="kw">let </span>effective = state
+<a href=#100 id=100 data-nosnippet>100</a>                        .effective_facts
+<a href=#101 id=101 data-nosnippet>101</a>                        .entry(family_id.clone())
+<a href=#102 id=102 data-nosnippet>102</a>                        .or_insert_with(|| builtin.clone());
+<a href=#103 id=103 data-nosnippet>103</a>                    <span class="kw">for </span>candidate <span class="kw">in </span><span class="kw-2">&amp;</span>pair {
+<a href=#104 id=104 data-nosnippet>104</a>                        apply_candidate(effective, candidate);
+<a href=#105 id=105 data-nosnippet>105</a>                    }
+<a href=#106 id=106 data-nosnippet>106</a>                    state.effective_flags.insert(family_id, flags);
+<a href=#107 id=107 data-nosnippet>107</a>                }
+<a href=#108 id=108 data-nosnippet>108</a>                <span class="kw">for </span>(cand, support, cells, fams) <span class="kw">in </span>[
+<a href=#109 id=109 data-nosnippet>109</a>                    (sink, <span class="kw-2">*</span>sink_support, <span class="kw-2">*</span>sink_cells, sink_fams),
+<a href=#110 id=110 data-nosnippet>110</a>                    (san, <span class="kw-2">*</span>san_support, <span class="kw-2">*</span>san_cells, san_fams),
+<a href=#111 id=111 data-nosnippet>111</a>                ] {
+<a href=#112 id=112 data-nosnippet>112</a>                    publish_fact(
+<a href=#113 id=113 data-nosnippet>113</a>                        cand,
+<a href=#114 id=114 data-nosnippet>114</a>                        support,
+<a href=#115 id=115 data-nosnippet>115</a>                        cells,
+<a href=#116 id=116 data-nosnippet>116</a>                        fams,
+<a href=#117 id=117 data-nosnippet>117</a>                        state.families,
+<a href=#118 id=118 data-nosnippet>118</a>                        out.learned,
+<a href=#119 id=119 data-nosnippet>119</a>                        out.published_cands,
+<a href=#120 id=120 data-nosnippet>120</a>                        out.published,
+<a href=#121 id=121 data-nosnippet>121</a>                    );
+<a href=#122 id=122 data-nosnippet>122</a>                }
+<a href=#123 id=123 data-nosnippet>123</a>                jointed.insert(sink_key.clone());
+<a href=#124 id=124 data-nosnippet>124</a>                jointed.insert(san_key.clone());
+<a href=#125 id=125 data-nosnippet>125</a>                <span class="kw">for </span>(key, other) <span class="kw">in </span>[(sink_key, san_key), (san_key, sink_key)] {
+<a href=#126 id=126 data-nosnippet>126</a>                    out.reports.push(CandidateReport {
+<a href=#127 id=127 data-nosnippet>127</a>                        key: key.clone(),
+<a href=#128 id=128 data-nosnippet>128</a>                        support: <span class="kw">if </span>key == sink_key {
+<a href=#129 id=129 data-nosnippet>129</a>                            <span class="kw-2">*</span>sink_support
+<a href=#130 id=130 data-nosnippet>130</a>                        } <span class="kw">else </span>{
+<a href=#131 id=131 data-nosnippet>131</a>                            <span class="kw-2">*</span>san_support
+<a href=#132 id=132 data-nosnippet>132</a>                        },
+<a href=#133 id=133 data-nosnippet>133</a>                        cells: <span class="kw">if </span>key == sink_key {
+<a href=#134 id=134 data-nosnippet>134</a>                            <span class="kw-2">*</span>sink_cells
+<a href=#135 id=135 data-nosnippet>135</a>                        } <span class="kw">else </span>{
+<a href=#136 id=136 data-nosnippet>136</a>                            <span class="kw-2">*</span>san_cells
+<a href=#137 id=137 data-nosnippet>137</a>                        },
+<a href=#138 id=138 data-nosnippet>138</a>                        voted_by: <span class="kw">if </span>key == sink_key {
+<a href=#139 id=139 data-nosnippet>139</a>                            sink_fams.clone()
+<a href=#140 id=140 data-nosnippet>140</a>                        } <span class="kw">else </span>{
+<a href=#141 id=141 data-nosnippet>141</a>                            san_fams.clone()
+<a href=#142 id=142 data-nosnippet>142</a>                        },
+<a href=#143 id=143 data-nosnippet>143</a>                        verdict: <span class="string">"published"</span>,
+<a href=#144 id=144 data-nosnippet>144</a>                        reason: <span class="prelude-val">Some</span>(<span class="macro">format!</span>(
+<a href=#145 id=145 data-nosnippet>145</a>                            <span class="string">"joint trial with `{other}`: neither fact separates the family alone, \
+<a href=#146 id=146 data-nosnippet>146</a>                             the pair does"
+<a href=#147 id=147 data-nosnippet>147</a>                        </span>)),
+<a href=#148 id=148 data-nosnippet>148</a>                    });
+<a href=#149 id=149 data-nosnippet>149</a>                }
+<a href=#150 id=150 data-nosnippet>150</a>            }
+<a href=#151 id=151 data-nosnippet>151</a>        }
+<a href=#152 id=152 data-nosnippet>152</a>    }
+<a href=#153 id=153 data-nosnippet>153</a>}
+<a href=#154 id=154 data-nosnippet>154</a>
+<a href=#155 id=155 data-nosnippet>155</a><span class="kw">fn </span>trial_pair(
+<a href=#156 id=156 data-nosnippet>156</a>    target_family: <span class="kw-2">&amp;</span>str,
+<a href=#157 id=157 data-nosnippet>157</a>    pair: <span class="kw-2">&amp;</span>[Candidate; <span class="number">2</span>],
+<a href=#158 id=158 data-nosnippet>158</a>    calls: <span class="kw-2">&amp;</span>[<span class="kw-2">&amp;</span>str],
+<a href=#159 id=159 data-nosnippet>159</a>    state: <span class="kw-2">&amp;</span>ReplayState&lt;<span class="lifetime">'_</span>&gt;,
+<a href=#160 id=160 data-nosnippet>160</a>) -&gt; <span class="prelude-ty">Option</span>&lt;Vec&lt;(String, (bool, bool))&gt;&gt; {
+<a href=#161 id=161 data-nosnippet>161</a>    <span class="kw">let </span>relevant_indices = state
+<a href=#162 id=162 data-nosnippet>162</a>        .family_scope
+<a href=#163 id=163 data-nosnippet>163</a>        .relevant_indices(calls, <span class="kw-2">&amp;</span>[target_family.to_string()]);
+<a href=#164 id=164 data-nosnippet>164</a>    <span class="kw">let </span><span class="kw-2">mut </span>separated = <span class="bool-val">false</span>;
+<a href=#165 id=165 data-nosnippet>165</a>    <span class="kw">let </span><span class="kw-2">mut </span>candidate_flags = Vec::with_capacity(relevant_indices.len());
+<a href=#166 id=166 data-nosnippet>166</a>    <span class="kw">for </span>family_index <span class="kw">in </span>relevant_indices {
+<a href=#167 id=167 data-nosnippet>167</a>        <span class="kw">let </span>p = state.prepared.get(family_index)<span class="question-mark">?</span>;
+<a href=#168 id=168 data-nosnippet>168</a>        <span class="kw">let </span>(f_config, f_builtin) = state.fam_tables.get(<span class="kw-2">&amp;</span>p.id)<span class="question-mark">?</span>;
+<a href=#169 id=169 data-nosnippet>169</a>        <span class="kw">let </span>(base_pos, base_neg) = state.effective_flags.get(<span class="kw-2">&amp;</span>p.id).copied()<span class="question-mark">?</span>;
+<a href=#170 id=170 data-nosnippet>170</a>        <span class="kw">let </span><span class="kw-2">mut </span>trial = state
+<a href=#171 id=171 data-nosnippet>171</a>            .effective_facts
+<a href=#172 id=172 data-nosnippet>172</a>            .get(<span class="kw-2">&amp;</span>p.id)
+<a href=#173 id=173 data-nosnippet>173</a>            .unwrap_or(f_builtin)
+<a href=#174 id=174 data-nosnippet>174</a>            .clone();
+<a href=#175 id=175 data-nosnippet>175</a>        <span class="kw">for </span>candidate <span class="kw">in </span>pair {
+<a href=#176 id=176 data-nosnippet>176</a>            apply_candidate(<span class="kw-2">&amp;mut </span>trial, candidate);
+<a href=#177 id=177 data-nosnippet>177</a>        }
+<a href=#178 id=178 data-nosnippet>178</a>        <span class="kw">let </span>flags = p.alert_flags(f_config, <span class="kw-2">&amp;</span>trial);
+<a href=#179 id=179 data-nosnippet>179</a>        candidate_flags.push((p.id.clone(), flags));
+<a href=#180 id=180 data-nosnippet>180</a>        <span class="kw">if </span>!base_neg &amp;&amp; flags.<span class="number">1 </span>{
+<a href=#181 id=181 data-nosnippet>181</a>            <span class="kw">return </span><span class="prelude-val">None</span>;
+<a href=#182 id=182 data-nosnippet>182</a>        }
+<a href=#183 id=183 data-nosnippet>183</a>        <span class="kw">if </span>p.id != target_family &amp;&amp; base_pos &amp;&amp; !(flags.<span class="number">0 </span>&amp;&amp; !flags.<span class="number">1</span>) {
+<a href=#184 id=184 data-nosnippet>184</a>            <span class="kw">return </span><span class="prelude-val">None</span>;
+<a href=#185 id=185 data-nosnippet>185</a>        }
+<a href=#186 id=186 data-nosnippet>186</a>        <span class="kw">if </span>p.id == target_family &amp;&amp; flags.<span class="number">0 </span>&amp;&amp; !flags.<span class="number">1 </span>{
+<a href=#187 id=187 data-nosnippet>187</a>            separated = <span class="bool-val">true</span>;
+<a href=#188 id=188 data-nosnippet>188</a>        }
+<a href=#189 id=189 data-nosnippet>189</a>    }
+<a href=#190 id=190 data-nosnippet>190</a>    separated.then_some(candidate_flags)
+<a href=#191 id=191 data-nosnippet>191</a>}
 </code></pre></div></section></main></body></html>

@@ -372,9 +372,12 @@ installed version is older or newer, `frensense --help` is the final word.
 | `frensense explain [rule-id]` | Explain one rule (CWE, why, fix). With no id, list all rules. |
 | `frensense mcp` | Run the MCP server for AI agents. See [AI agents](/guide/mcp). |
 | `frensense lsp` | Run the editor server. See [Editors](/guide/lsp). |
-| `frensense bundle <corpus> [out.frc]` | Compile labelled examples into a `.frc` bundle. |
-| `frensense bundle info <file.frc>` | Show what a bundle contains (`--json` for machine output). |
+| `frensense bundle [<corpus>] [out.frc]` | Compile labelled examples into a `.frc` bundle. `-c`/`-o` name the slots; the output defaults to `frensense-corpus.frc`. |
+| `frensense bundle verify <corpus> <file.frc>` | Replay a built bundle through the consumer path. `--strict` treats warnings as failures too. |
+| `frensense bundle info <file.frc>` | Show what a bundle contains (`--json` for machine output). `inspect` is an alias. |
 | `frensense lint <corpus>` | Check corpus examples before they are bundled. |
+| `frensense capabilities [--json] [--cwe <id>]` | Report what the engine can model: sinks, sources, sanitizers and CWEs. |
+| `frensense probe <family-dir> [--json]` | Say why one corpus family does or does not teach, and end in one disposition. |
 
 Everything is in the one binary. There is no separate MCP or LSP package.
 
@@ -388,7 +391,8 @@ a spelling that cannot be confused:
 | --- | --- |
 | Start the MCP server | `frensense --mcp` |
 | Watch a path | `frensense watch <path>` (the path makes it unambiguous) |
-| Compile a bundle | `frensense bundle <corpus> [out.frc]` |
+| Compile a bundle | `frensense bundle <corpus> [out.frc]` (or `-c <corpus> -o <out.frc>`) |
+| Verify a bundle | `frensense bundle verify <corpus> <file.frc>` |
 | Lint a corpus | `frensense lint <corpus>` |
 | List all rules | `frensense --list-rules` |
 | Explain one rule | `frensense --explain-rule <rule-id>` |
@@ -401,12 +405,23 @@ terminal and a silent scan there would be a bug, not an ambiguity.
 | Flag | Meaning |
 | --- | --- |
 | `-b`, `--bundle <file>` | Load a `.frc` [bundle](/bundles) for this scan. `--corpus-bundle` is an older spelling of the same flag. |
-| `-l`, `--language <lang>` | Scan one language only: `c`, `go`, `javascript`, `python`, `rust`, `typescript`, `vue`. |
+| `-l`, `--language <lang>` | Scan one language only: `angular`, `astro`, `c`, `go`, `javascript`, `python`, `rust`, `svelte`, `typescript`, `vue`. |
 | `-s`, `--severity <level>` | Lowest severity to report: `critical`, `high`, `medium`, `warning`, `low` or `info`. Default `warning`, so `low` and `info` findings are hidden unless you ask. |
 | `-p`, `--profile <name>` | `default`, `recommended` or `strict`. `strict` also reports hygiene rules such as function complexity. |
 | `--hygiene` | Report hygiene rules (for example, function complexity) under any profile. |
+| `--policy` | Report repository/corpus policy findings only. |
 | `--max-complexity <n>` | Complexity ceiling before a function is reported (default 25). |
 | `--diff-only` | Report only findings on lines changed since the last git commit. Changed files are still analysed whole, because a change can make an old line reachable. |
+| `--include-dir <name>` | Scan a directory a default rule skips (`build`, `vendor`, `out`, `cache`, ...); repeatable or comma-separated. |
+| `--no-default-excludes` | Scan everything: no directory, size (500 KB) or minified-file exclusions. |
+| `--disable-rule <id>` | Suppress a rule id (repeatable or comma-separated); per bundle and rule. |
+| `--only <id[,id]>` | Report only these rule ids (repeatable or comma-separated). |
+| `--config <path>` | Project config file (default `.frensense.toml`; `[rules]` `disable`/`only`). |
+| `--no-progress` | Turn off the live progress bar and its updates. |
+
+::: warning `--hygiene` and `--policy` do not combine
+Each asks for one half of the report, so passing both is a usage error (exit 2).
+:::
 
 ## Output options
 
@@ -416,8 +431,9 @@ terminal and a silent scan there would be a bug, not an ambiguity.
 | `-f`, `--format <fmt>` | `text`, `json`, `sarif` or `github`. |
 | `--json` | One JSON object with an `advisories` list. Same as `--format json`. |
 | `--sarif` | SARIF 2.1.0. Same as `--format sarif`. |
-| `--github` | GitHub Actions annotation commands. Same as `--format github`. |
+| `--github` | GitHub Actions annotation commands. Same as `--format github`. `--github-annotations` is an alias. |
 | `--show-flows` | In text output, list each step from source to sink. (JSON and SARIF always include the path.) |
+| `--show-suppressed` | Also list flows a bundle sanitizer fact silenced, naming the fact, family and class. |
 | `--explain` | Also list sink arguments that produced no finding and why, the library calls the backward walk flowed through on the assumption that their result carries their arguments, the callees that matched no sink fact with their call counts, and a method call's receiver as `receiver` rather than a slot number (printed to stderr). The scan summary always shows the stages a scan went through; the same figures are in the JSON report under `analysis`. |
 | `--explain-json <file>` | Write those silent sink arguments to a file as JSON. Implies `--explain`. |
 
@@ -489,8 +505,50 @@ $ frensense explain policy.redirect-challenge -b learned.frc
 ## Version and identity
 
 `frensense --version` prints the version. `frensense --version --json` also
-prints the bundle format the binary reads and the size of the built-in
-knowledge pack.
+prints the bundle format the binary reads, the format and BLAKE3 checksum of the
+built-in knowledge pack with the number of learned facts it carries, the fact
+vocabulary fingerprint, and the report schema version.
+
+## Bundle commands
+
+`frensense bundle` compiles a corpus of labelled examples into a `.frc` bundle.
+The corpus directory and the output path may be positional or named with
+`-c`/`--corpus` and `-o`/`--output`; with no output path the bundle is written
+to `frensense-corpus.frc`. With no arguments at all it prints the bundle help.
+
+```bash
+frensense bundle mycorpus my.frc            # compile
+frensense bundle -c mycorpus -o my.frc       # the same, with named slots
+frensense bundle verify mycorpus my.frc      # replay it through the consumer path
+frensense bundle info my.frc                 # read what was published (--json for scripts)
+```
+
+`frensense bundle verify <corpus> <file.frc>` reloads the built bundle the way a
+consumer does, rebuilds its tables, and re-scans every family positive,
+negative, held-out pair and generated variant. Expectations live in
+`<corpus>/expected.json` (`{"cases": {"<family>:positive": "alerts",
+"<family>:negative": "quiet"}}`); an expected outcome that no longer holds
+fails the run. `--strict` makes warnings fail too.
+[How teaching works](/guide/teachability) explains each stage, and the
+[authoring guide](/corpus/authoring) is the full contract.
+
+## Model commands
+
+`frensense capabilities [--json] [--cwe <id>]` reports what the shipped fact
+table can model without scanning anything: the built-in pack's sinks, sources,
+sanitizers and propagators per language, the class catalogue with its CWE ids,
+and whether a CWE can be expressed at all. `--cwe <id>` narrows the report to
+that one CWE, and prints the reason when it is not expressible. This is the
+deciding input for corpus curation: a family whose sink call is not here cannot
+teach the engine anything.
+
+`frensense probe <family-dir> [--json]` scans one corpus family's training pair
+under the shipped fact table and reports which sink models matched, whether a path
+was found, and what blocked it. It ends in one disposition:
+`class-not-expressible`, `no-sink-recognised`, `no-source-recognised`,
+`flow-not-proven`, `sanitized-before-sink`, `fact-does-not-separate` or
+`separated`. `-b <file.frc>` also loads a bundle. It exits 0 when the engine
+separates the pair, 1 when it does not, and 2 on a usage error.
 
 ## Corpus commands
 
@@ -1359,12 +1417,12 @@ description: >-
 
 # Bundles (`.frc`)
 
-Frensense ships with a built-in knowledge pack: 1,627 facts about sources,
-sinks and sanitizers for the languages it supports. A **bundle** is an extra
-pack you load on top, for frameworks and libraries the built-in pack does not
-know. If a scan misses a vulnerability because the engine has never heard of
-your web framework's request object or database call, a bundle is how you tell
-it.
+Frensense ships with a built-in knowledge pack: 2,020 learned facts about
+sources, sinks and sanitizers for the languages it supports. `frensense --version --json` prints the pack's BLAKE3 checksum, format and fact count for the binary
+you have. A **bundle** is an extra pack you load on top, for frameworks and
+libraries the built-in pack does not know. If a scan misses a vulnerability
+because the engine has never heard of your web framework's request object or
+database call, a bundle is how you tell it.
 
 A `.frc` file is a versioned, checksummed archive of two things:
 
@@ -1376,6 +1434,9 @@ A `.frc` file is a versioned, checksummed archive of two things:
 
 A bundle is data, not code. It cannot run anything. It can change what the
 engine reports, in both directions (see "Check that a bundle helps").
+
+Current `.frc` envelope version: **12** (`BUNDLE_VERSION`). The reader checks
+this wire-format version before decoding a bundle payload.
 
 ## Use a bundle
 
@@ -1457,10 +1518,19 @@ pair. A fact backed by one family is marked `provisional`; two or more make it
 `confirmed`.
 
 ```bash
-frensense lint mycorpus --strict     # check the examples first
-frensense bundle mycorpus my.frc     # compile
-frensense bundle info my.frc         # read what was actually published
+frensense lint mycorpus --strict         # check the examples first
+frensense bundle mycorpus my.frc          # compile (or -c mycorpus -o my.frc)
+frensense bundle verify mycorpus my.frc    # replay it through the consumer path
+frensense bundle info my.frc               # read what was actually published
 ```
+
+`frensense bundle` takes the corpus and the output path as positionals or as
+`-c`/`--corpus` and `-o`/`--output`, and writes `frensense-corpus.frc` when no
+output path is given. With no arguments it prints the bundle help.
+
+`frensense bundle verify <corpus> <file.frc>` reloads the bundle the way a
+consumer does and re-scans the corpus (`--strict` makes warnings fail too), so a
+bundle is only done when the compile, the replay and the inspection all agree.
 
 Start with [How teaching works](/guide/teachability), then the
 [authoring guide](/corpus/authoring).
@@ -1648,9 +1718,10 @@ its parent CWE-862 as `related_cwe`).
 ### Step 2: Lint and Build the Bundle
 
 ```bash
-frensense lint my_corpus --strict     # metadata, layout, diversity, teachability
+frensense lint my_corpus --strict      # metadata, layout, diversity, teachability
 frensense bundle my_corpus my_company.frc
-frensense bundle info my_company.frc  # what the bundle actually carries
+frensense bundle verify my_corpus my_company.frc  # replay through the consumer path
+frensense bundle info my_company.frc   # what the bundle actually carries
 ```
 
 The lint refuses the pair before a bundle exists if the metadata is incomplete
@@ -1717,16 +1788,21 @@ family; a directory with `positive.ts` and `negative.ts` groups **zero**
 families. Supported extensions: `ts`, `tsx`, `js`, `jsx`, `py`, `go`, `rs`,
 `c`, `h`. (C++ files are not analysed by the engine, so C++ examples teach it nothing.)
 
-## Lint, build, inspect
+## Lint, build, verify, inspect
 
 ```bash
 # 1. Pre-flight: metadata, layout, provenance, diversity, teachability.
 frensense lint mycorpus --strict
 
-# 2. Compile the families into a bundle.
+# 2. Compile the families into a bundle (default output: frensense-corpus.frc).
 frensense bundle mycorpus my.frc
+#    the same with named slots:
+frensense bundle -c mycorpus -o my.frc
 
-# 3. Read what was actually published.
+# 3. Replay the built bundle through the consumer path.
+frensense bundle verify mycorpus my.frc
+
+# 4. Read what was actually published.
 frensense bundle info my.frc
 ```
 
@@ -1734,7 +1810,13 @@ frensense bundle info my.frc
 the mistakes the replay gate cannot see: a mislabelled class, copied families,
 placeholder advisory prose, and a pair that would teach nothing (`PU004`).
 `frensense bundle` is the current spelling of the old `frensense-bundler`
-invocation that took a corpus and an output path.
+invocation that took a corpus and an output path; the standalone
+`frensense-bundler <corpus> <out.frc>` and `frensense-bundler verify <corpus> <out.frc>` still work as the same entry points.
+
+`frensense bundle verify` is the post-build check: it reloads the `.frc` the way
+a consumer does, rebuilds its tables and re-scans every family variant. Its
+expectations live in `<corpus>/expected.json`, so a fact that stopped
+separating a pair fails the run instead of shipping quietly.
 
 ## Use the bundle
 
@@ -1879,7 +1961,11 @@ export default function route(request: NextApiRequest, response: NextApiResponse
 }
 ```
 
-### 2.3 Lint, bundle, scan
+### 2.3 Lint, bundle, verify, scan
+
+`frensense bundle` takes the corpus and the output path as positionals or as
+`-c`/`--corpus` and `-o`/`--output`, and writes `frensense-corpus.frc` when no
+output is named.
 
 ```bash
 frensense lint mycorpus --strict
@@ -1891,6 +1977,9 @@ frensense bundle mycorpus my.frc
 # [facts] round-trip OK: 1 learned facts in bundle
 #   [provisional] policy:policy_resetPassword(resetPassword) <- ts_priv
 # Facts bundle written to my.frc (641 bytes)
+
+frensense bundle verify mycorpus my.frc
+# Bundle verified.
 
 frensense targets/ -b my.frc
 # [WARNING] Policy violation: resetPassword
@@ -1924,12 +2013,12 @@ frensense bundle info my.frc
 # ============================= Bundle Details =============================
 # Path:               my.frc
 # Magic:              FRC1
-# Format Version:     v7
+# Format Version:     v12
 # Payload Size:       641 bytes
 # BLAKE3 Checksum:    01735461baf1591f47f03793bcc5d06fc938ff1ea87118e5f6bbea512aedac93
 # Fact Vocabulary:    0x499427a8ed94e470
-# Requires Engine:    frensense >=0.8.0,<0.9.0
-# Built By Engine:    frensense 0.8.0-beta
+# Requires Engine:    frensense >=0.11.0,<0.12.0
+# Built By Engine:    frensense 0.11.0
 # Pattern Count:      1
 # Learned Facts:      1
 #   - Co-occurrence:  1
@@ -2179,6 +2268,11 @@ Other flags: `--classes <file>` (default: `bug_classes.json` next to or above
 the corpus), `--advisories <index.json>`, `--require-heldout`,
 `--dup-threshold <0..1>` (default `0.8`).
 
+`frensense bundle verify <corpus> <file.frc>` is the post-build counterpart: it
+reloads the written bundle through the consumer path and re-scans the corpus,
+with expectations from `<corpus>/expected.json` (`--strict` makes warnings fail
+too). Exit codes: `0` verified, `1` a case no longer holds, `2` a usage error.
+
 ### 7.1 What it checks
 
 | Codes | It refuses |
@@ -2269,8 +2363,10 @@ Do all of this before publishing a bundle.
 # 1. Metadata, layout, diversity, purpose, teachability.
 frensense lint mycorpus --strict
 
-# 2. Build and read what was published - every fact must be one you intended.
+# 2. Build, replay the written bundle, and read what was published - every fact
+#    must be one you intended.
 frensense bundle mycorpus my.frc
+frensense bundle verify mycorpus my.frc
 frensense bundle info my.frc
 
 # 3. A candidate vanished: baseline flags, candidates, and the gate's reason.
@@ -2352,6 +2448,7 @@ two lines are what a reviewer acts on.
 * \[ ] Held-out pair present, same trigger and same enforcement helper, different shape.
 * \[ ] `frensense lint mycorpus --strict` is clean.
 * \[ ] `frensense bundle` publishes only facts you intended (check the statuses).
+* \[ ] `frensense bundle verify mycorpus my.frc` passes (`--strict` if you ship with warnings treated as failures).
 * \[ ] Held-out positive fires, held-out negative silent, clean project silent.
 * \[ ] The finding text reads correctly, because that is what users see.
 
@@ -2539,6 +2636,22 @@ cases are where source and sink coverage pays off first. If the live file
 cannot be loaded, the page falls back to the committed snapshot at
 `docs-site/public/data/benchmark_scorecard.json`.
 
+## Real codebases
+
+The second measurement is the opposite of the OWASP one: instead of labelled
+single-file cases, it scans whole open-source projects nobody wrote for this
+scanner, at the exact commit pinned in `frensense-bench/repos.toml`. It reports
+what a user sees when they point the binary at a real tree, not a score:
+wall-clock time, peak memory, and the findings produced, broken down by rule.
+
+A finding here is not a true positive by definition, and the page does not
+claim one: these repositories are published projects whose code was reviewed
+by their maintainers. The numbers are there to show how the engine behaves at
+realistic size, and every row is traceable to a commit because the pins are
+fixed. The same pinned list drives the per-PR gate, which fails when a finding
+that used to be reported disappears or a new one appears, so these numbers
+cannot drift silently between releases.
+
 We do not publish a ranking against other tools on this benchmark. The OWASP
 project's published scorecards are for the Java benchmark, a different language
 and test suite, so their numbers cannot be compared with these.
@@ -2660,6 +2773,65 @@ independently:
 Sections below `0.8.0` predate that split and are the combined release
 narrative of the tagged binaries. `frensense-devtools` is an unpublished
 harness and keeps no changelog.
+
+## \[0.9.4]
+
+### Added
+
+#### Repository & Release Tooling
+
+* **Real-codebase results are published next to the OWASP scorecard.**
+  `frensense-bench/suites/real_repos.py --summary <file>` now writes the
+  per-repository table the docs page reads: pinned commit, file count, wall
+  time, peak RSS, finding count and the top rules. The benchmark workflow runs
+  it for every project in `frensense-bench/repos.toml` after the OWASP suite
+  and publishes the result to `/benchmarks/repos.json`, where the new
+  `<RepoBenchmarks />` section on the Benchmarks page renders it. Unlike the
+  OWASP score there is no committed fallback: a number without the run that
+  produced it is not shown, and the page says where to get one.
+* **Every PR benchmarks the binary's findings on real codebases.**
+  `.github/workflows/findings-benchmark.yml` builds `frensense` and runs
+  `.github/scripts/findings-benchmark.py --check`, which scans the pinned
+  projects in `frensense-bench/repos.toml` (flask, express, zlib, gin, axum by
+  default) at their exact SHAs and diffs every finding against
+  `frensense-bench/findings-baseline.json`. Findings are identified by
+  `repo::file::symbol::rule`. A finding that disappears fails the job as a
+  recall regression; a new one fails it too, so a detection change reaches
+  review with the finding attached rather than after a release. The current
+  baseline is 23 findings across 5 repos and the check takes about ten seconds
+  once the checkouts are cached; the pinned list is `repos.toml`, so extending
+  coverage is a data edit.
+* **The docs site renders Mermaid diagrams.** `.vitepress/config.mts` wraps the
+  VitePress config with `withMermaid`, so a `mermaid` fence becomes an SVG
+  instead of a highlighted code block; the guide's twin-example flow had been
+  shipping as diagram source. The `.frc` format-version check now looks up
+  `BUNDLE_VERSION` anywhere under the bundler's `format` module (the constant
+  moved into a submodule when that file was split), and the purity ratchet
+  resolves a file module's own subdirectory (`foo.rs` -> `foo/`) when it walks
+  `#[cfg(test)] mod` trees, so the test tree under `facts/tests/` is no longer
+  counted as engine debt.
+* **The bundle guide's format version is checked during the docs build.**
+  `docs-site/bundles.md` displays the envelope version from
+  `frensense-bundler`; the docs build now fails if that page drifts from
+  `BUNDLE_VERSION`.
+
+### Fixed
+
+* **Policy findings are now opt-in and carry evidence metadata.** `--policy`
+  outputs only repository/corpus policy findings; it excludes taint,
+  structural security, and health findings. Checker advisories carry
+  `provenance:*` tags and use a documented heuristic confidence score; taint
+  advisories retain their flow-proof confidence. Policy mode includes
+  informational findings by default; an explicit `--severity` remains the
+  requested floor.
+
+* **`--hygiene` is now a health-only mode, including low-severity findings.**
+  Hygienic checks such as `function_complexity` were previously combined with
+  vulnerability reporting and could be hidden by the default warning floor.
+  `--hygiene` now outputs only hygiene-tier findings, while the no-flag scan
+  reports the normal vulnerability tiers. `--severity` is still honored as an
+  explicit floor; without `--severity`, health mode includes low/informational
+  hygiene findings instead of applying the vulnerability warning floor.
 
 ## \[0.9.3]
 
@@ -4251,6 +4423,20 @@ description: A plain-language summary of what each Frensense version added.
 # What's New in Frensense
 
 A quick look at what changed in each release, written for everyone (no compiler knowledge required).
+
+***
+
+## 0.9.4 - Sinks That Know Where They Came From
+
+**A package-scoped sink now reports the class it was taught, more frameworks are recognized, and bundles install about twice as fast.**
+
+Frensense learns sinks per package: `mongoose.findOneAndUpdate` is a NoSQL sink because Mongoose says so, not because the method name looks dangerous. Those scoped rows could lose their class on the way in, so the finding appeared without knowing what it was - and a sanitizer taught for one class could not be matched against it. That is fixed, and the same pass made bundle installation roughly 47% faster on the 1,230-case OWASP Python run.
+
+* **Package-scoped sinks keep their class.** A scoped sink row installs with its own role instead of falling back to "other", so a NoSQL write under Mongoose reports as NoSQL and a class-scoped sanitizer can clear exactly that.
+* **Svelte, Angular and Next.js are better understood.** Svelte's `{@html}` helper and SvelteKit `setHeaders` are sinks, with the load/page accessors as sources; Angular components pick up `ActivatedRoute` snapshot and `ParamMap` values; Next.js adds the App Router `draftMode` and `useSelectedLayoutSegments` sources and the Pages Router `router.query`.
+* **Faster with a big bundle.** Learned facts are indexed instead of rescanned per insert, and bundle sanitizer/policy joins are built once per evaluation: the OWASP run with 5,000 learned facts fell from 389s to 207.5s with identical results.
+* **Policy and hygiene output are separate modes.** `--policy` reports only repository/corpus policy findings, with recorded provenance and a heuristic confidence score; `--hygiene` reports only health findings, including low-severity ones that the default warning floor used to hide.
+* **Bundle format 12.** An older bundle still loads unchanged; a bundle built by this release needs this release or newer.
 
 ***
 

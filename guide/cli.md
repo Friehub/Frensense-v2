@@ -17,9 +17,12 @@ installed version is older or newer, `frensense --help` is the final word.
 | `frensense explain [rule-id]` | Explain one rule (CWE, why, fix). With no id, list all rules. |
 | `frensense mcp` | Run the MCP server for AI agents. See [AI agents](/guide/mcp). |
 | `frensense lsp` | Run the editor server. See [Editors](/guide/lsp). |
-| `frensense bundle <corpus> [out.frc]` | Compile labelled examples into a `.frc` bundle. |
-| `frensense bundle info <file.frc>` | Show what a bundle contains (`--json` for machine output). |
+| `frensense bundle [<corpus>] [out.frc]` | Compile labelled examples into a `.frc` bundle. `-c`/`-o` name the slots; the output defaults to `frensense-corpus.frc`. |
+| `frensense bundle verify <corpus> <file.frc>` | Replay a built bundle through the consumer path. `--strict` treats warnings as failures too. |
+| `frensense bundle info <file.frc>` | Show what a bundle contains (`--json` for machine output). `inspect` is an alias. |
 | `frensense lint <corpus>` | Check corpus examples before they are bundled. |
+| `frensense capabilities [--json] [--cwe <id>]` | Report what the engine can model: sinks, sources, sanitizers and CWEs. |
+| `frensense probe <family-dir> [--json]` | Say why one corpus family does or does not teach, and end in one disposition. |
 
 Everything is in the one binary. There is no separate MCP or LSP package.
 
@@ -33,7 +36,8 @@ a spelling that cannot be confused:
 | --- | --- |
 | Start the MCP server | `frensense --mcp` |
 | Watch a path | `frensense watch <path>` (the path makes it unambiguous) |
-| Compile a bundle | `frensense bundle <corpus> [out.frc]` |
+| Compile a bundle | `frensense bundle <corpus> [out.frc]` (or `-c <corpus> -o <out.frc>`) |
+| Verify a bundle | `frensense bundle verify <corpus> <file.frc>` |
 | Lint a corpus | `frensense lint <corpus>` |
 | List all rules | `frensense --list-rules` |
 | Explain one rule | `frensense --explain-rule <rule-id>` |
@@ -46,12 +50,23 @@ terminal and a silent scan there would be a bug, not an ambiguity.
 | Flag | Meaning |
 | --- | --- |
 | `-b`, `--bundle <file>` | Load a `.frc` [bundle](/bundles) for this scan. `--corpus-bundle` is an older spelling of the same flag. |
-| `-l`, `--language <lang>` | Scan one language only: `c`, `go`, `javascript`, `python`, `rust`, `typescript`, `vue`. |
+| `-l`, `--language <lang>` | Scan one language only: `angular`, `astro`, `c`, `go`, `javascript`, `python`, `rust`, `svelte`, `typescript`, `vue`. |
 | `-s`, `--severity <level>` | Lowest severity to report: `critical`, `high`, `medium`, `warning`, `low` or `info`. Default `warning`, so `low` and `info` findings are hidden unless you ask. |
 | `-p`, `--profile <name>` | `default`, `recommended` or `strict`. `strict` also reports hygiene rules such as function complexity. |
 | `--hygiene` | Report hygiene rules (for example, function complexity) under any profile. |
+| `--policy` | Report repository/corpus policy findings only. |
 | `--max-complexity <n>` | Complexity ceiling before a function is reported (default 25). |
 | `--diff-only` | Report only findings on lines changed since the last git commit. Changed files are still analysed whole, because a change can make an old line reachable. |
+| `--include-dir <name>` | Scan a directory a default rule skips (`build`, `vendor`, `out`, `cache`, ...); repeatable or comma-separated. |
+| `--no-default-excludes` | Scan everything: no directory, size (500 KB) or minified-file exclusions. |
+| `--disable-rule <id>` | Suppress a rule id (repeatable or comma-separated); per bundle and rule. |
+| `--only <id[,id]>` | Report only these rule ids (repeatable or comma-separated). |
+| `--config <path>` | Project config file (default `.frensense.toml`; `[rules]` `disable`/`only`). |
+| `--no-progress` | Turn off the live progress bar and its updates. |
+
+::: warning `--hygiene` and `--policy` do not combine
+Each asks for one half of the report, so passing both is a usage error (exit 2).
+:::
 
 ## Output options
 
@@ -61,8 +76,9 @@ terminal and a silent scan there would be a bug, not an ambiguity.
 | `-f`, `--format <fmt>` | `text`, `json`, `sarif` or `github`. |
 | `--json` | One JSON object with an `advisories` list. Same as `--format json`. |
 | `--sarif` | SARIF 2.1.0. Same as `--format sarif`. |
-| `--github` | GitHub Actions annotation commands. Same as `--format github`. |
+| `--github` | GitHub Actions annotation commands. Same as `--format github`. `--github-annotations` is an alias. |
 | `--show-flows` | In text output, list each step from source to sink. (JSON and SARIF always include the path.) |
+| `--show-suppressed` | Also list flows a bundle sanitizer fact silenced, naming the fact, family and class. |
 | `--explain` | Also list sink arguments that produced no finding and why, the library calls the backward walk flowed through on the assumption that their result carries their arguments, the callees that matched no sink fact with their call counts, and a method call's receiver as `receiver` rather than a slot number (printed to stderr). The scan summary always shows the stages a scan went through; the same figures are in the JSON report under `analysis`. |
 | `--explain-json <file>` | Write those silent sink arguments to a file as JSON. Implies `--explain`. |
 
@@ -134,8 +150,50 @@ $ frensense explain policy.redirect-challenge -b learned.frc
 ## Version and identity
 
 `frensense --version` prints the version. `frensense --version --json` also
-prints the bundle format the binary reads and the size of the built-in
-knowledge pack.
+prints the bundle format the binary reads, the format and BLAKE3 checksum of the
+built-in knowledge pack with the number of learned facts it carries, the fact
+vocabulary fingerprint, and the report schema version.
+
+## Bundle commands
+
+`frensense bundle` compiles a corpus of labelled examples into a `.frc` bundle.
+The corpus directory and the output path may be positional or named with
+`-c`/`--corpus` and `-o`/`--output`; with no output path the bundle is written
+to `frensense-corpus.frc`. With no arguments at all it prints the bundle help.
+
+```bash
+frensense bundle mycorpus my.frc            # compile
+frensense bundle -c mycorpus -o my.frc       # the same, with named slots
+frensense bundle verify mycorpus my.frc      # replay it through the consumer path
+frensense bundle info my.frc                 # read what was published (--json for scripts)
+```
+
+`frensense bundle verify <corpus> <file.frc>` reloads the built bundle the way a
+consumer does, rebuilds its tables, and re-scans every family positive,
+negative, held-out pair and generated variant. Expectations live in
+`<corpus>/expected.json` (`{"cases": {"<family>:positive": "alerts",
+"<family>:negative": "quiet"}}`); an expected outcome that no longer holds
+fails the run. `--strict` makes warnings fail too.
+[How teaching works](/guide/teachability) explains each stage, and the
+[authoring guide](/corpus/authoring) is the full contract.
+
+## Model commands
+
+`frensense capabilities [--json] [--cwe <id>]` reports what the shipped fact
+table can model without scanning anything: the built-in pack's sinks, sources,
+sanitizers and propagators per language, the class catalogue with its CWE ids,
+and whether a CWE can be expressed at all. `--cwe <id>` narrows the report to
+that one CWE, and prints the reason when it is not expressible. This is the
+deciding input for corpus curation: a family whose sink call is not here cannot
+teach the engine anything.
+
+`frensense probe <family-dir> [--json]` scans one corpus family's training pair
+under the shipped fact table and reports which sink models matched, whether a path
+was found, and what blocked it. It ends in one disposition:
+`class-not-expressible`, `no-sink-recognised`, `no-source-recognised`,
+`flow-not-proven`, `sanitized-before-sink`, `fact-does-not-separate` or
+`separated`. `-b <file.frc>` also loads a bundle. It exits 0 when the engine
+separates the pair, 1 when it does not, and 2 on a usage error.
 
 ## Corpus commands
 

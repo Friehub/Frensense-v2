@@ -179,9 +179,10 @@ its parent CWE-862 as `related_cwe`).
 ### Step 2: Lint and Build the Bundle
 
 ```bash
-frensense lint my_corpus --strict     # metadata, layout, diversity, teachability
+frensense lint my_corpus --strict      # metadata, layout, diversity, teachability
 frensense bundle my_corpus my_company.frc
-frensense bundle info my_company.frc  # what the bundle actually carries
+frensense bundle verify my_corpus my_company.frc  # replay through the consumer path
+frensense bundle info my_company.frc   # what the bundle actually carries
 ```
 
 The lint refuses the pair before a bundle exists if the metadata is incomplete

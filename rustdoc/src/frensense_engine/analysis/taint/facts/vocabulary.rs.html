@@ -83,7 +83,7 @@
 <a href=#83 id=83 data-nosnippet>83</a>/// When this value changes, so does every published bundle's compatibility:
 <a href=#84 id=84 data-nosnippet>84</a>/// bump `BUNDLE_VERSION`, regenerate the default pack, and rebuild any
 <a href=#85 id=85 data-nosnippet>85</a>/// corpus bundle. `docs/FORMATS.md` carries the same rule in prose.
-<a href=#86 id=86 data-nosnippet>86</a></span><span class="kw">pub const </span>FACT_VOCABULARY_FINGERPRINT: u64 = <span class="number">0x4994_27a8_ed94_e470</span>;
+<a href=#86 id=86 data-nosnippet>86</a></span><span class="kw">pub const </span>FACT_VOCABULARY_FINGERPRINT: u64 = <span class="number">0x7f1d_ef55_349a_f0ab</span>;
 <a href=#87 id=87 data-nosnippet>87</a>
 <a href=#88 id=88 data-nosnippet>88</a><span class="doccomment">/// Call-name decorators that libraries append to a base operation to name a
 <a href=#89 id=89 data-nosnippet>89</a>/// sibling in the same family: adm-zip's `extractAllTo` / `extractAllToAsync`,
@@ -139,11 +139,11 @@
 <a href=#139 id=139 data-nosnippet>139</a>        <span class="comment">// Constructing the highest-index variant: its `wire_index()` is the
 <a href=#140 id=140 data-nosnippet>140</a>        // count of variants, so a new arm in that exhaustive match fails
 <a href=#141 id=141 data-nosnippet>141</a>        // this assertion until VARIANT_TAGS grows too.
-<a href=#142 id=142 data-nosnippet>142</a>        </span><span class="kw">let </span>last = LearnedFactEntry::IntegerOverflowUnboundedRule {
-<a href=#143 id=143 data-nosnippet>143</a>            rule: String::new(),
-<a href=#144 id=144 data-nosnippet>144</a>            wrap_threshold: <span class="number">0</span>,
-<a href=#145 id=145 data-nosnippet>145</a>            severity: String::new(),
-<a href=#146 id=146 data-nosnippet>146</a>            message: String::new(),
+<a href=#142 id=142 data-nosnippet>142</a>        </span><span class="kw">let </span>last = LearnedFactEntry::LanguageSinkScopedRole {
+<a href=#143 id=143 data-nosnippet>143</a>            language: String::new(),
+<a href=#144 id=144 data-nosnippet>144</a>            call: String::new(),
+<a href=#145 id=145 data-nosnippet>145</a>            package: String::new(),
+<a href=#146 id=146 data-nosnippet>146</a>            role: String::new(),
 <a href=#147 id=147 data-nosnippet>147</a>        };
 <a href=#148 id=148 data-nosnippet>148</a>        <span class="macro">assert_eq!</span>(
 <a href=#149 id=149 data-nosnippet>149</a>            LearnedFactEntry::VARIANT_TAGS.len(),

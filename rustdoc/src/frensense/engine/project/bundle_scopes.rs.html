@@ -53,10 +53,14 @@
 <a href=#53 id=53 data-nosnippet>53</a>/// same table must be joined here as for a consumer bundle; skipping it leaves
 <a href=#54 id=54 data-nosnippet>54</a>/// a bare `x.innerHTML = t` alerting on any receiver.
 <a href=#55 id=55 data-nosnippet>55</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>apply_pack(facts: <span class="kw-2">&amp;mut </span>FactTable, pack: <span class="kw-2">&amp;</span>LoadedBundle) {
-<a href=#56 id=56 data-nosnippet>56</a>    facts.apply_sink_base_kinds(
-<a href=#57 id=57 data-nosnippet>57</a>        pack.sink_base_kinds
-<a href=#58 id=58 data-nosnippet>58</a>            .iter()
-<a href=#59 id=59 data-nosnippet>59</a>            .map(|s| (s.call.as_str(), s.package.as_deref(), s.kinds.as_slice())),
-<a href=#60 id=60 data-nosnippet>60</a>    );
-<a href=#61 id=61 data-nosnippet>61</a>}
+<a href=#56 id=56 data-nosnippet>56</a>    <span class="comment">// The embedded default pack ships package-scoped sink rows, whose slots
+<a href=#57 id=57 data-nosnippet>57</a>    // entry carries no role: without this join a scoped name with no universal
+<a href=#58 id=58 data-nosnippet>58</a>    // twin stays `Other`/unlabelled and the reporting gate drops it (#237).
+<a href=#59 id=59 data-nosnippet>59</a>    </span>apply_sink_roles(facts, pack);
+<a href=#60 id=60 data-nosnippet>60</a>    facts.apply_sink_base_kinds(
+<a href=#61 id=61 data-nosnippet>61</a>        pack.sink_base_kinds
+<a href=#62 id=62 data-nosnippet>62</a>            .iter()
+<a href=#63 id=63 data-nosnippet>63</a>            .map(|s| (s.call.as_str(), s.package.as_deref(), s.kinds.as_slice())),
+<a href=#64 id=64 data-nosnippet>64</a>    );
+<a href=#65 id=65 data-nosnippet>65</a>}
 </code></pre></div></section></main></body></html>

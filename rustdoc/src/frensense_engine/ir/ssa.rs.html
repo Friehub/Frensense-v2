@@ -651,13 +651,13 @@
 <a href=#651 id=651 data-nosnippet>651</a></span><span class="doccomment">/// Assertions lifted from the doc examples of items that are now
 <a href=#652 id=652 data-nosnippet>652</a>/// crate-private; a doctest cannot see them.
 <a href=#653 id=653 data-nosnippet>653</a></span><span class="kw">mod </span>doc_examples {
-<a href=#654 id=654 data-nosnippet>654</a>    <span class="attr">#[test]
-<a href=#655 id=655 data-nosnippet>655</a>    </span><span class="kw">fn </span>doc_example_with_budget() {
-<a href=#656 id=656 data-nosnippet>656</a>        <span class="kw">use </span><span class="kw">crate</span>::ir::function::{FunctionIR, Instruction, Operand, VarMetadata};
-<a href=#657 id=657 data-nosnippet>657</a>        <span class="kw">use </span><span class="kw">crate</span>::ir::ssa::SSABuilder;
-<a href=#658 id=658 data-nosnippet>658</a>
-<a href=#659 id=659 data-nosnippet>659</a>        <span class="comment">// entry -&gt; {then, else} -&gt; merge, with `x` assigned in both arms and read at the merge.
-<a href=#660 id=660 data-nosnippet>660</a>        </span><span class="kw">let </span><span class="kw-2">mut </span>ir = FunctionIR::new(<span class="string">"f"</span>.into());
+<a href=#654 id=654 data-nosnippet>654</a>    <span class="kw">use </span><span class="kw">crate</span>::ir::function::{BlockId, FunctionIR, Instruction, Operand, VarMetadata};
+<a href=#655 id=655 data-nosnippet>655</a>    <span class="kw">use </span><span class="kw">crate</span>::ir::ssa::SSABuilder;
+<a href=#656 id=656 data-nosnippet>656</a>
+<a href=#657 id=657 data-nosnippet>657</a>    <span class="doccomment">/// `entry -&gt; {then, else} -&gt; merge`, with `x` assigned in both arms and
+<a href=#658 id=658 data-nosnippet>658</a>    /// read at the merge: the smallest shape whose merge needs a phi.
+<a href=#659 id=659 data-nosnippet>659</a>    </span><span class="kw">fn </span>if_else_merge() -&gt; (FunctionIR, BlockId) {
+<a href=#660 id=660 data-nosnippet>660</a>        <span class="kw">let </span><span class="kw-2">mut </span>ir = FunctionIR::new(<span class="string">"f"</span>.into());
 <a href=#661 id=661 data-nosnippet>661</a>        <span class="kw">let </span>entry = ir.entry_block;
 <a href=#662 id=662 data-nosnippet>662</a>        <span class="kw">let </span>(then_b, else_b, merge) = (ir.new_block(), ir.new_block(), ir.new_block());
 <a href=#663 id=663 data-nosnippet>663</a>        ir.add_edge(entry, then_b);
@@ -698,66 +698,27 @@
 <a href=#698 id=698 data-nosnippet>698</a>                src: Operand::Var(x),
 <a href=#699 id=699 data-nosnippet>699</a>            },
 <a href=#700 id=700 data-nosnippet>700</a>        );
-<a href=#701 id=701 data-nosnippet>701</a>
-<a href=#702 id=702 data-nosnippet>702</a>        <span class="comment">// With no budget left, construction gives up: the IR comes back without
-<a href=#703 id=703 data-nosnippet>703</a>        // phis, flagged so the scanner can report it.
-<a href=#704 id=704 data-nosnippet>704</a>        </span><span class="kw">let </span>ssa = SSABuilder::new(ir).with_budget(<span class="number">0</span>).build();
-<a href=#705 id=705 data-nosnippet>705</a>        <span class="macro">assert!</span>(ssa.analysis_incomplete);
-<a href=#706 id=706 data-nosnippet>706</a>        <span class="macro">assert!</span>(ssa.blocks[<span class="kw-2">&amp;</span>merge].phis.is_empty());
-<a href=#707 id=707 data-nosnippet>707</a>    }
-<a href=#708 id=708 data-nosnippet>708</a>    <span class="attr">#[test]
-<a href=#709 id=709 data-nosnippet>709</a>    </span><span class="kw">fn </span>doc_example_new() {
-<a href=#710 id=710 data-nosnippet>710</a>        <span class="kw">use </span><span class="kw">crate</span>::ir::function::{FunctionIR, Instruction, Operand, VarMetadata};
-<a href=#711 id=711 data-nosnippet>711</a>        <span class="kw">use </span><span class="kw">crate</span>::ir::ssa::SSABuilder;
-<a href=#712 id=712 data-nosnippet>712</a>
-<a href=#713 id=713 data-nosnippet>713</a>        <span class="comment">// entry -&gt; {then, else} -&gt; merge, with `x` assigned in both arms and read at the merge.
-<a href=#714 id=714 data-nosnippet>714</a>        </span><span class="kw">let </span><span class="kw-2">mut </span>ir = FunctionIR::new(<span class="string">"f"</span>.into());
-<a href=#715 id=715 data-nosnippet>715</a>        <span class="kw">let </span>entry = ir.entry_block;
-<a href=#716 id=716 data-nosnippet>716</a>        <span class="kw">let </span>(then_b, else_b, merge) = (ir.new_block(), ir.new_block(), ir.new_block());
-<a href=#717 id=717 data-nosnippet>717</a>        ir.add_edge(entry, then_b);
-<a href=#718 id=718 data-nosnippet>718</a>        ir.add_edge(entry, else_b);
-<a href=#719 id=719 data-nosnippet>719</a>        ir.add_edge(then_b, merge);
-<a href=#720 id=720 data-nosnippet>720</a>        ir.add_edge(else_b, merge);
-<a href=#721 id=721 data-nosnippet>721</a>        <span class="kw">let </span>meta = || VarMetadata {
-<a href=#722 id=722 data-nosnippet>722</a>            source_name: <span class="prelude-val">Some</span>(<span class="string">"x"</span>.into()),
-<a href=#723 id=723 data-nosnippet>723</a>            type_name: <span class="prelude-val">None</span>,
-<a href=#724 id=724 data-nosnippet>724</a>            byte_range: <span class="prelude-val">None</span>,
-<a href=#725 id=725 data-nosnippet>725</a>            is_memory_state: <span class="bool-val">false</span>,
-<a href=#726 id=726 data-nosnippet>726</a>            object_keys: Vec::new(),
-<a href=#727 id=727 data-nosnippet>727</a>            declared: <span class="bool-val">true</span>,
-<a href=#728 id=728 data-nosnippet>728</a>        };
-<a href=#729 id=729 data-nosnippet>729</a>        <span class="kw">let </span>x = ir.new_var(meta());
-<a href=#730 id=730 data-nosnippet>730</a>        <span class="kw">let </span>y = ir.new_var(VarMetadata {
-<a href=#731 id=731 data-nosnippet>731</a>            source_name: <span class="prelude-val">Some</span>(<span class="string">"y"</span>.into()),
-<a href=#732 id=732 data-nosnippet>732</a>            ..meta()
-<a href=#733 id=733 data-nosnippet>733</a>        });
-<a href=#734 id=734 data-nosnippet>734</a>        ir.push_instruction(
-<a href=#735 id=735 data-nosnippet>735</a>            then_b,
-<a href=#736 id=736 data-nosnippet>736</a>            Instruction::Assign {
-<a href=#737 id=737 data-nosnippet>737</a>                dest: x,
-<a href=#738 id=738 data-nosnippet>738</a>                src: Operand::IntLiteral(<span class="number">1</span>),
-<a href=#739 id=739 data-nosnippet>739</a>            },
-<a href=#740 id=740 data-nosnippet>740</a>        );
-<a href=#741 id=741 data-nosnippet>741</a>        ir.push_instruction(
-<a href=#742 id=742 data-nosnippet>742</a>            else_b,
-<a href=#743 id=743 data-nosnippet>743</a>            Instruction::Assign {
-<a href=#744 id=744 data-nosnippet>744</a>                dest: x,
-<a href=#745 id=745 data-nosnippet>745</a>                src: Operand::IntLiteral(<span class="number">2</span>),
-<a href=#746 id=746 data-nosnippet>746</a>            },
-<a href=#747 id=747 data-nosnippet>747</a>        );
-<a href=#748 id=748 data-nosnippet>748</a>        ir.push_instruction(
-<a href=#749 id=749 data-nosnippet>749</a>            merge,
-<a href=#750 id=750 data-nosnippet>750</a>            Instruction::Assign {
-<a href=#751 id=751 data-nosnippet>751</a>                dest: y,
-<a href=#752 id=752 data-nosnippet>752</a>                src: Operand::Var(x),
-<a href=#753 id=753 data-nosnippet>753</a>            },
-<a href=#754 id=754 data-nosnippet>754</a>        );
-<a href=#755 id=755 data-nosnippet>755</a>
-<a href=#756 id=756 data-nosnippet>756</a>        <span class="kw">let </span>ssa = SSABuilder::new(ir).build();
-<a href=#757 id=757 data-nosnippet>757</a>        <span class="comment">// The merge block now holds a phi joining the two arms' versions of `x`.
-<a href=#758 id=758 data-nosnippet>758</a>        </span><span class="kw">let </span>phi = <span class="kw-2">&amp;</span>ssa.blocks[<span class="kw-2">&amp;</span>merge].phis[<span class="number">0</span>];
-<a href=#759 id=759 data-nosnippet>759</a>        <span class="macro">assert_eq!</span>(phi.incoming.len(), <span class="number">2</span>);
-<a href=#760 id=760 data-nosnippet>760</a>        <span class="macro">assert!</span>(!ssa.analysis_incomplete);
-<a href=#761 id=761 data-nosnippet>761</a>    }
-<a href=#762 id=762 data-nosnippet>762</a>}
+<a href=#701 id=701 data-nosnippet>701</a>        (ir, merge)
+<a href=#702 id=702 data-nosnippet>702</a>    }
+<a href=#703 id=703 data-nosnippet>703</a>
+<a href=#704 id=704 data-nosnippet>704</a>    <span class="attr">#[test]
+<a href=#705 id=705 data-nosnippet>705</a>    </span><span class="kw">fn </span>doc_example_with_budget() {
+<a href=#706 id=706 data-nosnippet>706</a>        <span class="comment">// With no budget left, construction gives up: the IR comes back without
+<a href=#707 id=707 data-nosnippet>707</a>        // phis, flagged so the scanner can report it.
+<a href=#708 id=708 data-nosnippet>708</a>        </span><span class="kw">let </span>(ir, merge) = if_else_merge();
+<a href=#709 id=709 data-nosnippet>709</a>        <span class="kw">let </span>ssa = SSABuilder::new(ir).with_budget(<span class="number">0</span>).build();
+<a href=#710 id=710 data-nosnippet>710</a>        <span class="macro">assert!</span>(ssa.analysis_incomplete);
+<a href=#711 id=711 data-nosnippet>711</a>        <span class="macro">assert!</span>(ssa.blocks[<span class="kw-2">&amp;</span>merge].phis.is_empty());
+<a href=#712 id=712 data-nosnippet>712</a>    }
+<a href=#713 id=713 data-nosnippet>713</a>
+<a href=#714 id=714 data-nosnippet>714</a>    <span class="attr">#[test]
+<a href=#715 id=715 data-nosnippet>715</a>    </span><span class="kw">fn </span>doc_example_new() {
+<a href=#716 id=716 data-nosnippet>716</a>        <span class="kw">let </span>(ir, merge) = if_else_merge();
+<a href=#717 id=717 data-nosnippet>717</a>        <span class="kw">let </span>ssa = SSABuilder::new(ir).build();
+<a href=#718 id=718 data-nosnippet>718</a>        <span class="comment">// The merge block now holds a phi joining the two arms' versions of `x`.
+<a href=#719 id=719 data-nosnippet>719</a>        </span><span class="kw">let </span>phi = <span class="kw-2">&amp;</span>ssa.blocks[<span class="kw-2">&amp;</span>merge].phis[<span class="number">0</span>];
+<a href=#720 id=720 data-nosnippet>720</a>        <span class="macro">assert_eq!</span>(phi.incoming.len(), <span class="number">2</span>);
+<a href=#721 id=721 data-nosnippet>721</a>        <span class="macro">assert!</span>(!ssa.analysis_incomplete);
+<a href=#722 id=722 data-nosnippet>722</a>    }
+<a href=#723 id=723 data-nosnippet>723</a>}
 </code></pre></div></section></main></body></html>

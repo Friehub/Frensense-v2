@@ -27,6 +27,22 @@ cases are where source and sink coverage pays off first. If the live file
 cannot be loaded, the page falls back to the committed snapshot at
 `docs-site/public/data/benchmark_scorecard.json`.
 
+## Real codebases
+
+The second measurement is the opposite of the OWASP one: instead of labelled
+single-file cases, it scans whole open-source projects nobody wrote for this
+scanner, at the exact commit pinned in `frensense-bench/repos.toml`. It reports
+what a user sees when they point the binary at a real tree, not a score:
+wall-clock time, peak memory, and the findings produced, broken down by rule.
+
+A finding here is not a true positive by definition, and the page does not
+claim one: these repositories are published projects whose code was reviewed
+by their maintainers. The numbers are there to show how the engine behaves at
+realistic size, and every row is traceable to a commit because the pins are
+fixed. The same pinned list drives the per-PR gate, which fails when a finding
+that used to be reported disappears or a new one appears, so these numbers
+cannot drift silently between releases.
+
 We do not publish a ranking against other tools on this benchmark. The OWASP
 project's published scorecards are for the Java benchmark, a different language
 and test suite, so their numbers cannot be compared with these.

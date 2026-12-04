@@ -36,7 +36,7 @@
 <a href=#36 id=36 data-nosnippet>36</a>
 <a href=#37 id=37 data-nosnippet>37</a></span><span class="kw">use </span>std::borrow::Cow;
 <a href=#38 id=38 data-nosnippet>38</a>
-<a href=#39 id=39 data-nosnippet>39</a><span class="kw">use </span><span class="kw">super</span>::sfc::{blank_outside, comment_ranges, complement, find_bytes, in_ranges};
+<a href=#39 id=39 data-nosnippet>39</a><span class="kw">use </span><span class="kw">super</span>::sfc::{blank_outside, comment_ranges, complement, find_bytes, in_ranges, trimmed_span};
 <a href=#40 id=40 data-nosnippet>40</a>
 <a href=#41 id=41 data-nosnippet>41</a><span class="doccomment">/// Property bindings that Angular would write to the DOM as markup.
 <a href=#42 id=42 data-nosnippet>42</a></span><span class="kw">const </span>MARKUP_BINDINGS: <span class="kw-2">&amp;</span>[<span class="kw-2">&amp;</span>[u8]] = <span class="kw-2">&amp;</span>[<span class="string">b"[innerHTML]"</span>, <span class="string">b"[outerHTML]"</span>, <span class="string">b"[srcdoc]"</span>];
@@ -367,24 +367,16 @@
 <a href=#367 id=367 data-nosnippet>367</a>    <span class="prelude-val">Some</span>(from + offset)
 <a href=#368 id=368 data-nosnippet>368</a>}
 <a href=#369 id=369 data-nosnippet>369</a>
-<a href=#370 id=370 data-nosnippet>370</a><span class="doccomment">/// The non-whitespace span between `start` and `end`, if any.
-<a href=#371 id=371 data-nosnippet>371</a></span><span class="kw">fn </span>trimmed_span(bytes: <span class="kw-2">&amp;</span>[u8], start: usize, end: usize) -&gt; <span class="prelude-ty">Option</span>&lt;(usize, usize)&gt; {
-<a href=#372 id=372 data-nosnippet>372</a>    <span class="kw">let </span>raw = bytes.get(start..end).unwrap_or_default();
-<a href=#373 id=373 data-nosnippet>373</a>    <span class="kw">let </span>first = raw.iter().position(|b| !b.is_ascii_whitespace())<span class="question-mark">?</span>;
-<a href=#374 id=374 data-nosnippet>374</a>    <span class="kw">let </span>last = raw.iter().rposition(|b| !b.is_ascii_whitespace())<span class="question-mark">? </span>+ <span class="number">1</span>;
-<a href=#375 id=375 data-nosnippet>375</a>    (first &lt; last).then_some((start + first, start + last))
-<a href=#376 id=376 data-nosnippet>376</a>}
-<a href=#377 id=377 data-nosnippet>377</a>
-<a href=#378 id=378 data-nosnippet>378</a><span class="doccomment">/// Whether `byte` can continue an identifier.
-<a href=#379 id=379 data-nosnippet>379</a>///
-<a href=#380 id=380 data-nosnippet>380</a>/// Punctuation is deliberately excluded: it separates `template` from its
-<a href=#381 id=381 data-nosnippet>381</a>/// `:`, so a boundary check on this predicate does not read `template:` as
-<a href=#382 id=382 data-nosnippet>382</a>/// `template` followed by a name character.
-<a href=#383 id=383 data-nosnippet>383</a></span><span class="kw">fn </span>is_word_byte(byte: u8) -&gt; bool {
-<a href=#384 id=384 data-nosnippet>384</a>    byte.is_ascii_alphanumeric() || byte == <span class="string">b'_'
-<a href=#385 id=385 data-nosnippet>385</a></span>}
-<a href=#386 id=386 data-nosnippet>386</a>
-<a href=#387 id=387 data-nosnippet>387</a><span class="attr">#[cfg(test)]
-<a href=#388 id=388 data-nosnippet>388</a>#[path = <span class="string">"angular_tests.rs"</span>]
-<a href=#389 id=389 data-nosnippet>389</a></span><span class="kw">mod </span>tests;
+<a href=#370 id=370 data-nosnippet>370</a><span class="doccomment">/// Whether `byte` can continue an identifier.
+<a href=#371 id=371 data-nosnippet>371</a>///
+<a href=#372 id=372 data-nosnippet>372</a>/// Punctuation is deliberately excluded: it separates `template` from its
+<a href=#373 id=373 data-nosnippet>373</a>/// `:`, so a boundary check on this predicate does not read `template:` as
+<a href=#374 id=374 data-nosnippet>374</a>/// `template` followed by a name character.
+<a href=#375 id=375 data-nosnippet>375</a></span><span class="kw">fn </span>is_word_byte(byte: u8) -&gt; bool {
+<a href=#376 id=376 data-nosnippet>376</a>    byte.is_ascii_alphanumeric() || byte == <span class="string">b'_'
+<a href=#377 id=377 data-nosnippet>377</a></span>}
+<a href=#378 id=378 data-nosnippet>378</a>
+<a href=#379 id=379 data-nosnippet>379</a><span class="attr">#[cfg(test)]
+<a href=#380 id=380 data-nosnippet>380</a>#[path = <span class="string">"angular_tests.rs"</span>]
+<a href=#381 id=381 data-nosnippet>381</a></span><span class="kw">mod </span>tests;
 </code></pre></div></section></main></body></html>

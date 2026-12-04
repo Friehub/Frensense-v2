@@ -98,7 +98,7 @@
 <a href=#98 id=98 data-nosnippet>98</a><span class="kw">fn </span>print_published_facts(facts: <span class="kw-2">&amp;</span>[LearnedFact]) {
 <a href=#99 id=99 data-nosnippet>99</a>    <span class="kw">for </span>f <span class="kw">in </span>facts {
 <a href=#100 id=100 data-nosnippet>100</a>        <span class="kw">let </span>call = format_entry_tag(<span class="kw-2">&amp;</span>f.entry);
-<a href=#101 id=101 data-nosnippet>101</a>        <span class="macro">eprintln!</span>(
+<a href=#101 id=101 data-nosnippet>101</a>        <span class="macro">crate::output::errln!</span>(
 <a href=#102 id=102 data-nosnippet>102</a>            <span class="string">"  [{}] {} &lt;- {}  (applies to {})"</span>,
 <a href=#103 id=103 data-nosnippet>103</a>            f.status,
 <a href=#104 id=104 data-nosnippet>104</a>            call,
@@ -143,7 +143,7 @@
 <a href=#143 id=143 data-nosnippet>143</a>    <span class="kw">let </span>(bytes, facts) = build_facts_bundle_with_trust(corpus_dir, trust)<span class="question-mark">?</span>;
 <a href=#144 id=144 data-nosnippet>144</a>
 <a href=#145 id=145 data-nosnippet>145</a>    <span class="kw">let </span>loaded = load_bundle(<span class="kw-2">&amp;</span>bytes)<span class="question-mark">?</span>;
-<a href=#146 id=146 data-nosnippet>146</a>    <span class="macro">eprintln!</span>(
+<a href=#146 id=146 data-nosnippet>146</a>    <span class="macro">crate::output::errln!</span>(
 <a href=#147 id=147 data-nosnippet>147</a>        <span class="string">"[facts] round-trip OK: {} learned facts in bundle ({} effective at this trust tier, {} sanitizer scopes)"</span>,
 <a href=#148 id=148 data-nosnippet>148</a>        loaded.learned_facts.len(),
 <a href=#149 id=149 data-nosnippet>149</a>        loaded.effective_learned_facts().len(),
@@ -154,7 +154,7 @@
 <a href=#154 id=154 data-nosnippet>154</a>
 <a href=#155 id=155 data-nosnippet>155</a>    std::fs::write(output_path, <span class="kw-2">&amp;</span>bytes)
 <a href=#156 id=156 data-nosnippet>156</a>        .map_err(|e| <span class="macro">format!</span>(<span class="string">"write {}: {e}"</span>, output_path.display()))<span class="question-mark">?</span>;
-<a href=#157 id=157 data-nosnippet>157</a>    <span class="macro">eprintln!</span>(
+<a href=#157 id=157 data-nosnippet>157</a>    <span class="macro">crate::output::errln!</span>(
 <a href=#158 id=158 data-nosnippet>158</a>        <span class="string">"Facts bundle written to {} ({} bytes)"</span>,
 <a href=#159 id=159 data-nosnippet>159</a>        output_path.display(),
 <a href=#160 id=160 data-nosnippet>160</a>        bytes.len()
