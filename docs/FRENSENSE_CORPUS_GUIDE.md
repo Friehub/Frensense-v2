@@ -123,7 +123,11 @@ export default function route(request: NextApiRequest, response: NextApiResponse
 }
 ```
 
-### 2.3 Lint, bundle, scan
+### 2.3 Lint, bundle, verify, scan
+
+`frensense bundle` takes the corpus and the output path as positionals or as
+`-c`/`--corpus` and `-o`/`--output`, and writes `frensense-corpus.frc` when no
+output is named.
 
 ```bash
 frensense lint mycorpus --strict
@@ -135,6 +139,9 @@ frensense bundle mycorpus my.frc
 # [facts] round-trip OK: 1 learned facts in bundle
 #   [provisional] policy:policy_resetPassword(resetPassword) <- ts_priv
 # Facts bundle written to my.frc (641 bytes)
+
+frensense bundle verify mycorpus my.frc
+# Bundle verified.
 
 frensense targets/ -b my.frc
 # [WARNING] Policy violation: resetPassword
@@ -168,12 +175,12 @@ frensense bundle info my.frc
 # ============================= Bundle Details =============================
 # Path:               my.frc
 # Magic:              FRC1
-# Format Version:     v7
+# Format Version:     v12
 # Payload Size:       641 bytes
 # BLAKE3 Checksum:    01735461baf1591f47f03793bcc5d06fc938ff1ea87118e5f6bbea512aedac93
 # Fact Vocabulary:    0x499427a8ed94e470
-# Requires Engine:    frensense >=0.8.0,<0.9.0
-# Built By Engine:    frensense 0.8.0-beta
+# Requires Engine:    frensense >=0.11.0,<0.12.0
+# Built By Engine:    frensense 0.11.0
 # Pattern Count:      1
 # Learned Facts:      1
 #   - Co-occurrence:  1
@@ -423,6 +430,11 @@ Other flags: `--classes <file>` (default: `bug_classes.json` next to or above
 the corpus), `--advisories <index.json>`, `--require-heldout`,
 `--dup-threshold <0..1>` (default `0.8`).
 
+`frensense bundle verify <corpus> <file.frc>` is the post-build counterpart: it
+reloads the written bundle through the consumer path and re-scans the corpus,
+with expectations from `<corpus>/expected.json` (`--strict` makes warnings fail
+too). Exit codes: `0` verified, `1` a case no longer holds, `2` a usage error.
+
 ### 7.1 What it checks
 
 | Codes | It refuses |
@@ -513,8 +525,10 @@ Do all of this before publishing a bundle.
 # 1. Metadata, layout, diversity, purpose, teachability.
 frensense lint mycorpus --strict
 
-# 2. Build and read what was published - every fact must be one you intended.
+# 2. Build, replay the written bundle, and read what was published - every fact
+#    must be one you intended.
 frensense bundle mycorpus my.frc
+frensense bundle verify mycorpus my.frc
 frensense bundle info my.frc
 
 # 3. A candidate vanished: baseline flags, candidates, and the gate's reason.
@@ -596,6 +610,7 @@ two lines are what a reviewer acts on.
 - [ ] Held-out pair present, same trigger and same enforcement helper, different shape.
 - [ ] `frensense lint mycorpus --strict` is clean.
 - [ ] `frensense bundle` publishes only facts you intended (check the statuses).
+- [ ] `frensense bundle verify mycorpus my.frc` passes (`--strict` if you ship with warnings treated as failures).
 - [ ] Held-out positive fires, held-out negative silent, clean project silent.
 - [ ] The finding text reads correctly, because that is what users see.
 

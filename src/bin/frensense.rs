@@ -363,9 +363,7 @@ fn print_bundle_help() {
         "  3. Run 'frensense bundle <corpus_dir> [output.frc]' to compile and replay-verify the facts."
     );
     println!("  4. Run 'frensense bundle info <output.frc>' to inspect the compiled bundle.");
-    println!(
-        "  5. Run 'frensense <path> --corpus-bundle <output.frc>' to scan using the learned bundle."
-    );
+    println!("  5. Run 'frensense <path> -b <output.frc>' to scan using the learned bundle.");
 }
 
 /// Parse arguments following the `bundle` subcommand: positionals fill the
