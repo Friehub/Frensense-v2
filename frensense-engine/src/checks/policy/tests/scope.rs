@@ -363,3 +363,82 @@ fn presence_only_policy_alarms_on_trigger_and_respects_package_scope() {
     );
     assert!(scan_neg.checker.is_empty());
 }
+
+#[test]
+fn package_scoped_policy_rejects_unrelated_local_same_name() {
+    use crate::scan;
+
+    let source = concat!(
+        "import jwt from 'jsonwebtoken';\n",
+        "function decode(value: string) { return value; }\n",
+        "function authenticate() { decode('not-jwt'); }\n",
+    );
+    let files = vec![(
+        "local_decode.ts".to_string(),
+        source.to_string(),
+        "ts".to_string(),
+    )];
+    let mut facts = FactTable::default();
+    facts.policy_facts.push((
+        PolicyFact {
+            rule: "policy_decode".into(),
+            when_call: "decode".into(),
+            require: vec![],
+            scope: PolicyScope::Function,
+            message: "JWT decode requires verification".into(),
+            severity: "critical".into(),
+            package: Some("jsonwebtoken".to_string()),
+        },
+        crate::checks::Provenance::Learned,
+    ));
+
+    let result = scan::scan(
+        &files,
+        &crate::analysis::taint::config::TaintConfig::default(),
+        &facts,
+    );
+    assert!(
+        result.checker.is_empty(),
+        "a local decode must not inherit jsonwebtoken policy semantics: {:?}",
+        result.checker
+    );
+}
+
+#[test]
+fn package_scoped_policy_rejects_other_receiver_with_same_method() {
+    use crate::scan;
+
+    let source = concat!(
+        "import { decode } from 'jsonwebtoken';\n",
+        "function authenticate(utils: any) { utils.decode('not-jwt'); }\n",
+    );
+    let files = vec![(
+        "other_receiver.ts".to_string(),
+        source.to_string(),
+        "ts".to_string(),
+    )];
+    let mut facts = FactTable::default();
+    facts.policy_facts.push((
+        PolicyFact {
+            rule: "policy_decode".into(),
+            when_call: "decode".into(),
+            require: vec![],
+            scope: PolicyScope::Function,
+            message: "JWT decode requires verification".into(),
+            severity: "critical".into(),
+            package: Some("jsonwebtoken".to_string()),
+        },
+        crate::checks::Provenance::Learned,
+    ));
+
+    let result = scan::scan(
+        &files,
+        &crate::analysis::taint::config::TaintConfig::default(),
+        &facts,
+    );
+    assert!(
+        result.checker.is_empty(),
+        "a different receiver must not inherit jsonwebtoken policy semantics: {:?}",
+        result.checker
+    );
+}

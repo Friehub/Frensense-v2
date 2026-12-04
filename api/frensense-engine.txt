@@ -46,7 +46,7 @@ pub frensense_engine::analysis::taint::engine::BackwardStats::unknown: usize
 pub frensense_engine::analysis::taint::engine::BackwardStats::vulnerable: usize
 pub struct frensense_engine::analysis::taint::engine::BackwardTaintEngine<'a>
 pub frensense_engine::analysis::taint::engine::BackwardTaintEngine::findings: alloc::vec::Vec<frensense_engine::analysis::taint::engine::SinkFinding>
-pub frensense_engine::analysis::taint::engine::BackwardTaintEngine::route_registration: core::option::Option<fn(&str, &dyn frensense_lang::spec::LanguageSpec, core::option::Option<&frensense_engine::analysis::taint::facts::FactTable>) -> bool>
+pub frensense_engine::analysis::taint::engine::BackwardTaintEngine::route_registration: core::option::Option<fn(&str, &str, &dyn frensense_lang::spec::LanguageSpec, core::option::Option<&frensense_engine::analysis::taint::facts::FactTable>) -> bool>
 impl<'a> frensense_engine::analysis::taint::engine::BackwardTaintEngine<'a>
 pub fn frensense_engine::analysis::taint::engine::BackwardTaintEngine<'a>::new(&'a frensense_engine::analysis::forward::ProgramSvfg<'a>, &'a frensense_engine::analysis::taint::config::TaintConfig) -> Self
 pub fn frensense_engine::analysis::taint::engine::BackwardTaintEngine<'a>::run(&mut self)
@@ -223,6 +223,11 @@ pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageSink::ro
 pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageSinkGlobalOnly
 pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageSinkGlobalOnly::call: alloc::string::String
 pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageSinkGlobalOnly::language: alloc::string::String
+pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageSinkScopedRole
+pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageSinkScopedRole::call: alloc::string::String
+pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageSinkScopedRole::language: alloc::string::String
+pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageSinkScopedRole::package: alloc::string::String
+pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageSinkScopedRole::role: alloc::string::String
 pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageSinkSlots
 pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageSinkSlots::binding_args_safe: bool
 pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageSinkSlots::call: alloc::string::String
@@ -296,6 +301,7 @@ pub frensense_engine::analysis::taint::facts::LearnedFactEntry::WeakPrimitiveRul
 impl frensense_engine::analysis::taint::facts::LearnedFactEntry
 pub fn frensense_engine::analysis::taint::facts::LearnedFactEntry::apply(&self, &mut frensense_engine::analysis::taint::facts::FactTable)
 pub fn frensense_engine::analysis::taint::facts::LearnedFactEntry::apply_with(&self, &mut frensense_engine::analysis::taint::facts::FactTable, frensense_engine::analysis::taint::facts::Provenance)
+impl frensense_engine::analysis::taint::facts::LearnedFactEntry
 pub fn frensense_engine::analysis::taint::facts::LearnedFactEntry::finding_identities(&self) -> alloc::vec::Vec<alloc::string::String>
 pub enum frensense_engine::analysis::taint::facts::PolicyRequirement
 pub frensense_engine::analysis::taint::facts::PolicyRequirement::BannedArgLiteral
@@ -452,6 +458,11 @@ pub fn frensense_engine::analysis::taint::facts::FactTable::sanitizer_classes(&s
 pub fn frensense_engine::analysis::taint::facts::FactTable::sanitizer_fact(&self, &str) -> core::option::Option<&frensense_engine::analysis::taint::facts::SanitizerFact>
 pub fn frensense_engine::analysis::taint::facts::FactTable::scope_sanitizer(&mut self, &str, core::option::Option<&str>, &[alloc::string::String]) -> bool
 impl frensense_engine::analysis::taint::facts::FactTable
+pub fn frensense_engine::analysis::taint::facts::FactTable::apply_sink_base_kinds<'a, I>(&mut self, I) -> usize where I: core::iter::traits::collect::IntoIterator<Item = (&'a str, core::option::Option<&'a str>, &'a [alloc::string::String])>
+impl frensense_engine::analysis::taint::facts::FactTable
+pub fn frensense_engine::analysis::taint::facts::FactTable::apply_sink_roles<'a, I>(&mut self, I) -> usize where I: core::iter::traits::collect::IntoIterator<Item = (&'a str, core::option::Option<&'a str>, frensense_lang::severity::SinkRole, core::option::Option<&'a str>)>
+pub fn frensense_engine::analysis::taint::facts::FactTable::qualify_sink_role(&mut self, &str, core::option::Option<&str>, frensense_lang::severity::SinkRole, core::option::Option<&str>) -> bool
+impl frensense_engine::analysis::taint::facts::FactTable
 pub fn frensense_engine::analysis::taint::facts::FactTable::from_config(&frensense_engine::analysis::taint::config::TaintConfig) -> Self
 pub fn frensense_engine::analysis::taint::facts::FactTable::get_grammar_role(&self, &str, &str) -> core::option::Option<frensense_lang::spec::NodeRole>
 pub fn frensense_engine::analysis::taint::facts::FactTable::has_grammar_feature(&self, &str, &str, frensense_engine::analysis::taint::facts::GrammarFeature) -> core::option::Option<bool>
@@ -465,6 +476,8 @@ pub fn frensense_engine::analysis::taint::facts::FactTable::source_patterns(&sel
 impl frensense_engine::analysis::taint::facts::FactTable
 pub fn frensense_engine::analysis::taint::facts::FactTable::is_sink_call_scoped(&self, &str, core::option::Option<&str>, core::option::Option<&str>, core::option::Option<&str>) -> bool
 pub fn frensense_engine::analysis::taint::facts::FactTable::sink_signature(&self, &str) -> core::option::Option<&frensense_engine::analysis::taint::facts::SinkSignature>
+impl frensense_engine::analysis::taint::facts::FactTable
+pub fn frensense_engine::analysis::taint::facts::FactTable::qualify_sink_base_kinds(&mut self, &str, core::option::Option<&str>, &[alloc::string::String]) -> bool
 pub struct frensense_engine::analysis::taint::facts::GuardBypassFact
 pub frensense_engine::analysis::taint::facts::GuardBypassFact::containment_callees: alloc::vec::Vec<alloc::string::String>
 pub frensense_engine::analysis::taint::facts::GuardBypassFact::credential_params: alloc::vec::Vec<alloc::string::String>
@@ -514,6 +527,8 @@ pub frensense_engine::analysis::taint::facts::PolicyFact::rule: alloc::string::S
 pub frensense_engine::analysis::taint::facts::PolicyFact::scope: frensense_engine::analysis::taint::facts::PolicyScope
 pub frensense_engine::analysis::taint::facts::PolicyFact::severity: alloc::string::String
 pub frensense_engine::analysis::taint::facts::PolicyFact::when_call: alloc::string::String
+impl frensense_engine::analysis::taint::facts::PolicyFact
+pub fn frensense_engine::analysis::taint::facts::PolicyFact::cwe(&self) -> core::option::Option<&'static str>
 pub struct frensense_engine::analysis::taint::facts::SanitizerFact
 pub frensense_engine::analysis::taint::facts::SanitizerFact::call: alloc::string::String
 pub frensense_engine::analysis::taint::facts::SanitizerFact::guard_style: bool
@@ -525,6 +540,7 @@ pub frensense_engine::analysis::taint::facts::SchemaPolicyFact::bound_keywords: 
 pub frensense_engine::analysis::taint::facts::SchemaPolicyFact::builders: alloc::vec::Vec<alloc::string::String>
 pub frensense_engine::analysis::taint::facts::SchemaPolicyFact::enforcers: alloc::vec::Vec<alloc::string::String>
 pub struct frensense_engine::analysis::taint::facts::SinkSignature
+pub frensense_engine::analysis::taint::facts::SinkSignature::base_kinds: alloc::vec::Vec<alloc::string::String>
 pub frensense_engine::analysis::taint::facts::SinkSignature::binding_args_safe: bool
 pub frensense_engine::analysis::taint::facts::SinkSignature::call: alloc::string::String
 pub frensense_engine::analysis::taint::facts::SinkSignature::dangerous_args: alloc::collections::btree::set::BTreeSet<usize>
@@ -558,6 +574,8 @@ pub const frensense_engine::analysis::taint::facts::ALLOWLIST_SANITIZER_KIND: &s
 pub const frensense_engine::analysis::taint::facts::DEFAULT_SANITIZER_KIND: &str
 pub const frensense_engine::analysis::taint::facts::FACT_VOCABULARY_FINGERPRINT: u64
 pub fn frensense_engine::analysis::taint::facts::apply_language_entries(&mut frensense_engine::analysis::taint::config::TaintConfig, &mut frensense_engine::analysis::taint::facts::FactTable, &[frensense_engine::analysis::taint::facts::LearnedFactEntry], &[&str])
+pub fn frensense_engine::analysis::taint::facts::distribute_fact_language(&frensense_engine::analysis::taint::facts::LearnedFactEntry) -> alloc::vec::Vec<frensense_engine::analysis::taint::facts::LearnedFactEntry>
+pub fn frensense_engine::analysis::taint::facts::entry_language(&frensense_engine::analysis::taint::facts::LearnedFactEntry) -> core::option::Option<&str>
 pub fn frensense_engine::analysis::taint::facts::fact_table_from_entries(&[frensense_engine::analysis::taint::facts::LearnedFactEntry]) -> frensense_engine::analysis::taint::facts::FactTable
 pub fn frensense_engine::analysis::taint::facts::fact_table_from_entries_with(&[frensense_engine::analysis::taint::facts::LearnedFactEntry], frensense_engine::analysis::taint::facts::Provenance) -> frensense_engine::analysis::taint::facts::FactTable
 pub fn frensense_engine::analysis::taint::facts::fact_vocabulary_fingerprint() -> u64
@@ -917,6 +935,8 @@ pub struct frensense_engine::ir::ssa::SSABuilder
 impl frensense_engine::ir::ssa::SSABuilder
 pub fn frensense_engine::ir::ssa::SSABuilder::build(self) -> frensense_engine::ir::function::FunctionIR
 pub fn frensense_engine::ir::ssa::SSABuilder::new(frensense_engine::ir::function::FunctionIR) -> Self
+pub const frensense_engine::ir::JSX_PROPS_BASE_KIND: &str
+pub const frensense_engine::ir::TEMPLATE_SINK_CALL: &str
 pub mod frensense_engine::scan
 pub struct frensense_engine::scan::FileReport
 pub frensense_engine::scan::FileReport::error: core::option::Option<alloc::string::String>
@@ -961,6 +981,7 @@ pub fn frensense_engine::scan::PreparedProgram::fmt(&self, &mut core::fmt::Forma
 pub struct frensense_engine::scan::ProgramBuilder<'a>
 impl<'a> frensense_engine::scan::ProgramBuilder<'a>
 pub fn frensense_engine::scan::ProgramBuilder<'a>::add_file(&mut self, &str, &'a str, &str, core::option::Option<&frensense_engine::analysis::taint::facts::FactTable>) -> frensense_engine::scan::FileReport
+pub fn frensense_engine::scan::ProgramBuilder<'a>::add_file_with_companion(&mut self, &str, &'a str, &str, core::option::Option<&frensense_engine::analysis::taint::facts::FactTable>, core::option::Option<(&str, &[frensense_lang::spec::TemplateBinding])>) -> frensense_engine::scan::FileReport
 pub fn frensense_engine::scan::ProgramBuilder<'a>::finish(self) -> frensense_engine::scan::PreparedProgram
 pub fn frensense_engine::scan::ProgramBuilder<'a>::new() -> Self
 pub struct frensense_engine::scan::ScanResult

@@ -306,17 +306,27 @@ impl Engine {
             }
             // A policy's reporting tier and lifecycle ride in the bundle's
             // `policy_meta` table (v8+), not in the engine's `PolicyFact`: the
-            // runner stamps the tier the consumer's advisory path reads.
-            if let Some(loaded) = &loaded_bundle {
-                for c in &mut part.checker {
-                    if let Some(tier) = loaded.policy_tier(&c.rule) {
-                        c.params.push(("policy_tier", tier.to_string()));
-                    }
+            // runner stamps the tier the consumer's advisory path reads. The
+            // embedded default pack declares its tiers the same way, so it is
+            // consulted too - otherwise a pack policy fell back to the
+            // hardcoded two-entry match and every new policy was `Stable`
+            // whatever it declared (#243). A consumer bundle wins where both
+            // declare the same rule.
+            let tier_of = |rule: &str| -> Option<String> {
+                loaded_bundle
+                    .as_ref()
+                    .and_then(|b| b.policy_tier(rule))
+                    .or_else(|| frensense_bundler::format::default_pack().policy_tier(rule))
+                    .map(str::to_string)
+            };
+            for c in &mut part.checker {
+                if let Some(tier) = tier_of(&c.rule) {
+                    c.params.push(("policy_tier", tier));
                 }
-                for loc in &mut part.located_checker {
-                    if let Some(tier) = loaded.policy_tier(&loc.finding.rule) {
-                        loc.finding.params.push(("policy_tier", tier.to_string()));
-                    }
+            }
+            for loc in &mut part.located_checker {
+                if let Some(tier) = tier_of(&loc.finding.rule) {
+                    loc.finding.params.push(("policy_tier", tier));
                 }
             }
             result.findings.extend(part.findings);
@@ -489,12 +499,17 @@ impl Engine {
         }
 
         let (surviving, hidden, below_confidence, below_severity) =
-            crate::policy::apply_with_profile_and_hygiene_counted(
+            crate::policy::apply_with_profile_modes_counted(
                 advisories,
                 self.min_confidence,
-                self.severity_filter,
+                crate::policy::SeverityFloors {
+                    security: self.severity_filter,
+                    hygiene: self.hygiene_severity_filter,
+                    policy: self.policy_severity_filter,
+                },
                 self.profile,
                 self.enable_hygiene,
+                self.enable_policy,
             );
         // User rule control, applied after the reporting floor so it can
         // drop one noisy rule without dropping the bundle (or the scan).
@@ -751,7 +766,7 @@ fn advisory_from_checker(
     // Prose precedence: pattern-authored observation > fact message > lang template.
     // If the fact message was a generic policy fallback ("Policy violation: `call`"),
     // prefer the specific pattern observation when available.
-    let observation = if !c.message.is_empty() {
+    let mut observation = if !c.message.is_empty() {
         let clean = sanitize_corpus_provenance(&c.message);
         if (clean.starts_with("Policy violation: `") || clean.starts_with("Policy violation:"))
             && pattern.and_then(|p| p.observation.as_ref()).is_some()
@@ -770,6 +785,20 @@ fn advisory_from_checker(
     } else {
         sanitize_corpus_provenance(&observation)
     };
+    // A policy finding's authored message says why the class matters; the
+    // finding's parameters say which call fired and which requirement it
+    // failed (`set_cookie` without `secure`). The generic observation already
+    // renders that (`policy_violation_detail`); an authored or pattern message
+    // does not, so it is appended here (#243).
+    if let Some(detail) = frensense_lang::severity::policy_violation_detail(&c.params)
+        && observation != detail
+    {
+        observation = if observation.is_empty() {
+            detail
+        } else {
+            format!("{observation} {detail}")
+        };
+    }
     // A policy fact may declare its tier (community/custom bundles are
     // capped at Hygiene at load time). Empty tier falls back to the rule
     // registry, the pre-tier behaviour.
@@ -781,7 +810,11 @@ fn advisory_from_checker(
         .unwrap_or_else(|| frensense_lang::severity::checker_rule_tier(&c.rule));
     let mut advisory = Advisory::bare(title, severity, file_id, path, observation)
         .with_tier(tier)
-        .with_confidence(1.0)
+        .with_confidence(match c.provenance {
+            frensense_engine::analysis::taint::facts::Provenance::Spec => 0.95,
+            frensense_engine::analysis::taint::facts::Provenance::Authored => 0.90,
+            frensense_engine::analysis::taint::facts::Provenance::Learned => 0.75,
+        })
         .with_line(line)
         .with_column(column)
         .with_content(c.function.clone())
@@ -789,18 +822,53 @@ fn advisory_from_checker(
         .with_impact(impact)
         .with_improvement(improvement)
         .with_tags(["checker", &c.rule, tag]);
+    let finding_kind = c
+        .params
+        .iter()
+        .find(|(key, _)| *key == "finding_kind")
+        .map(|(_, value)| value.as_str());
+    let is_policy = c.rule.starts_with("policy_")
+        || c.rule.starts_with("policy.")
+        || finding_kind == Some("policy");
+    if is_policy {
+        if !advisory.tags.iter().any(|tag| tag == "policy") {
+            advisory.tags.push("policy".to_string());
+        }
+        // `policy` is also every built-in checker card's family tag (a weak
+        // hash is a policy-shaped statement about the code, not a repository
+        // policy), so the report's policy mode cannot select on it: that hid
+        // every checker finding from an ordinary scan. This marker means "a
+        // policy fact concluded this" and is what `--policy` selects on.
+        advisory.tags.push("policy_finding".to_string());
+    }
+    advisory.tags.push(format!(
+        "provenance:{}",
+        match c.provenance {
+            frensense_engine::analysis::taint::facts::Provenance::Spec => "spec",
+            frensense_engine::analysis::taint::facts::Provenance::Authored => "authored",
+            frensense_engine::analysis::taint::facts::Provenance::Learned => "learned",
+        }
+    ));
     if let Some(p) = pattern {
         apply_bundle_pattern(&mut advisory, p);
     }
-    // Built-in classification tag: the rule registry's CWE, unless the
-    // bundle overlay already stamped one (corpus-authored id wins).
+    // Built-in classification tag: the finding's own CWE first, then the rule
+    // registry's, unless the bundle overlay already stamped one
+    // (corpus-authored id wins). A policy resolves its CWE at check time from
+    // the rule card its rule id belongs to (#243), so the tag names the class
+    // the fact concluded rather than one looked up again here.
     let card = frensense_lang::rule_card::checker_card(&c.rule);
-    if !advisory.tags.iter().any(|t| t.starts_with("CWE-"))
-        && let Some(card) = card
-    {
-        advisory
-            .tags
-            .extend(card.cwe.iter().map(|w| (*w).to_string()));
+    if !advisory.tags.iter().any(|t| t.starts_with("CWE-")) {
+        match c.params.iter().find(|(key, _)| *key == "cwe") {
+            Some((_, cwe)) => advisory.tags.push(cwe.clone()),
+            None => {
+                if let Some(card) = card {
+                    advisory
+                        .tags
+                        .extend(card.cwe.iter().map(|w| (*w).to_string()));
+                }
+            }
+        }
     }
     // Rules with a card but no language-registry entry fall back to the
     // generic "Policy violation: <id>" prose; the card replaces it with
@@ -1085,370 +1153,12 @@ mod shape_dedup_tests {
 }
 
 #[cfg(test)]
-mod checker_observation_tests {
-    use crate::engine::Engine;
-
-    fn scan_temp(name: &str, file: &str, source: &str) -> Vec<crate::Advisory> {
-        let dir = std::env::temp_dir().join(format!("frensense-obs-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).expect("mkdir");
-        std::fs::write(dir.join(file), source).expect("write");
-        Engine::new().run(&dir.join(file)).expect("scan")
-    }
-
-    /// The origin step carries its location into the advisory, so SARIF's
-    /// first codeFlow step is a real region rather than `location: null`.
-    #[test]
-    fn taint_steps_locate_the_origin() {
-        let advisories = scan_temp(
-            "origin",
-            "app.py",
-            "import os\nfrom flask import request\n\ndef run():\n    os.system(request.args['c'])\n",
-        );
-        let a = advisories
-            .iter()
-            .find(|a| a.rule_id.starts_with("taint."))
-            .expect("taint finding");
-        let (desc, location) = a.taint_steps.first().expect("origin step");
-        assert!(desc.starts_with("source:"), "{desc}");
-        assert!(location.is_some(), "origin step has no location: {desc}");
-    }
-
-    #[test]
-    fn bare_weak_hash_renders_lang_observation() {
-        let advisories = scan_temp(
-            "bare",
-            "app.py",
-            "import hashlib\n\ndef digest(data):\n    return hashlib.md5(data).hexdigest()\n",
-        );
-        assert_eq!(advisories.len(), 1, "{advisories:?}");
-        assert_eq!(
-            advisories[0].observation,
-            "Weak hash function `md5`, not acceptable for passwords or security-sensitive \
-             digests (use bcrypt/argon2/scrypt or SHA-256+)"
-        );
-        assert_eq!(advisories[0].title, "Weak hash function");
-        assert_eq!(advisories[0].rule_id, "check.weak-hash");
-        assert_eq!(
-            advisories[0].tags,
-            ["checker", "weak_hash", "policy", "CWE-328"]
-        );
-    }
-
-    #[test]
-    fn selector_weak_hash_renders_selected_primitive() {
-        let advisories = scan_temp(
-            "selector",
-            "app.ts",
-            "import { createHash } from \"crypto\";\n\n\
-             export function hashPassword(pw: string) {\n  \
-             return createHash(\"md5\").update(pw).digest(\"hex\");\n}\n",
-        );
-        let finding = advisories
-            .iter()
-            .find(|a| a.tags.iter().any(|t| t == "weak_hash"))
-            .expect("weak_hash finding");
-        assert_eq!(
-            finding.observation,
-            "Weak hash primitive 'md5' selected by `createHash`, not acceptable \
-             for passwords or security-sensitive digests (use bcrypt/argon2/scrypt \
-             or SHA-256+)"
-        );
-    }
-
-    #[test]
-    fn credential_kdf_renders_lang_observation() {
-        let advisories = scan_temp(
-            "kdf",
-            "app.ts",
-            "export function storePassword (clearTextPassword: string) {\n  \
-             return security.hash(clearTextPassword)\n}\n",
-        );
-        let finding = advisories
-            .iter()
-            .find(|a| a.tags.iter().any(|t| t == "credential_kdf_policy"))
-            .expect("credential_kdf_policy finding");
-        assert_eq!(
-            finding.observation,
-            "Credential `hash` call receives a plaintext password, password storage \
-             must use a memory-hard KDF (bcrypt/argon2/scrypt), not a fast digest \
-             wrapper."
-        );
-    }
-
-    #[test]
-    fn taint_finding_carries_stable_rule_id_cwe_and_card_advice() {
-        let advisories = scan_temp(
-            "taint-card",
-            "app.py",
-            "import os\nfrom flask import request\n\ndef run():\n    os.system(request.args['c'])\n",
-        );
-        let a = advisories
-            .iter()
-            .find(|a| a.rule_id.starts_with("taint."))
-            .expect("taint finding");
-        assert_eq!(a.rule_id, "taint.command-injection");
-        assert_eq!(a.cwe(), ["CWE-78"]);
-        assert!(a.title.starts_with("OS command injection: "), "{}", a.title);
-        assert!(
-            a.improvement.contains("without a shell"),
-            "{}",
-            a.improvement
-        );
-        assert!(
-            !a.rule_id.contains(' ') && !a.rule_id.contains('`'),
-            "rule id must not contain finding text: {}",
-            a.rule_id
-        );
-    }
-}
+#[path = "runner/checker_observation_tests.rs"]
+mod checker_observation_tests;
 
 #[cfg(test)]
-mod bundle_pattern_tests {
-    //! Phase 2.3: bundle patterns join to findings through
-    //! `BundlePattern::rules` and overlay the consumer advisory path.
-
-    use super::{advisory_from_checker, apply_bundle_pattern};
-    use crate::Severity;
-    use crate::engine::Engine;
-    use frensense_bundler::format::{BundlePattern, BundlePayload, write_bundle};
-    use frensense_engine::analysis::taint::facts::Provenance;
-    use frensense_engine::checks::CheckerFinding;
-
-    fn checker(rule: &str, message: &str) -> CheckerFinding {
-        CheckerFinding {
-            function: "handler".to_string(),
-            rule: rule.to_string(),
-            message: message.to_string(),
-            params: vec![],
-            span: None,
-            severity: String::new(),
-            provenance: Provenance::Spec,
-        }
-    }
-
-    fn checker_with(rule: &str, message: &str, severity: &str) -> CheckerFinding {
-        CheckerFinding {
-            severity: severity.to_string(),
-            ..checker(rule, message)
-        }
-    }
-
-    fn pattern(rules: &[&str]) -> BundlePattern {
-        BundlePattern {
-            id: "family-a".to_string(),
-            observation: Some("family observation".to_string()),
-            impact: Some("family impact".to_string()),
-            improvement: Some("family fix".to_string()),
-            cwe: Some("CWE-79".to_string()),
-            cvss: Some(7.5),
-            owasp: Some("A03:2021".to_string()),
-            severity: Some("Critical".to_string()),
-            rules: rules.iter().map(|r| r.to_string()).collect(),
-        }
-    }
-
-    fn pattern_map(rules: &[&str]) -> rustc_hash::FxHashMap<String, BundlePattern> {
-        let mut map = rustc_hash::FxHashMap::default();
-        for r in rules {
-            map.insert(r.to_string(), pattern(rules));
-        }
-        map
-    }
-
-    #[test]
-    fn fact_severity_outranks_the_rule_registry() {
-        let registry = advisory_from_checker(
-            &checker("weak_hash", ""),
-            "src/app.ts",
-            3,
-            1,
-            Engine::next_file_id(0),
-            &rustc_hash::FxHashMap::default(),
-        );
-        assert_eq!(registry.severity, Severity::Warning, "registry baseline");
-
-        // Promotion: the fact concluded this finding is critical.
-        let promoted = advisory_from_checker(
-            &checker_with("weak_hash", "", "critical"),
-            "src/app.ts",
-            3,
-            1,
-            Engine::next_file_id(0),
-            &rustc_hash::FxHashMap::default(),
-        );
-        assert_eq!(promoted.severity, Severity::Critical);
-
-        // Demotion: the fact says low; `low` is part of the six-label
-        // vocabulary now, not an unparsed label that silently keeps warning.
-        let demoted = advisory_from_checker(
-            &checker_with("weak_hash", "", "low"),
-            "src/app.ts",
-            3,
-            1,
-            Engine::next_file_id(0),
-            &rustc_hash::FxHashMap::default(),
-        );
-        assert_eq!(demoted.severity, Severity::Info);
-    }
-
-    /// A bundle pattern is the last word on severity: it overrides both the
-    /// registry and the fact.
-    #[test]
-    fn pattern_severity_overlays_the_fact_severity() {
-        let advisories = advisory_from_checker(
-            &checker_with("policy_custom_rule", "", "low"),
-            "src/app.ts",
-            3,
-            1,
-            Engine::next_file_id(0),
-            &pattern_map(&["policy_custom_rule"]),
-        );
-        assert_eq!(advisories.severity, Severity::Critical);
-    }
-
-    #[test]
-    fn bundle_pattern_uses_the_shared_six_label_vocabulary() {
-        let mut advisory = advisory_from_checker(
-            &checker("policy_custom_rule", ""),
-            "src/app.ts",
-            3,
-            1,
-            Engine::next_file_id(0),
-            &rustc_hash::FxHashMap::default(),
-        );
-        let mut p = pattern(&[]);
-        p.severity = Some("high".to_string());
-        apply_bundle_pattern(&mut advisory, &p);
-        assert_eq!(advisory.severity, Severity::Warning);
-        p.severity = Some("low".to_string());
-        apply_bundle_pattern(&mut advisory, &p);
-        assert_eq!(advisory.severity, Severity::Info);
-    }
-
-    #[test]
-    fn pattern_overlays_registry_when_rules_match() {
-        let advisories = super::advisory_from_checker(
-            &checker("policy_custom_rule", ""),
-            "src/app.ts",
-            3,
-            1,
-            Engine::next_file_id(0),
-            &pattern_map(&["policy_custom_rule"]),
-        );
-        assert_eq!(advisories.severity, Severity::Critical);
-        assert_eq!(advisories.observation, "family observation");
-        assert_eq!(advisories.impact, "family impact");
-        assert_eq!(advisories.improvement, "family fix");
-        assert_eq!(
-            advisories.tags,
-            [
-                "checker",
-                "policy_custom_rule",
-                "policy",
-                "CWE-79",
-                "CVSS:7.5",
-                "A03:2021"
-            ]
-        );
-    }
-
-    #[test]
-    fn fact_prose_wins_over_pattern_observation() {
-        let advisories = advisory_from_checker(
-            &checker("policy_custom_rule", "fact-authored prose"),
-            "src/app.ts",
-            3,
-            1,
-            Engine::next_file_id(0),
-            &pattern_map(&["policy_custom_rule"]),
-        );
-        assert_eq!(advisories.observation, "fact-authored prose");
-        assert_eq!(
-            advisories.severity,
-            Severity::Critical,
-            "severity overlay is independent of prose precedence"
-        );
-    }
-
-    #[test]
-    fn unknown_pattern_severity_keeps_registry_tier() {
-        let mut p = pattern(&["policy_custom_rule"]);
-        p.severity = Some("Bogus".to_string());
-        let mut advisories = advisory_from_checker(
-            &checker("policy_custom_rule", ""),
-            "src/app.ts",
-            3,
-            1,
-            Engine::next_file_id(0),
-            &rustc_hash::FxHashMap::default(),
-        );
-        let registry_tier = advisories.severity;
-        apply_bundle_pattern(&mut advisories, &p);
-        assert_eq!(advisories.severity, registry_tier);
-    }
-
-    #[test]
-    fn unmatched_rule_keeps_registry_behavior() {
-        let advisories = advisory_from_checker(
-            &checker("policy_custom_rule", ""),
-            "src/app.ts",
-            3,
-            1,
-            Engine::next_file_id(0),
-            &pattern_map(&["some_other_rule"]),
-        );
-        assert_eq!(advisories.severity, Severity::Warning);
-        assert!(
-            !advisories.tags.iter().any(|t| t.starts_with("CWE-")),
-            "no pattern overlay without a rules match: {:?}",
-            advisories.tags
-        );
-    }
-
-    /// End-to-end: a loaded bundle's pattern reaches a real scan through
-    /// the load -> index -> advisory path.
-    #[test]
-    fn bundle_loaded_pattern_reaches_scan_advisories() {
-        let payload = BundlePayload::new(
-            vec![pattern(&["weak_hash"])],
-            vec![],
-            vec![],
-            vec![],
-            vec![],
-            vec![],
-            vec![],
-            vec![],
-        );
-        let bytes: &'static [u8] = Box::leak(
-            write_bundle(&payload, 1)
-                .expect("bundle writes")
-                .into_boxed_slice(),
-        );
-
-        let dir =
-            std::env::temp_dir().join(format!("frensense-bundle-pattern-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).expect("mkdir");
-        let source =
-            "import hashlib\n\ndef digest(data):\n    return hashlib.md5(data).hexdigest()\n";
-        std::fs::write(dir.join("app.py"), source).expect("write");
-        let mut engine = Engine::new();
-        engine.set_corpus_bundle(bytes);
-        let advisories = engine.run(&dir.join("app.py")).expect("scan");
-        let finding = advisories
-            .iter()
-            .find(|a| a.tags.iter().any(|t| t == "weak_hash"))
-            .expect("weak_hash finding");
-        assert_eq!(finding.severity, Severity::Critical, "{finding:?}");
-        assert_eq!(finding.observation, "family observation", "{finding:?}");
-        assert!(
-            finding.tags.iter().any(|t| t == "CWE-79"),
-            "{:?}",
-            finding.tags
-        );
-    }
-}
+#[path = "runner/bundle_pattern_tests.rs"]
+mod bundle_pattern_tests;
 
 #[cfg(test)]
 mod skipped_language_tests {

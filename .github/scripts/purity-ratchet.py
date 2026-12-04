@@ -144,6 +144,19 @@ def next_item(lines: list[str], attr_idx: int) -> tuple[int, str]:
     return len(lines), ""
 
 
+def module_dir(f: Path) -> Path:
+    """Directory a file module's own submodules live in.
+
+    A `foo/mod.rs` keeps them beside it; a `foo.rs` keeps them in `foo/`, which
+    is where `mod bar;` inside a split module resolves. Without this, a test
+    module in `facts/tests.rs` was looked for in `facts/` and the whole test
+    tree under `facts/tests/` counted as production debt.
+    """
+    if f.name in ("mod.rs", "lib.rs", "main.rs"):
+        return f.parent
+    return f.parent / f.stem
+
+
 def resolve_mod_file(base: Path, name: str):
     for candidate in (base / f"{name}.rs", base / name / "mod.rs"):
         if candidate.is_file():
@@ -164,7 +177,7 @@ def collect_excluded(files: list[Path]) -> set[Path]:
             _, item = next_item(lines, i)
             m = MOD_FILE.search(item)
             if m:
-                target = resolve_mod_file(f.parent, m.group(1))
+                target = resolve_mod_file(module_dir(f), m.group(1))
                 if target:
                     queue.append(target)
     while queue:
@@ -173,7 +186,7 @@ def collect_excluded(files: list[Path]) -> set[Path]:
             continue
         excluded.add(f)
         for m in MOD_FILE.finditer(f.read_text(encoding="utf-8")):
-            target = resolve_mod_file(f.parent, m.group(1))
+            target = resolve_mod_file(module_dir(f), m.group(1))
             if target and target not in excluded:
                 queue.append(target)
     return excluded

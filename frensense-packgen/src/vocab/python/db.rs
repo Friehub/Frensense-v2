@@ -9,7 +9,9 @@
 /// Database sink signatures: (call, dangerous-arg-slots, binding_args_safe).
 /// `binding_safe: true` means the args are bound and not directly
 /// injectable.
-pub(crate) static PY_SINK_SIGNATURES: &[(&str, &[usize], bool)] = &[
+use crate::vocab::SinkSignatureTable;
+
+pub(crate) static PY_SINK_SIGNATURES: SinkSignatureTable = &[
     // ── DB-API / sqlite3 / psycopg / mysql-connector: execute(sql, params) ──
     ("execute", &[0], true),
     ("executemany", &[0], true), // executemany(sql, seq_of_params)

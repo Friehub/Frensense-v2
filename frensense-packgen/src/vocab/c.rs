@@ -9,6 +9,7 @@
 use super::call_last_segment;
 use super::LanguageVocab;
 use crate::role_map::{PropagatorRule, SanitizerKind};
+use crate::vocab::SinkSignatureTable;
 
 pub(super) static C_SINK_NAMES: &[(&str, crate::role_map::SinkLabel)] = &[
     // Code Execution
@@ -49,7 +50,7 @@ pub(super) static C_SINK_NAMES: &[(&str, crate::role_map::SinkLabel)] = &[
     ("tmpnam", crate::role_map::SinkLabel::PathTraversal),
 ];
 
-pub(super) static C_SINK_SIGNATURES: &[(&str, &[usize], bool)] = &[
+pub(super) static C_SINK_SIGNATURES: SinkSignatureTable = &[
     // (call, dangerous slots, binding slots safe)
     // sprintf/vsprintf(dst, fmt, ...), printf(fmt, ...),
     // snprintf(dst, n, fmt, ...), sscanf(input, fmt, ...).

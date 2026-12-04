@@ -10,6 +10,35 @@ Built-in vocabulary tables live in `frensense-packgen`; the `.frc` envelope
 lives in `frensense-bundler`. Their changes appear here only when they alter
 what this crate does.
 
+## [0.11.0]
+
+### Changed
+
+- **Large fact, graph, and test modules are split by responsibility.**
+  Learned-fact wire types, identity extraction, and table application now live
+  separately; module-path resolution and call-graph construction are isolated
+  from their graph data types. The oversized taint and package-origin test
+  files are grouped by behavior. These were ratchet hotspots, and the changes
+  preserve finding behavior, serialized variant order, and public paths.
+- **Large learned-fact tables install without repeated linear dedup scans.**
+  Bundle policy/check candidates previously searched all already-installed
+  facts for every insert, and sanitizer qualification walked every installed
+  sanitizer for each fact; language-scoped sink roles were likewise searched
+  for every sink slot. Indexed batch insertion and keyed scope/role lookup keep
+  bundle application proportional to facts and scopes while preserving
+  provenance precedence and sanitizer isolation. Across both bundle and
+  engine-side changes, the 1,230-case OWASP Python run with 5,000 learned
+  facts fell from 389s to 207.5s (about 47% faster) with identical scan
+  results.
+- **Package-qualified policy triggers now reject ambiguous bare call origins.**
+  A policy carrying `package: Some(...)` requires the trigger call to be
+  resolved through the file's import table or an exact qualified package
+  prefix. This prevents an unrelated local call that merely shares a learned
+  bare method name from firing a framework policy. Learned policy/check facts
+  also identify themselves in result parameters so consumer reporting can
+  separate policy output from security and health output.
+
+
 ## [0.10.0]
 
 ### Breaking

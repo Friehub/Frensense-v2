@@ -53,6 +53,7 @@ mod variants;
 
 /// How a case is expected to behave.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Expectation {
     Alerts,
     Quiet,
@@ -77,6 +78,7 @@ impl Expectation {
 
 /// One replayed case: a source that must (or must not) alert under the bundle.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct Case {
     /// `family:positive`, `family:negative`, `family:variant:renamed-vars`,
     /// `family:variant:other-package`, or `<file>` for a held-out file.
@@ -122,6 +124,7 @@ impl Case {
 
 /// A coded diagnostic. `warning` = informational unless `--strict`.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct Diagnostic {
     pub code: &'static str,
     pub message: String,
@@ -130,6 +133,7 @@ pub struct Diagnostic {
 
 /// Verification options.
 #[derive(Debug, Clone, Default)]
+#[non_exhaustive]
 pub struct Options {
     /// Treat warnings as failures.
     pub strict: bool,
@@ -261,6 +265,39 @@ pub fn verify(corpus: &Path, bundle: &Path, options: &Options) -> Result<Report,
     }
 
     // Held-out variants: the only cases the corpus never learned from.
+    replay_heldout(corpus, &loaded, &recorded, &mut report, &mut names);
+
+    // Stale expectations: a recorded case this corpus no longer produces.
+    for key in recorded.keys() {
+        if !names.contains(key) {
+            report.diagnostics.push(Diagnostic {
+                code: "V003",
+                message: format!(
+                    "expected.json records `{key}`, which this corpus no longer produces"
+                ),
+                warning: true,
+            });
+        }
+    }
+
+    report.passed = report
+        .cases
+        .iter()
+        .filter(|c| c.failure().is_none())
+        .count();
+    report.failed = report.cases.len() - report.passed;
+    Ok(report)
+}
+
+/// Replay the held-out files: the only cases the corpus never learned from, so
+/// they are the only honest test of what the bundle actually taught.
+fn replay_heldout(
+    corpus: &Path,
+    loaded: &LoadedBundle,
+    recorded: &BTreeMap<String, Expectation>,
+    report: &mut Report,
+    names: &mut Vec<String>,
+) {
     for file in heldout_files(corpus) {
         let Some(name) = file.file_name().and_then(|n| n.to_str()) else {
             continue;
@@ -303,41 +340,13 @@ pub fn verify(corpus: &Path, bundle: &Path, options: &Options) -> Result<Report,
         };
         let result = frensense_engine::scan::scan_prepared(&vp, &config, &facts);
         let alerts = crate::extract::alerts(&result);
-        push_case(
-            &mut report,
-            &recorded,
-            &mut names,
-            name.to_string(),
-            claims,
-            alerts,
-        );
+        push_case(report, &recorded, names, name.to_string(), claims, alerts);
     }
-
-    // Stale expectations: a recorded case this corpus no longer produces.
-    for key in recorded.keys() {
-        if !names.contains(key) {
-            report.diagnostics.push(Diagnostic {
-                code: "V003",
-                message: format!(
-                    "expected.json records `{key}`, which this corpus no longer produces"
-                ),
-                warning: true,
-            });
-        }
-    }
-
-    report.passed = report
-        .cases
-        .iter()
-        .filter(|c| c.failure().is_none())
-        .count();
-    report.failed = report.cases.len() - report.passed;
-    Ok(report)
 }
 
 /// Human-readable verification report.
 pub(super) fn print_report(report: &Report, strict: bool) {
-    println!(
+    crate::output::outln!(
         "Verified {} case(s) against {} effective bundle fact(s): {} passed, {} failed",
         report.cases.len(),
         report.effective_facts,
@@ -345,10 +354,10 @@ pub(super) fn print_report(report: &Report, strict: bool) {
         report.failed
     );
     for failure in report.failures() {
-        println!("  FAIL {failure}");
+        crate::output::outln!("  FAIL {failure}");
     }
     for d in &report.diagnostics {
-        println!(
+        crate::output::outln!(
             "  {} {}: {}",
             if d.warning && !strict { "warn" } else { "fail" },
             d.code,
@@ -356,9 +365,9 @@ pub(super) fn print_report(report: &Report, strict: bool) {
         );
     }
     if report.ok() && !(strict && report.warnings() > 0) {
-        println!("Bundle verified.");
+        crate::output::outln!("Bundle verified.");
     } else {
-        println!("Bundle verification failed.");
+        crate::output::outln!("Bundle verification failed.");
     }
 }
 
@@ -380,21 +389,21 @@ pub fn cli(args: &[String]) -> i32 {
     for arg in args {
         match arg.as_str() {
             "-h" | "--help" => {
-                println!("{USAGE}");
+                crate::output::outln!("{USAGE}");
                 return 0;
             }
             "--strict" => strict = true,
             other if other.starts_with('-') => {
-                eprintln!("Error: unknown flag: {other}");
-                eprintln!("{USAGE}");
+                crate::output::errln!("Error: unknown flag: {other}");
+                crate::output::errln!("{USAGE}");
                 return 2;
             }
             other => positionals.push(other),
         }
     }
     if positionals.len() != 2 {
-        eprintln!("Error: verification needs a corpus and a bundle");
-        eprintln!("{USAGE}");
+        crate::output::errln!("Error: verification needs a corpus and a bundle");
+        crate::output::errln!("{USAGE}");
         return 2;
     }
     let corpus = PathBuf::from(positionals[0]);
@@ -413,7 +422,7 @@ pub fn cli(args: &[String]) -> i32 {
             }
         }
         Err(e) => {
-            eprintln!("Verification error: {e}");
+            crate::output::errln!("Verification error: {e}");
             1
         }
     }

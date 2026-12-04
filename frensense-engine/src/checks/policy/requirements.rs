@@ -98,39 +98,146 @@ pub(super) fn requirement_holds(
             }
         }
         PolicyRequirement::RequireNamedArgLiteral { name, values } => {
-            let Some(idx) = arg_names.iter().position(|n| n.eq_ignore_ascii_case(name)) else {
+            match named_arg_literal(name, args, arg_names, ir, val_info) {
                 // The caller never set the flag: the violation the policy
                 // exists to catch.
-                return false;
-            };
-            match args
-                .get(idx)
-                .and_then(|a| extract_literal_string(a, ir, val_info))
-            {
-                // A provable literal must be one of the required values.
-                Some(s) => values.iter().any(|v| v.eq_ignore_ascii_case(&s)),
+                None => false,
                 // Unresolvable value: literal-only proof, so not a
                 // violation. This is the conservative direction - it can
                 // miss `secure=flag`, never invent it.
-                None => true,
+                Some(None) => true,
+                // A provable literal must be one of the required values.
+                Some(Some(s)) => values.iter().any(|v| v.eq_ignore_ascii_case(&s)),
             }
         }
         PolicyRequirement::BannedNamedArgLiteral { name, values } => {
-            let Some(idx) = arg_names.iter().position(|n| n.eq_ignore_ascii_case(name)) else {
+            match named_arg_literal(name, args, arg_names, ir, val_info) {
                 // The caller never set the flag: absent is NOT a violation.
-                return true;
-            };
-            match args
-                .get(idx)
-                .and_then(|a| extract_literal_string(a, ir, val_info))
-            {
+                // An unresolvable value is not proof of one either.
+                None | Some(None) => true,
                 // A provable literal must NOT match any of the banned values.
-                Some(s) => !values.iter().any(|v| v.eq_ignore_ascii_case(&s)),
-                // Unresolvable value: literal-only proof, conservative.
-                None => true,
+                Some(Some(s)) => !values.iter().any(|v| v.eq_ignore_ascii_case(&s)),
             }
         }
     }
+}
+
+/// Push the evidence for one unmet requirement as structured parameters.
+///
+/// The engine records *what* failed - a requirement kind, the argument, the
+/// offending literal, the values the policy expects - and
+/// `frensense_lang::severity::policy_violation_detail` renders the sentence.
+/// A policy finding used to carry only `finding_kind=policy`, so a report
+/// said a rule fired without saying which call or argument it reacted to
+/// (#243); composing that prose here would put wording back in the engine,
+/// which is exactly the debt `purity-ratchet.py` exists to stop.
+///
+/// One record per unmet requirement: `policy_unmet` opens it, and
+/// `policy_arg` / `policy_value` / `policy_expected` belong to the record
+/// that precedes them, so the consumer groups them in order. The requirements
+/// were already evaluated by [`requirement_holds`]; one that holds never
+/// reaches here.
+pub(super) fn requirement_evidence(
+    req: &PolicyRequirement,
+    ir: &FunctionIR,
+    args: &[Operand],
+    arg_names: &[String],
+    val_info: &crate::analysis::value::ValueInfo,
+    out: &mut Vec<(&'static str, String)>,
+) {
+    match req {
+        PolicyRequirement::RequireNamedArgLiteral { name, values } => {
+            let expected = values.join(",");
+            match named_arg_literal(name, args, arg_names, ir, val_info) {
+                Some(Some(v)) => evidence(out, "named_arg_value", name.clone(), Some(v), expected),
+                Some(None) => evidence(out, "named_arg_unprovable", name.clone(), None, expected),
+                None => evidence(out, "named_arg_missing", name.clone(), None, expected),
+            }
+        }
+        PolicyRequirement::BannedNamedArgLiteral { name, values } => {
+            let found = match named_arg_literal(name, args, arg_names, ir, val_info) {
+                Some(Some(v)) => Some(v),
+                _ => None,
+            };
+            evidence(
+                out,
+                "banned_arg_value",
+                name.clone(),
+                found,
+                values.join(","),
+            );
+        }
+        PolicyRequirement::GuardCall { call } => {
+            evidence(out, "guard_call", call.clone(), None, String::new());
+        }
+        PolicyRequirement::RequireCall { any_of } => {
+            evidence(out, "require_call", any_of.join(","), None, String::new());
+        }
+        PolicyRequirement::NotCall { call } => {
+            evidence(out, "not_call", call.clone(), None, String::new());
+        }
+        PolicyRequirement::RangeCheck { ops } => {
+            evidence(out, "range_check", ops.join(" "), None, String::new());
+        }
+        PolicyRequirement::BannedArgLiteral { slot, values } => evidence(
+            out,
+            "banned_arg_literal",
+            (slot + 1).to_string(),
+            None,
+            values.join(","),
+        ),
+        PolicyRequirement::RequiredArgLiteral { slot, values } => evidence(
+            out,
+            "required_arg_literal",
+            (slot + 1).to_string(),
+            None,
+            values.join(","),
+        ),
+        PolicyRequirement::RequireArgKey { keys, .. } => {
+            evidence(out, "arg_key", String::new(), None, keys.join(","));
+        }
+    }
+}
+
+/// Append one evidence record to `out`.
+fn evidence(
+    out: &mut Vec<(&'static str, String)>,
+    kind: &'static str,
+    arg: String,
+    value: Option<String>,
+    expected: String,
+) {
+    out.push(("policy_unmet", kind.to_string()));
+    out.push(("policy_arg", arg));
+    if let Some(value) = value {
+        out.push(("policy_value", value));
+    }
+    if !expected.is_empty() {
+        out.push(("policy_expected", expected));
+    }
+}
+
+/// The literal value of the keyword argument `name`.
+///
+/// Outer `None` = the caller never sets the argument; `Some(None)` = present
+/// with a value the engine cannot resolve to a literal. Both
+/// [`requirement_holds`] and [`requirement_evidence`] read the argument
+/// through here so the verdict and the evidence can never disagree about
+/// whether the flag was set.
+fn named_arg_literal(
+    name: &str,
+    args: &[Operand],
+    arg_names: &[String],
+    ir: &FunctionIR,
+    val_info: &crate::analysis::value::ValueInfo,
+) -> Option<Option<String>> {
+    let idx = arg_names
+        .iter()
+        .position(|n| n.eq_ignore_ascii_case(name))?;
+    Some(
+        args.get(idx)
+            .and_then(|a| extract_literal_string(a, ir, val_info)),
+    )
 }
 
 /// True when the function's own definition carries a decorator/attribute

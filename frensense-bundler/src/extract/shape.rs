@@ -2,7 +2,7 @@
 // Copyright (c) 2024-2026 Friehub
 // Use in proprietary products without GPL obligations needs a separate license: https://friehub.cloud/licensing
 
-//! Shape fingerprints, shape cells, and the diversity quota.
+//! Shape fingerprints and independent evidence cells.
 //!
 //! A corpus family is one *shape cell*: one defect mechanism, in one class,
 //! in one language, written with one call structure. Two families that differ
@@ -16,8 +16,6 @@
 //! and erases everything that carries no teaching signal - local identifiers,
 //! literals, comments, whitespace. It is deliberately language-agnostic so all
 //! corpus languages share one rule.
-
-use rustc_hash::FxHashMap;
 
 use super::family::Family;
 use super::trial_cache;
@@ -101,29 +99,11 @@ const DECLARATIONS: &[&str] = &[
     "impl",
 ];
 
-/// How many families may share one shape cell before the extras stop voting.
-/// Three keeps a second witness available (the `confirmed` rule needs two
-/// distinct cells, not three copies of one) without letting a generated wave
-/// fill a cell.
-pub(super) const MAX_PER_CELL: usize = 3;
-
-/// How many shape cells one `(class, language)` pair may contribute. A class
-/// is taught once per language by a handful of shapes; beyond that the
-/// families are variants of a mechanism already covered.
-pub(super) const MAX_PER_CLASS_LANGUAGE: usize = 16;
-
-/// One family's diversity coordinates.
+/// One family's independent evidence identity.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Cell {
-    /// Hashed `(class, language, shape)` identity: equal ids are the same
-    /// witness for every fact the family votes on.
+    /// Hashed `(class, language, shape)` identity.
     pub(super) id: String,
-    /// Declared `class:` (`bug_classes.json` id), when the family has one.
-    pub(super) class: Option<String>,
-    /// Language name derived from the variant extensions.
-    pub(super) language: Option<String>,
-    /// The hashed call/control-flow shape shared by equivalent families.
-    pub(super) shape: String,
 }
 
 /// Normalize source text to its teaching shape.
@@ -263,72 +243,7 @@ pub(super) fn family_cell(f: &Family) -> Cell {
         language.as_deref().unwrap_or(""),
         shape
     ));
-    Cell {
-        id,
-        class,
-        language,
-        shape,
-    }
-}
-
-/// Families that exceed the quota, with the reason.
-///
-/// Allocation is deterministic: families are considered in id order, so the
-/// same corpus always keeps the same witnesses and bundle bytes never depend
-/// on directory iteration order. An over-quota family is not a bad family -
-/// it is a duplicate witness, and it stops voting (it can still be prepared
-/// and baselined, so its separation evidence stays in the report).
-#[must_use]
-pub(super) fn quota_exclusions(families: &[Family], cells: &[Cell]) -> FxHashMap<String, String> {
-    let mut order: Vec<usize> = (0..families.len().min(cells.len())).collect();
-    order.sort_by(|a, b| {
-        let left = families.get(*a);
-        let right = families.get(*b);
-        left.map(|f| &f.id).cmp(&right.map(|f| &f.id))
-    });
-
-    let mut per_cell: FxHashMap<&str, usize> = FxHashMap::default();
-    let mut per_class: FxHashMap<(String, String), usize> = FxHashMap::default();
-    let mut excluded: FxHashMap<String, String> = FxHashMap::default();
-
-    for idx in order {
-        let (Some(family), Some(cell)) = (families.get(idx), cells.get(idx)) else {
-            continue;
-        };
-        let class = cell.class.clone().unwrap_or_default();
-        let language = cell.language.clone().unwrap_or_default();
-
-        let cell_count = per_cell.entry(cell.id.as_str()).or_insert(0);
-        if *cell_count >= MAX_PER_CELL {
-            let short: String = cell.id.chars().take(8).collect();
-            excluded.insert(
-                family.id.clone(),
-                format!(
-                    "shape cell {short} already has {} families (cap {MAX_PER_CELL})",
-                    *cell_count
-                ),
-            );
-            continue;
-        }
-
-        if !class.is_empty() {
-            let key = (class.clone(), language.clone());
-            let class_count = per_class.entry(key).or_insert(0);
-            if *class_count >= MAX_PER_CLASS_LANGUAGE {
-                excluded.insert(
-                    family.id.clone(),
-                    format!(
-                        "class `{class}` in `{language}` already has {} families (cap {MAX_PER_CLASS_LANGUAGE})",
-                        *class_count
-                    ),
-                );
-                continue;
-            }
-            *class_count += 1;
-        }
-        *cell_count += 1;
-    }
-    excluded
+    Cell { id }
 }
 
 #[cfg(test)]
@@ -383,18 +298,5 @@ mod tests {
             family_cell(&a).id,
             family_cell(&family("c", "inj.command", src_pos, src_neg)).id
         );
-    }
-
-    #[test]
-    fn quota_keeps_the_first_witnesses_and_drops_the_copies() {
-        let src_pos = "function run(req) { return exec(req.query.cmd); }";
-        let src_neg = "function run(req) { return exec(escape(req.query.cmd)); }";
-        let families: Vec<Family> = (0..MAX_PER_CELL + 2)
-            .map(|n| family(&format!("f{n}"), "inj.command", src_pos, src_neg))
-            .collect();
-        let cells: Vec<Cell> = families.iter().map(family_cell).collect();
-        let excluded = quota_exclusions(&families, &cells);
-        assert_eq!(excluded.len(), 2);
-        assert!(excluded.contains_key(&format!("f{}", MAX_PER_CELL)));
     }
 }

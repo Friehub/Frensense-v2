@@ -7,6 +7,7 @@ use crate::engine::files::UnsupportedSourceFile;
 use crate::explain::{ExplainRecord, slot_label};
 use crate::policy::{Coverage, Exclusions};
 
+mod banner;
 pub mod exclusions;
 use crate::reporter::Reporter;
 use crate::{Advisory, FrensenseError, Result};
@@ -79,18 +80,10 @@ pub fn print_scan_banner(
     language_filter: Option<&str>,
     output_path: Option<&std::path::Path>,
 ) {
-    println!("Frensense Security Scanner v{}", crate::FRENSENSE_VERSION);
-    println!("Target:        {}", input_path.display());
-    if let Some(bundle) = bundle_path {
-        println!("Rule Bundle:   {}", bundle.display());
-    }
-    if let Some(lang) = language_filter {
-        println!("Language:      {}", lang);
-    }
-    if let Some(out) = output_path {
-        println!("Report Output: {}", out.display());
-    }
-    println!();
+    print!(
+        "{}",
+        banner::scan_banner(input_path, bundle_path, language_filter, output_path)
+    );
 }
 
 /// Overall outcome of the scan.

@@ -158,7 +158,12 @@ pub fn parse(text: &str) -> Result<Vec<DeclaredFact>, String> {
                     preserves_taint: true,
                 }
             }
-            _ => unreachable!("kind checked above"),
+            other => {
+                return Err(format!(
+                    "line {line_no}: unknown kind `{other}` \
+                     (sink, source, sanitizer, propagator)"
+                ));
+            }
         };
         if matches!(kind.as_str(), "sink" | "sanitizer") && class.is_none() {
             return Err(format!(

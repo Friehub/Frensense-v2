@@ -31,12 +31,52 @@ pub(crate) fn upsert_by_provenance<T>(
     same_key: impl Fn(&T, &T) -> bool,
 ) {
     if let Some(existing) = items.iter_mut().find(|(e, _)| same_key(e, &fact)) {
-        if provenance > existing.1 {
+        if provenance_supersedes(provenance, existing.1) {
             *existing = (fact, provenance);
         }
     } else {
         items.push((fact, provenance));
     }
+}
+
+pub(crate) fn upsert_by_provenance_indexed<T>(
+    items: &mut Vec<(T, Provenance)>,
+    indices: &mut rustc_hash::FxHashMap<(String, String), usize>,
+    key: (String, String),
+    fact: T,
+    provenance: Provenance,
+) {
+    if let Some(index) = indices.get(&key).copied() {
+        let supersedes = items
+            .get(index)
+            .is_some_and(|(_, existing)| provenance_supersedes(provenance, *existing));
+        if supersedes && let Some(slot) = items.get_mut(index) {
+            *slot = (fact, provenance);
+        }
+    } else {
+        indices.insert(key, items.len());
+        items.push((fact, provenance));
+    }
+}
+
+pub(crate) fn merge_by_provenance_indexed<T>(
+    items: &mut Vec<(T, Provenance)>,
+    incoming: &[(T, Provenance)],
+    key: impl Fn(&T) -> (String, String),
+) where
+    T: Clone,
+{
+    let mut indices = rustc_hash::FxHashMap::default();
+    for (index, (fact, _)) in items.iter().enumerate() {
+        indices.entry(key(fact)).or_insert(index);
+    }
+    for (fact, provenance) in incoming {
+        upsert_by_provenance_indexed(items, &mut indices, key(fact), fact.clone(), *provenance);
+    }
+}
+
+fn provenance_supersedes(candidate: Provenance, current: Provenance) -> bool {
+    candidate > current
 }
 
 /// Where the knowledge behind a fact or finding came from. Stored

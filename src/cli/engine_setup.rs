@@ -18,6 +18,9 @@ pub fn configure_engine(engine: &mut Engine, options: &CliOptions) {
     engine.set_severity_filter(options.severity_filter);
     engine.set_profile(options.profile);
     engine.set_enable_hygiene(options.enable_hygiene);
+    engine.set_enable_policy(options.enable_policy);
+    engine.set_hygiene_severity_filter(options.hygiene_severity_filter());
+    engine.set_policy_severity_filter(options.policy_severity_filter());
     engine.set_max_complexity(options.max_complexity);
     engine.set_explain(options.explain);
     engine.set_show_suppressed(options.show_suppressed);

@@ -84,6 +84,7 @@ pub fn entry_language(e: &LearnedFactEntry) -> Option<&str> {
         LearnedFactEntry::LanguageSink { language, .. }
         | LearnedFactEntry::LanguageSinkGlobalOnly { language, .. }
         | LearnedFactEntry::LanguageSinkSlots { language, .. }
+        | LearnedFactEntry::LanguageSinkScopedRole { language, .. }
         | LearnedFactEntry::LanguageIdorSink { language, .. }
         | LearnedFactEntry::LanguageSource { language, .. }
         | LearnedFactEntry::LanguageSanitizer { language, .. }

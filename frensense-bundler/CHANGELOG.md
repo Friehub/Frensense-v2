@@ -11,6 +11,66 @@ its replay gate, the corpus `lint` checks, and the embedded default-pack asset.
 in *this* file, so a format change - not the root changelog - is what records
 artifact compatibility.
 
+## [0.11.0]
+
+### Format
+
+- **`BUNDLE_VERSION` is now 12.** The fact vocabulary gained the trailing
+  `LanguageSinkScopedRole` variant (`language_sink_scoped_role`), which fixes
+  package-scoped sink rows installing as `Other`: a scoped row has no universal
+  `LanguageSink` twin to inherit a role from, so `mongoose.findOneAndUpdate`
+  and its siblings reported without their class and no role-gated sanitizer
+  could reach them. The variant is appended, so the payload layout is
+  unchanged and v4-v11 bundles still decode through the same readers; the
+  envelope moves because an older binary cannot decode the new variant.
+
+### Changed
+
+- **Corpus trigger declarations now use the same `[frensense]` block parser as lint and metadata.**
+  `check-call` was previously discovered in any leading comment, even though
+  lint and advisory extraction required the marked block; it is now read only
+  from that block, and the lint key list comes from the same schema. Standalone
+  `check-call` comments no longer silently teach a trigger. The shared
+  30-line metadata-header limit now governs extraction and lint, with boundary
+  coverage.
+- **Bundle trust filtering and side-table joins are indexed once per evaluation.**
+  Effective-fact loading previously rescanned sanitizer scopes and policy
+  lifecycle rows for each fact, then rescanned facts and argument scopes for
+  each sanitizer scope. This quadratic join is now built from keyed indexes,
+  retaining first-row collision behavior while avoiding repeated full-table
+  scans. Alongside indexed engine installation, the full 1,230-case OWASP
+  run with the 5,000-fact bundle dropped from 389s to 207.5s (about 47%
+  faster) with unchanged results.
+- Learning evidence is now capped per distinct candidate fact instead of per
+  class/language family group. Independent candidate facts from the same
+  language can all be proposed, while each fact still requires bounded,
+  shape-diverse evidence; a saturated fact no longer suppresses other facts
+  taught by the same family.
+- Replay now indexes candidate calls to prepared families, and the joint
+  sink/sanitizer pass indexes rejected candidates by their voters. Gate trials
+  no longer walk every family for every named-call candidate or repeatedly
+  rebuild its already-published fact context.
+
+- The replay pipeline, versioned payload definitions/decoder, and FRC
+  header/envelope I/O are split into focused modules behind their existing
+  facades. Exported paths, replay ordering, and bundle bytes are unchanged.
+- Guard-bypass and schema-policy proposal discovery now live in their own
+  module. Positive and negative IR lowering is shared across proposal lanes
+  instead of independently lowering the same corpus variants; schema builder
+  and enforcer discovery now use one common method filter. Proposal ordering
+  and emitted candidates are unchanged.
+- Trigger-policy proposals, argument-literal policies, and source inference
+  have been moved out of the proposal coordinator into focused modules. The
+  two policy paths now share negative-variant guard evidence evaluation.
+- Taint delta proposals (sanitizers, declared sources/propagators, and unknown
+  sinks) now form their own pass, leaving `propose_with_trace` to coordinate
+  the domain-specific proposal lanes and their trace output.
+- The corpus lint implementation is split into focused modules for corpus
+  discovery, metadata validation, similarity, diversity, replay verdicts, and
+  output. Existing `lint::...` public paths remain available; lint behavior is
+  unchanged.
+
+
 ## [0.10.0]
 
 ### Breaking

@@ -4,6 +4,7 @@
 use super::tests::{codes, corpus, full_family, good_block, lint, put, NEG_CODE, POS_CODE};
 use super::*;
 use std::fs;
+use std::path::PathBuf;
 
 fn index(d: &tempfile::TempDir, body: &str) -> PathBuf {
     let p = d.path().join("advisories.json");

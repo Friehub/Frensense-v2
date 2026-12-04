@@ -9,6 +9,8 @@
 //!   spec/bundle table construction.
 //! * [`engine`], `BackwardTaintEngine`: sink-rooted backward traversal.
 
+#[cfg(test)]
+mod c_taint_tests;
 pub mod config;
 pub mod engine;
 pub mod facts;

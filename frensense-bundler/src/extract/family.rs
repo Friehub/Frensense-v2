@@ -6,6 +6,7 @@ use frensense_engine::analysis::taint::facts::LearnedFactEntry;
 use rustc_hash::FxHashMap;
 use std::path::Path;
 
+use super::corpus_block::{parse_corpus_block, CorpusField, CORPUS_METADATA_HEADER_LINES};
 pub use super::metadata::FamilyMetadata;
 
 /// A published learned fact with its provenance.
@@ -157,7 +158,7 @@ pub fn group_families(corpus_dir: &Path) -> Result<Vec<Family>, String> {
         // `html` dropped every family of them.
         let Some(ext) = registry_ext(&path).map(str::to_string) else {
             let bare = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-            eprintln!(
+            crate::output::errln!(
                 "[facts] skip {}: extension `.{bare}` has no language spec",
                 path.display()
             );
@@ -172,7 +173,7 @@ pub fn group_families(corpus_dir: &Path) -> Result<Vec<Family>, String> {
             // A file the corpus walker found but the family naming cannot
             // place: it is not compensation for anything, and silently
             // dropping it made a mistyped variant look like a passing one.
-            eprintln!(
+            crate::output::errln!(
                 "[facts] skip {}: not a <family>_positive/_negative variant",
                 path.display()
             );
@@ -184,39 +185,28 @@ pub fn group_families(corpus_dir: &Path) -> Result<Vec<Family>, String> {
         // proof of generalization. The `_heldout_` infix marks them
         // (e.g. `<family>_heldout_positive.c`).
         if family.ends_with("_heldout") {
-            eprintln!(
+            crate::output::errln!(
                 "[facts] skip {}: held-out verification variant (never learned from)",
                 path.display()
             );
             continue;
         }
         let source = std::fs::read_to_string(&path).unwrap_or_default();
-        // Declared check trigger: `// check-call: <name>` inside the
-        // `[frensense]` metadata block of a positive variant. The comment
-        // prefix follows the language: `#` for Python/shell-family files,
-        // `//` everywhere else, so every supported language can declare a
-        // trigger in its own comment syntax.
-        let comment_prefix: &[&str] = if ext == "py" || ext == "pyi" || ext == "pyw" {
-            &["# check-call:", "// check-call:"]
-        } else {
-            &["// check-call:", "# check-call:"]
-        };
+        let (block, _) = parse_corpus_block(&source, &ext, CORPUS_METADATA_HEADER_LINES);
         // Advisory metadata: parsed from every variant's head (positives
         // are the ones that carry the block); later records for the same
         // family overwrite earlier ones, so a positive's block wins.
-        let metadata = FamilyMetadata::parse(&source, &ext, 30);
+        let metadata = block
+            .as_ref()
+            .map(FamilyMetadata::from_block)
+            .unwrap_or_default();
         let declared_check_call = if variant == "positive" {
-            source
-                .lines()
-                .take(30)
-                .find_map(|l| {
-                    let t = l.trim();
-                    comment_prefix
-                        .iter()
-                        .find_map(|p| t.strip_prefix(p))
-                        .map(|s| s.trim().to_string())
-                        .filter(|s| !s.is_empty())
-                })
+            block
+                .as_ref()
+                .and_then(|block| block.get_field(CorpusField::CheckCall))
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(str::to_string)
                 // An author may name the identity instead of the call:
                 // `expect: policy_<call>` declares the rule, and the rule
                 // name carries the trigger.
@@ -260,7 +250,7 @@ pub fn group_families(corpus_dir: &Path) -> Result<Vec<Family>, String> {
     let mut mixed_files: FxHashMap<&str, Vec<String>> =
         mixed.keys().map(|s| (*s, Vec::new())).collect();
     for stem in mixed.keys() {
-        eprintln!(
+        crate::output::errln!(
             "[facts] WARNING: family stem '{stem}' mixes languages; splitting into \
              per-language sub-families so votes never cross language boundaries"
         );
@@ -307,7 +297,7 @@ pub fn group_families(corpus_dir: &Path) -> Result<Vec<Family>, String> {
             .get(stem)
             .map(|v| v.join(", "))
             .unwrap_or_default();
-        eprintln!("[facts]   stem '{stem}' files: {files}");
+        crate::output::errln!("[facts]   stem '{stem}' files: {files}");
     }
 
     let mut out: Vec<Family> = families.into_values().collect();

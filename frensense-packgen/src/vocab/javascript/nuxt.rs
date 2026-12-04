@@ -8,22 +8,30 @@
 //! - `h3`: server event handlers, redirects, header injections, request extractors
 //! - `ofetch`: HTTP client `$fetch` SSRF sink
 //! - `nuxt`: data fetching hooks (`useFetch`, `useAsyncData`) and navigation (`navigateTo`)
+use crate::vocab::PackageSinkTable;
 
 use crate::role_map::SinkLabel;
 
 /// Package-scoped sinks for Nuxt, Nitro, h3, and ofetch (`call`, `package`, `label`).
-pub(super) static NUXT_PACKAGE_SCOPED_SINKS: &[(&str, &str, SinkLabel)] = &[
-    // h3 server sinks
-    ("sendRedirect", "h3", SinkLabel::OpenRedirect),
-    ("setResponseHeader", "h3", SinkLabel::HeaderInjection),
-    ("appendResponseHeader", "h3", SinkLabel::HeaderInjection),
-    // ofetch client sink
-    ("$fetch", "ofetch", SinkLabel::Ssrf),
-    // Nuxt 3 composables
-    ("$fetch", "nuxt", SinkLabel::Ssrf),
-    ("useFetch", "nuxt", SinkLabel::Ssrf),
-    ("useAsyncData", "nuxt", SinkLabel::Ssrf),
-    ("navigateTo", "nuxt", SinkLabel::OpenRedirect),
+pub(super) static NUXT_PACKAGE_SCOPED_SINKS: PackageSinkTable = &[
+    ("sendRedirect", "h3", SinkLabel::OpenRedirect, &[0]),
+    (
+        "setResponseHeader",
+        "h3",
+        SinkLabel::HeaderInjection,
+        &[1, 2],
+    ),
+    (
+        "appendResponseHeader",
+        "h3",
+        SinkLabel::HeaderInjection,
+        &[1, 2],
+    ),
+    ("$fetch", "ofetch", SinkLabel::Ssrf, &[0]),
+    ("$fetch", "nuxt", SinkLabel::Ssrf, &[0]),
+    ("useFetch", "nuxt", SinkLabel::Ssrf, &[0]),
+    ("useAsyncData", "nuxt", SinkLabel::Ssrf, &[0]),
+    ("navigateTo", "nuxt", SinkLabel::OpenRedirect, &[0]),
 ];
 
 /// Source patterns for h3 / Nitro request extractors and Nuxt event context.

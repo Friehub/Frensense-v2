@@ -104,8 +104,7 @@ mod tests {
     /// `bind:innerHTML` is the same property assignment as `innerHTML=`.
     #[test]
     fn svelte_bound_inner_html_reaches_a_dom_source() {
-        let src =
-            "<script lang=\"ts\">\n  const raw = window.location.search\n</script>\n<div bind:innerHTML={raw}></div>\n";
+        let src = "<script lang=\"ts\">\n  const raw = window.location.search\n</script>\n<div bind:innerHTML={raw}></div>\n";
         assert!(alerts("a.svelte", src, "svelte") > 0);
     }
 

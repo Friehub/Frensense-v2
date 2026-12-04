@@ -42,7 +42,8 @@ use std::borrow::Cow;
 
 use super::family::{JsDialect, JsFamily};
 use super::sfc::{
-    blank_outside, braced_end, comment_ranges, complement, frontmatter_span, in_ranges,
+    blank_outside, braced_attr_value, comment_ranges, complement, frontmatter_span, in_ranges,
+    is_word_byte, AttrValue,
 };
 
 /// The directive that renders its expression as raw HTML.
@@ -102,27 +103,19 @@ fn set_html_writes(
             i = marker_end;
             continue;
         }
-        let Some(equals) = skip_spaces(bytes, marker_end) else {
-            break;
-        };
-        if bytes.get(equals) != Some(&b'=') {
-            i = marker_end;
-            continue;
+        match braced_attr_value(bytes, marker_end) {
+            AttrValue::NotAnAssignment => {
+                i = marker_end;
+                continue;
+            }
+            AttrValue::Truncated => break,
+            AttrValue::Braced(span, next) => {
+                if let Some(span) = span {
+                    writes.push(span);
+                }
+                i = next;
+            }
         }
-        let Some(open) = skip_spaces(bytes, equals + 1) else {
-            break;
-        };
-        if bytes.get(open) != Some(&b'{') {
-            i = marker_end;
-            continue;
-        }
-        let Some(close) = braced_end(bytes, open) else {
-            break;
-        };
-        if let Some((start, end)) = trimmed_span(bytes, open + 1, close) {
-            writes.push((start, end));
-        }
-        i = close + 1;
     }
     writes
 }
@@ -130,26 +123,6 @@ fn set_html_writes(
 /// Whether the token at `pos` continues a preceding word.
 fn pos_is_word(bytes: &[u8], pos: usize) -> bool {
     pos > 0 && bytes.get(pos - 1).copied().is_some_and(is_word_byte)
-}
-
-/// Whether `byte` can continue a directive/property name.
-fn is_word_byte(byte: u8) -> bool {
-    byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b':' | b'.')
-}
-
-/// First non-space index at or after `from`.
-fn skip_spaces(bytes: &[u8], from: usize) -> Option<usize> {
-    let rest = bytes.get(from..)?;
-    let offset = rest.iter().position(|b| !b.is_ascii_whitespace())?;
-    Some(from + offset)
-}
-
-/// The non-whitespace span between `start` and `end`, if any.
-fn trimmed_span(bytes: &[u8], start: usize, end: usize) -> Option<(usize, usize)> {
-    let raw = bytes.get(start..end).unwrap_or_default();
-    let first = raw.iter().position(|b| !b.is_ascii_whitespace())?;
-    let last = raw.iter().rposition(|b| !b.is_ascii_whitespace())? + 1;
-    (first < last).then_some((start + first, start + last))
 }
 
 #[cfg(test)]

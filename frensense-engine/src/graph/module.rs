@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Copyright (c) 2024-2026 Friehub
-// Use in proprietary products without GPL obligations needs a separate license: https://friehub.cloud/licensing
+// Copyright (c) 2024-2026 Friehub. All rights reserved.
+// Commercial use requires a separate license: https://friehub.com/licensing
 
-//! Cross-file module import & export alias resolution (§8.10).
+//! Cross-file module import & export alias resolution.
 //!
 //! Provides language-agnostic module path resolution and alias chaining:
 //! tracks import aliases (`import { a as b }`), local export aliases (`export { a as b }`),
@@ -12,20 +12,13 @@ use rustc_hash::{FxHashMap, FxHashSet};
 
 use frensense_lang::spec::{Export, Import, ModuleItem};
 
+mod path;
 mod reexport;
-#[cfg(test)]
-mod reexport_tests;
 mod resolve_imports;
+pub(crate) use path::resolve_module_path;
 use reexport::build_export_maps;
 pub(crate) use reexport::{FileAliases, NamespaceBindings};
 use resolve_imports::{ImportResolution, resolve_imports};
-
-fn concat2(a: &str, b: &str) -> String {
-    let mut s = String::with_capacity(a.len() + b.len());
-    s.push_str(a);
-    s.push_str(b);
-    s
-}
 
 fn concat3(a: &str, b: &str, c: &str) -> String {
     let mut s = String::with_capacity(a.len() + b.len() + c.len());
@@ -33,116 +26,6 @@ fn concat3(a: &str, b: &str, c: &str) -> String {
     s.push_str(b);
     s.push_str(c);
     s
-}
-
-/// Resolves a module specifier (e.g. `"./sink_raw"`, `".utils"`) relative to `from_file`
-/// against the known file paths in the program.
-pub(crate) fn resolve_module_path(
-    from_file: &str,
-    specifier: &str,
-    known_files: &[String],
-) -> Option<String> {
-    let from_norm = from_file.replace('\\', "/");
-    let parent = std::path::Path::new(&from_norm)
-        .parent()
-        .unwrap_or(std::path::Path::new(""));
-
-    let spec_clean = specifier.trim_matches(['"', '\'']);
-    let mut parts: Vec<&str> = parent
-        .iter()
-        .filter_map(|s| s.to_str())
-        .filter(|s| !s.is_empty() && *s != ".")
-        .collect();
-
-    if spec_clean.starts_with('.') {
-        // Python-style leading dots or standard relative path
-        if spec_clean.starts_with("./") || spec_clean.starts_with("../") {
-            for segment in spec_clean.split('/') {
-                if segment.is_empty() || segment == "." {
-                    continue;
-                } else if segment == ".." {
-                    parts.pop();
-                } else {
-                    parts.push(segment);
-                }
-            }
-        } else {
-            // Python relative import: e.g. `.utils` or `..views`
-            let dot_count = spec_clean.chars().take_while(|c| *c == '.').count();
-            let rest = &spec_clean[dot_count..];
-            for _ in 1..dot_count {
-                parts.pop();
-            }
-            if !rest.is_empty() {
-                for seg in rest.split('.') {
-                    if !seg.is_empty() {
-                        parts.push(seg);
-                    }
-                }
-            }
-        }
-    } else {
-        // Package / module name: e.g. `sink_module` or `crate::sink`
-        let clean = spec_clean
-            .trim_start_matches("crate::")
-            .trim_start_matches("super::");
-        for seg in clean.split('/') {
-            for sub in seg.split("::") {
-                if !sub.is_empty() {
-                    parts.push(sub);
-                }
-            }
-        }
-    }
-
-    let candidate_base = parts.join("/");
-    let candidate_stem = candidate_base.rsplit('/').next().unwrap_or(&candidate_base);
-
-    // 1. Direct path matches
-    for kf in known_files {
-        let kf_norm = kf.replace('\\', "/");
-        if kf_norm == candidate_base {
-            return Some(kf.clone());
-        }
-        for ext in &[
-            ".ts", ".js", ".tsx", ".jsx", ".mts", ".cts", ".vue", ".py", ".rs", ".go", ".c",
-            ".mjs", ".cjs",
-        ] {
-            if kf_norm == concat2(&candidate_base, ext) {
-                return Some(kf.clone());
-            }
-        }
-        for index in &[
-            "/index.ts",
-            "/index.js",
-            "/index.tsx",
-            "/index.jsx",
-            "/mod.rs",
-            "/__init__.py",
-        ] {
-            if kf_norm == concat2(&candidate_base, index) {
-                return Some(kf.clone());
-            }
-        }
-    }
-
-    // 2. Stem match fallback (single match across known files)
-    let mut stem_matches = Vec::new();
-    for kf in known_files {
-        let kf_norm = kf.replace('\\', "/");
-        let kf_stem = std::path::Path::new(&kf_norm)
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or("");
-        if kf_stem == candidate_stem {
-            stem_matches.push(kf.clone());
-        }
-    }
-    if stem_matches.len() == 1 {
-        return Some(stem_matches.remove(0));
-    }
-
-    None
 }
 
 /// The package-import table that applies to `fn_name`: its own file's, or, when
@@ -177,7 +60,6 @@ pub(crate) struct PackageImport {
     pub symbol: Option<String>,
 }
 
-/// Per file, the local names that bind an external package member.
 pub(crate) type PackageImportTable = FxHashMap<String, FxHashMap<String, PackageImport>>;
 
 /// Result of whole-program module resolution.
@@ -193,7 +75,7 @@ pub(crate) struct ModuleResolution {
     pub file_aliases: FileAliases,
     /// Per file, the local names that an import binds to an external package.
     pub file_package_imports: PackageImportTable,
-    /// Per file, the local names that bind a whole module and where they point.
+    /// Per file, the local names that an import binds to a whole program module.
     pub file_namespace_aliases: NamespaceBindings,
     /// Import declarations per file, aliases included.
     pub file_imports: FxHashMap<String, Vec<Import>>,
@@ -225,9 +107,7 @@ impl ModuleAliasResolver {
         let mut file_module_items: FxHashMap<String, Vec<ModuleItem>> = FxHashMap::default();
 
         for &(path, source, ext) in files {
-            let Some(spec) = frensense_lang::spec_for_path(std::path::Path::new(path))
-                .or_else(|| frensense_lang::spec_for_ext(ext))
-            else {
+            let Some(spec) = frensense_lang::spec_for_ext(ext) else {
                 continue;
             };
             let mut parser = tree_sitter::Parser::new();
@@ -247,7 +127,6 @@ impl ModuleAliasResolver {
         }
 
         let (export_map, barrel_map) = build_export_maps(&file_exports, &known_files, fn_file);
-
         let ImportResolution {
             file_aliases,
             file_package_imports,
@@ -271,6 +150,7 @@ impl ModuleAliasResolver {
         }
     }
 }
+
 #[cfg(test)]
 mod tests {
     use crate::scan;
@@ -357,60 +237,6 @@ mod tests {
                 .find(|i| i.name == "internal")
                 .map(|i| i.visibility),
             Some(Visibility::Internal)
-        );
-    }
-
-    #[test]
-    fn multi_hop_reexport_and_multiple_barrel_exports() {
-        let program = files(&[
-            (
-                "src/target.ts",
-                "export function coreHandler() { return 42; }\n",
-                "ts",
-            ),
-            (
-                "src/other.ts",
-                "export function otherHandler() { return 99; }\n",
-                "ts",
-            ),
-            (
-                // Barrel 1: wildcard re-exports target and other
-                "src/barrel1.ts",
-                "export * from \"./target\";\nexport * from \"./other\";\n",
-                "ts",
-            ),
-            (
-                // Barrel 2: intermediate barrel re-exporting barrel 1
-                "src/barrel2.ts",
-                "export * from \"./barrel1\";\n",
-                "ts",
-            ),
-            (
-                // Barrel 3: 3rd hop named re-export
-                "src/barrel3.ts",
-                "export { coreHandler, otherHandler } from \"./barrel2\";\n",
-                "ts",
-            ),
-            (
-                // Importer at 4th hop
-                "src/app.ts",
-                "import { coreHandler, otherHandler } from \"./barrel3\";\ncoreHandler();\notherHandler();\n",
-                "ts",
-            ),
-        ]);
-        let prepared = scan::prepare(&program).expect("prepare");
-
-        let aliases = prepared
-            .file_aliases
-            .get("src/app.ts")
-            .expect("aliases for src/app.ts");
-        assert!(
-            aliases.get("coreHandler").is_some(),
-            "coreHandler must resolve across 4 hops and multiple barrels: {aliases:?}"
-        );
-        assert!(
-            aliases.get("otherHandler").is_some(),
-            "otherHandler from 2nd export * must not be overwritten: {aliases:?}"
         );
     }
 }

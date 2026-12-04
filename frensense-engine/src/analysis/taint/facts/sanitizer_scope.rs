@@ -152,7 +152,7 @@ impl FactTable {
     ///
     /// `args` is the bundle's `sanitized-args` declaration. No wire fact
     /// variant carries it, so - like the class scope - it rides in a payload
-    /// side table and is applied here, onto every installed copy of the fact.
+    /// side table and is applied here, onto the requested class-scoped copies.
     /// An empty slice leaves the legacy "all arguments" reading untouched.
     /// Returns `false` when no fact is installed for `(package, call)`.
     pub fn qualify_sanitizer(
@@ -167,17 +167,52 @@ impl FactTable {
             return installed;
         }
         let slots: std::collections::BTreeSet<usize> = args.iter().copied().collect();
-        for ((_, scoped_call), fact) in &mut self.scoped_sanitizer_facts {
-            if scoped_call == call && fact.package.as_deref() == package {
+        if classes.is_empty() {
+            let fact = match package {
+                Some(pkg) => self
+                    .scoped_sanitizer_facts
+                    .get_mut(&(pkg.to_string(), call.to_string())),
+                None => self.sanitizer_facts.get_mut(call),
+            };
+            if let Some(fact) = fact
+                && fact.package.as_deref() == package
+            {
                 fact.sanitizes_args.clone_from(&slots);
                 installed = true;
             }
-        }
-        if let Some(fact) = self.sanitizer_facts.get_mut(call)
-            && fact.package.as_deref() == package
-        {
-            fact.sanitizes_args.clone_from(&slots);
-            installed = true;
+            if package.is_none()
+                && let Some((root, _)) = call.split_once('.')
+            {
+                let last = call.rsplit('.').next().unwrap_or(call);
+                for alias in [Some(call), (last != call).then_some(last)]
+                    .into_iter()
+                    .flatten()
+                {
+                    if let Some(fact) = self
+                        .scoped_sanitizer_facts
+                        .get_mut(&(root.to_string(), alias.to_string()))
+                        && fact.package.is_none()
+                    {
+                        fact.sanitizes_args.clone_from(&slots);
+                        installed = true;
+                    }
+                }
+            }
+        } else {
+            for class in classes {
+                let mut scope =
+                    String::with_capacity(CLASS_SCOPED_SANITIZER_PREFIX.len() + class.len());
+                scope.push_str(CLASS_SCOPED_SANITIZER_PREFIX);
+                scope.push_str(class);
+                if let Some(fact) = self
+                    .scoped_sanitizer_facts
+                    .get_mut(&(scope, call.to_string()))
+                    && fact.package.as_deref() == package
+                {
+                    fact.sanitizes_args.clone_from(&slots);
+                    installed = true;
+                }
+            }
         }
         installed
     }
@@ -297,6 +332,63 @@ mod tests {
             .expect("fact installed");
         assert_eq!(fact.sanitizes_args, BTreeSet::from([1usize]));
         assert_eq!(t.sanitizer_classes("check", None), ["inj.sql".to_string()]);
+    }
+
+    #[test]
+    fn qualification_updates_language_sanitizer_aliases() {
+        let mut t = table();
+        for alias in ["module.check", "check"] {
+            t.scoped_sanitizer_facts.insert(
+                ("module".to_string(), alias.to_string()),
+                SanitizerFact {
+                    call: "module.check".to_string(),
+                    package: None,
+                    kind: "allowlist".to_string(),
+                    sanitizes_args: BTreeSet::new(),
+                    guard_style: true,
+                },
+            );
+        }
+
+        assert!(t.qualify_sanitizer("module.check", None, &[], &[2]));
+        for alias in ["module.check", "check"] {
+            assert_eq!(
+                t.scoped_sanitizer_facts
+                    .get(&("module".to_string(), alias.to_string()))
+                    .expect("language sanitizer alias retained")
+                    .sanitizes_args,
+                BTreeSet::from([2usize])
+            );
+        }
+    }
+
+    #[test]
+    fn qualification_does_not_update_an_unrequested_class_scope() {
+        let mut t = table();
+        let unrelated = SanitizerFact {
+            call: "check".to_string(),
+            package: None,
+            kind: "allowlist".to_string(),
+            sanitizes_args: BTreeSet::new(),
+            guard_style: true,
+        };
+        t.add_class_scoped_sanitizer(unrelated, &["inj.xss".to_string()]);
+
+        assert!(t.qualify_sanitizer("check", None, &["inj.sql".to_string()], &[1]));
+        assert_eq!(
+            t.scoped_sanitizer_facts
+                .get(&("class:inj.sql".to_string(), "check".to_string()))
+                .expect("SQL sanitizer installed")
+                .sanitizes_args,
+            BTreeSet::from([1usize])
+        );
+        assert_eq!(
+            t.scoped_sanitizer_facts
+                .get(&("class:inj.xss".to_string(), "check".to_string()))
+                .expect("unrelated class sanitizer retained")
+                .sanitizes_args,
+            BTreeSet::new()
+        );
     }
 
     /// No declared slots keeps the legacy "all arguments" reading instead of

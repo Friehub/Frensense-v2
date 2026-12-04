@@ -9,6 +9,7 @@
 use super::call_last_segment;
 use super::LanguageVocab;
 use crate::role_map::{PropagatorRule, SanitizerKind};
+use crate::vocab::SinkSignatureTable;
 
 fn rust_classify_sanitizer(call: &str) -> Option<SanitizerKind> {
     match call_last_segment(call) {
@@ -26,7 +27,7 @@ fn rust_classify_sanitizer(call: &str) -> Option<SanitizerKind> {
     }
 }
 
-pub(super) static RUST_SINK_SIGNATURES: &[(&str, &[usize], bool)] = &[
+pub(super) static RUST_SINK_SIGNATURES: SinkSignatureTable = &[
     // ── rusqlite / tokio-postgres / mysql_async: execute(sql, params) ──
     ("execute", &[0], true),
     // ── sqlx: query/query_as(sql) + fetch_*, builder takes SQL in slot 0 ──

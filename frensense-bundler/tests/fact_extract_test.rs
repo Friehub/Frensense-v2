@@ -374,6 +374,7 @@ fn test_security_policy_frc_roundtrip() {
     std::fs::write(
         dir.path().join("delete_account_positive.py"),
         concat!(
+            "# [frensense]\n",
             "# check-call: delete_user_account\n",
             "def handle(uid):\n",
             "    delete_user_account(uid)\n",

@@ -284,6 +284,7 @@ steps also cover security, release compatibility, and feature isolation.
 8. `cargo test --workspace --all-features` — full regression suite
 9. `cargo deny check` — advisories, licenses, bans, and sources
 10. `python3 .github/scripts/semver-gate.py --base-ref HEAD` — per-crate public-API compatibility for every publishable crate (one binary, four independently versioned crates)
+11. `python3 .github/scripts/findings-benchmark.py --check` — build the binary, scan the pinned projects in `frensense-bench/repos.toml`, and diff every finding against `frensense-bench/findings-baseline.json`. This is the gate that catches a detection change the unit tests cannot: a lost finding is a recall regression, a new one is a finding a reviewer must accept. Its own workflow (`findings-benchmark.yml`) runs it on every PR that touches the engine, CLI, pack or pins. Update the baseline (`--update`) only when the difference is intended, in the same PR.
 
 While iterating, run individual steps; the pre-commit hook
 (`make setup`) runs the fast subset (fmt, clippy, unit tests) on every

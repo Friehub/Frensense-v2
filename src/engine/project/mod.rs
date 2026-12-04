@@ -41,9 +41,15 @@ pub struct Engine {
     pub(crate) show_flows: bool,
     /// Precision profile governing reportable finding tiers.
     pub(crate) profile: crate::Profile,
-    /// When `true` (`--hygiene`), hygiene findings (such as `function_complexity`)
-    /// are reported even if not included in the active scan profile.
+    /// When `true` (`--hygiene`), select health-only output: report hygiene findings
+    /// and exclude vulnerability findings regardless of the active scan profile.
     pub(crate) enable_hygiene: bool,
+    /// When `true` (`--policy`), report only repository/corpus policy findings.
+    pub(crate) enable_policy: bool,
+    /// Severity floor used specifically for hygiene-tier advisories.
+    pub(crate) hygiene_severity_filter: Option<crate::Severity>,
+    /// Severity floor used specifically for policy advisories.
+    pub(crate) policy_severity_filter: Option<crate::Severity>,
     /// Optional cyclomatic complexity limit override (`--max-complexity`).
     pub(crate) max_complexity: Option<usize>,
     /// Rule ids suppressed by `--disable-rule` or `[rules] disable`.
@@ -94,6 +100,9 @@ impl Engine {
             show_flows: false,
             profile: crate::Profile::Default,
             enable_hygiene: false,
+            enable_policy: false,
+            hygiene_severity_filter: None,
+            policy_severity_filter: None,
             max_complexity: None,
             disabled_rules: std::collections::BTreeSet::new(),
             only_rules: None,
@@ -200,9 +209,26 @@ impl Engine {
         self.profile = profile;
     }
 
-    /// Enable hygiene findings (such as function_complexity) under any profile.
+    /// Enable health-only output (such as function_complexity).
     pub fn set_enable_hygiene(&mut self, on: bool) {
         self.enable_hygiene = on;
+    }
+
+    /// Enable policy-only output.
+    ///
+    /// When enabled, repository/corpus policy and learned structural
+    /// findings are retained while taint, built-in security, and health
+    /// findings are excluded.
+    pub(crate) fn set_enable_policy(&mut self, on: bool) {
+        self.enable_policy = on;
+    }
+
+    pub(crate) fn set_hygiene_severity_filter(&mut self, severity: Option<crate::Severity>) {
+        self.hygiene_severity_filter = severity;
+    }
+
+    pub(crate) fn set_policy_severity_filter(&mut self, severity: Option<crate::Severity>) {
+        self.policy_severity_filter = severity;
     }
 
     /// Set a custom cyclomatic complexity ceiling for the function_complexity check.

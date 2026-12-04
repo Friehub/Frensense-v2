@@ -260,8 +260,9 @@ fn print_help() {
         "                             strict also reports hygiene rules such as function complexity"
     );
     println!(
-        "  --hygiene                  Report code hygiene and health rules (e.g. function complexity) under any profile"
+        "  --hygiene                  Output only health and hygiene findings (e.g. function complexity)"
     );
+    println!("  --policy                   Output only repository/corpus policy findings");
     println!(
         "  --max-complexity <n>       Maximum cyclomatic complexity ceiling before emitting function_complexity (default: 25)"
     );
@@ -362,9 +363,7 @@ fn print_bundle_help() {
         "  3. Run 'frensense bundle <corpus_dir> [output.frc]' to compile and replay-verify the facts."
     );
     println!("  4. Run 'frensense bundle info <output.frc>' to inspect the compiled bundle.");
-    println!(
-        "  5. Run 'frensense <path> --corpus-bundle <output.frc>' to scan using the learned bundle."
-    );
+    println!("  5. Run 'frensense <path> -b <output.frc>' to scan using the learned bundle.");
 }
 
 /// Parse arguments following the `bundle` subcommand: positionals fill the
@@ -435,7 +434,7 @@ fn handle_bundle_command(args: &[String]) -> Result<bool> {
             println!("Frensense Bundle Inspector: inspect metadata and facts of a .frc bundle.");
             println!();
             println!("Usage: frensense bundle info <file.frc> [--json]");
-            std::process::exit(0);
+            return Ok(true);
         }
         // `--json` may appear anywhere after `info`; the first non-flag arg
         // is the bundle path.
@@ -590,11 +589,7 @@ fn run_watch(args: Vec<String>) -> Result<()> {
         .as_ref()
         .and_then(|l| frensense::parser::extensions_for(l))
         .map(|exts| exts.to_vec());
-    let corpus_bundle = options.corpus_bundle_path.clone();
-    let severity = options.severity_filter;
-    let profile = options.profile;
-    let enable_hygiene = options.enable_hygiene;
-    let max_complexity = options.max_complexity;
+    let watch_options = options.clone();
 
     // Stop-file: polled by a detached thread, lets scripts/tests end the
     // loop deterministically without signaling machinery. SIGINT keeps the
@@ -622,13 +617,7 @@ fn run_watch(args: Vec<String>) -> Result<()> {
         language_filter.as_ref(),
         || {
             let mut engine = frensense::engine::Engine::new();
-            if let Some(ref p) = corpus_bundle {
-                engine.set_corpus_bundle_path(p.clone());
-            }
-            engine.set_severity_filter(severity);
-            engine.set_profile(profile);
-            engine.set_enable_hygiene(enable_hygiene);
-            engine.set_max_complexity(max_complexity);
+            frensense::cli::configure_engine(&mut engine, &watch_options);
             engine
         },
         |engine, path| engine.run(path),

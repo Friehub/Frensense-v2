@@ -9,8 +9,12 @@
 //!
 //! Taint findings resolve a card from the sink label slug
 //! (`SinkLabel::slug`); non-dataflow checkers resolve one from the checker
-//! rule id. Bundle-learned and user policy rules are not listed: they carry
-//! their own prose, and their CWE comes from the bundle pattern overlay.
+//! rule id. A shipped co-occurrence policy resolves its card from the same
+//! rule id, which is how a policy owns its CWE (`cookie_secure_missing` is
+//! CWE-614 wherever it was taught) - every policy the default pack can emit
+//! must have a card, enforced by `frensense-packgen`. Bundle-learned and user
+//! policy rules outside that registry are not listed: they carry their own
+//! prose, and their CWE comes from the bundle pattern overlay.
 
 use crate::severity::SinkRole;
 

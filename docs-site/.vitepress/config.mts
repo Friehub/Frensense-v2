@@ -3,6 +3,9 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, createContentLoader } from 'vitepress'
 import llmstxt from 'vitepress-plugin-llms'
+// Renders ```mermaid fences as diagrams. Without it VitePress ships them as
+// highlighted code blocks, which is what the architecture pages were showing.
+import { withMermaid } from 'vitepress-plugin-mermaid'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -242,7 +245,7 @@ const DOCS_SIDEBAR = [
   }
 ]
 
-export default defineConfig({
+export default withMermaid(defineConfig({
   lang: 'en-US',
   title: 'Frensense',
   description:
@@ -343,6 +346,15 @@ export default defineConfig({
   // llmstxt.org v2: emits llms.txt, llms-full.txt, and per-page .md versions
   // so coding agents and chat assistants can consume the docs without HTML noise
   vite: {
+    // `vitepress-plugin-mermaid` prebundles mermaid's ESM chunks but leaves
+    // `fastdom` (a CommonJS package with only a `main` field) out, so dev
+    // served `node_modules/fastdom/fastdom.js` raw and the chunk's
+    // `import fastdom from 'fastdom'` failed with "does not provide an export
+    // named 'default'" - one unhandled syntax error later, the page never
+    // mounted. Listing both entries here lets esbuild interop them.
+    optimizeDeps: {
+      include: ['fastdom', 'fastdom/extensions/fastdom-promised.js'],
+    },
     plugins: [
       llmstxt({
         domain: SITE_ORIGIN,
@@ -429,7 +441,7 @@ export default defineConfig({
     }
     return code
   }
-})
+}))
 
 // Blog post list data (used by blog/index.md via data loader).
 export const blogLoader = () =>

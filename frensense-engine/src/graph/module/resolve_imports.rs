@@ -45,6 +45,16 @@ pub(super) fn resolve_imports(
             let local_name = &imp.local_name;
             let package = &imp.package;
             let target_file = resolve_module_path(importer_path, package, known_files);
+            // A relative specifier names the program's own code. When it does
+            // not resolve to a file (a module outside the scan, or a
+            // single-file scan of a file that imports a sibling), it is still
+            // not a package: recording it as one would make a *known* origin
+            // out of a local wrapper and silence the framework fact the
+            // wrapper calls into (#241). Leaving it unresolved keeps the
+            // origin unknown, the recall-safe direction.
+            if target_file.is_none() && is_local_specifier(package) {
+                continue;
+            }
 
             // A namespace import (`import * as ns from "./m"`) binds the
             // module, not one of its members, so there is no symbol to
@@ -144,4 +154,10 @@ pub(super) fn resolve_imports(
         file_package_imports,
         file_namespace_aliases,
     }
+}
+
+/// Whether an import specifier names code in the program rather than a
+/// package: `./x`, `../x`, `/x`, and the Windows forms of the same.
+fn is_local_specifier(spec: &str) -> bool {
+    spec.starts_with('.') || spec.starts_with('/') || spec.starts_with('\\')
 }

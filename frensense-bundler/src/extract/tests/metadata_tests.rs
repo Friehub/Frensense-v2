@@ -7,6 +7,7 @@
 //! `BundlePattern` entries.
 
 use super::prelude::*;
+use crate::extract::corpus_block::CORPUS_METADATA_HEADER_LINES;
 
 const TS_BLOCK: &str = r#"// [frensense]
 // observation: User data reaches the sink unescaped.
@@ -26,7 +27,7 @@ export function handle(req: any, api: any) {
 
 #[test]
 fn parse_full_block_all_fields() {
-    let meta = FamilyMetadata::parse(TS_BLOCK, "ts", 30);
+    let meta = FamilyMetadata::parse(TS_BLOCK, "ts", CORPUS_METADATA_HEADER_LINES);
     assert_eq!(
         meta.observation.as_deref(),
         Some("User data reaches the sink unescaped.")
@@ -48,7 +49,7 @@ fn parse_full_block_all_fields() {
 #[test]
 fn parse_python_hash_comments() {
     let src = "# [frensense]\n# observation: Exec runs user input.\n# severity: Critical\n\ndef h():\n    pass\n";
-    let meta = FamilyMetadata::parse(src, "py", 30);
+    let meta = FamilyMetadata::parse(src, "py", CORPUS_METADATA_HEADER_LINES);
     assert_eq!(meta.observation.as_deref(), Some("Exec runs user input."));
     assert_eq!(meta.severity.as_deref(), Some("Critical"));
     assert_eq!(meta.impact, None);
@@ -56,7 +57,11 @@ fn parse_python_hash_comments() {
 
 #[test]
 fn no_block_yields_default() {
-    let meta = FamilyMetadata::parse("export function h() {}\n", "ts", 30);
+    let meta = FamilyMetadata::parse(
+        "export function h() {}\n",
+        "ts",
+        CORPUS_METADATA_HEADER_LINES,
+    );
     assert_eq!(meta, FamilyMetadata::default());
 }
 
@@ -65,7 +70,7 @@ fn block_must_open_with_marker() {
     // Comment lines WITHOUT the [frensense] opener must not be parsed.
     let src = "// observation: not in a block\nexport function h() {}\n";
     assert_eq!(
-        FamilyMetadata::parse(src, "ts", 30),
+        FamilyMetadata::parse(src, "ts", CORPUS_METADATA_HEADER_LINES),
         FamilyMetadata::default()
     );
 }
@@ -75,7 +80,7 @@ fn non_comment_line_closes_block() {
     // The block ends at the first non-comment line; a later `key: value`
     // in a second comment run must not leak into the first block.
     let src = "// [frensense]\n// severity: High\n\nexport function h() {}\n// severity: Low\n";
-    let meta = FamilyMetadata::parse(src, "ts", 30);
+    let meta = FamilyMetadata::parse(src, "ts", CORPUS_METADATA_HEADER_LINES);
     assert_eq!(meta.severity.as_deref(), Some("High"));
 }
 

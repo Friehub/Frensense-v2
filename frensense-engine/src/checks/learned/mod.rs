@@ -124,11 +124,26 @@ pub(super) fn check(ir: &FunctionIR, facts: &FactTable) -> Vec<CheckerFinding> {
                         continue;
                     }
                 }
+                // Name what fired and what enforcement was missing, not just
+                // the fact that a policy did: the report reads this as the
+                // observation (#243). Structured evidence only - the wording
+                // is the consumer's (`frensense_lang::severity`).
+                let mut params = vec![
+                    ("finding_kind", "policy".to_string()),
+                    ("policy_call", callee.clone()),
+                ];
+                if let Some(guard) = &fact.unless_guard {
+                    params.push(("policy_unmet", "guard_call".to_string()));
+                    params.push(("policy_arg", guard.clone()));
+                } else if let Some(ops) = &fact.unless_range_check {
+                    params.push(("policy_unmet", "range_check".to_string()));
+                    params.push(("policy_arg", ops.join(" ")));
+                }
                 findings.push(CheckerFinding {
                     function: ir.name.clone(),
                     rule: fact.rule.clone(),
                     message: fact.message.clone(),
-                    params: Vec::new(),
+                    params,
                     span: ir.instr_span(instr),
                     severity: fact.severity.clone(),
                     provenance,

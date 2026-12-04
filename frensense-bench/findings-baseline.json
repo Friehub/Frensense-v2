@@ -1,0 +1,65 @@
+{
+ "meta": {
+  "tool": "findings-benchmark",
+  "version": 1,
+  "generated_at": "2026-12-04T13:25:38+00:00",
+  "identity": "repo::file::symbol::rule",
+  "repos_toml": "frensense-bench/repos.toml",
+  "binary": "frensense"
+ },
+ "totals": {
+  "repos": 5,
+  "findings": 23,
+  "repos_with_findings": 5
+ },
+ "repos": {
+  "axum": {
+   "commit": "86aa6153e47b7862737acdcfe3a0eb3a162b939a",
+   "findings": [
+    "axum::examples/form/src/main.rs::accept_form::taint.xss",
+    "axum::examples/mongodb/src/main.rs::read_member::taint.nosql-injection",
+    "axum::examples/stream-to-file/src/main.rs::stream_to_file::taint.path-traversal"
+   ]
+  },
+  "express": {
+   "commit": "1c6f1b0fe4000977b9a7b4f34097e4d527dd9824",
+   "findings": [
+    "express::lib/application.js::<fn@3531>::taint.prototype-pollution",
+    "express::lib/application.js::<fn@5310>::taint.prototype-pollution"
+   ]
+  },
+  "flask": {
+   "commit": "d086db856be187255b8ec61ef409357393020f32",
+   "findings": [
+    "flask::src/flask/sessions.py::_lazy_sha1::check.weak-hash"
+   ]
+  },
+  "gin": {
+   "commit": "b5af7796535d97d9c7af42539af01d787fcb3b4d",
+   "findings": [
+    "gin::fs.go::Open::taint.path-traversal",
+    "gin::gin.go::redirectRequest::taint.open-redirect",
+    "gin::render/html.go::render/html.go::Render::taint.template-injection",
+    "gin::render/redirect.go::render/redirect.go::Render::taint.open-redirect",
+    "gin::routergroup.go::<fn@8230>::taint.path-traversal"
+   ]
+  },
+  "zlib": {
+   "commit": "51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf",
+   "findings": [
+    "zlib::contrib/minizip/minizip.c::contrib/minizip/minizip.c::main::taint.buffer-overflow",
+    "zlib::contrib/puff/pufftest.c::load::check.double-free",
+    "zlib::contrib/puff/pufftest.c::load::taint.path-traversal",
+    "zlib::contrib/testzlib/testzlib.c::ReadFileMemory::taint.path-traversal",
+    "zlib::contrib/untgz/untgz.c::TGZfname::taint.buffer-overflow",
+    "zlib::contrib/untgz/untgz.c::TGZfname::taint.path-traversal",
+    "zlib::examples/gun.c::copymeta::taint.path-traversal",
+    "zlib::examples/gun.c::gunzip::taint.path-traversal",
+    "zlib::examples/gzlog.c::log_recover::check.memory-leak",
+    "zlib::examples/zran.c::examples/zran.c::main::taint.path-traversal",
+    "zlib::gzlib.c::gz_open::taint.buffer-overflow",
+    "zlib::gzlib.c::gzdopen::check.memory-leak"
+   ]
+  }
+ }
+}
