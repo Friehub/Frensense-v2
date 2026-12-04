@@ -63,10 +63,14 @@ use crate::graph::heap::PointsToAnalysis;
 use crate::ir::function::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 
+mod edges;
 mod keyed;
+mod positional;
 mod uses;
 
 pub(crate) use keyed::is_keyed_library_read;
+use keyed::keyed_load_field;
+use positional::mutates_receiver_object;
 
 // ---------------------------------------------------------------------------
 // Node key
@@ -375,6 +379,7 @@ impl<'a> SvfgBuilder<'a> {
         // -----------------------------------------------------------------
         // Pass 2: Walk again to create use nodes and connect edges.
         // -----------------------------------------------------------------
+        let keyed_bases = keyed::keyed_store_base_names(self.ir);
         for &block_id in &block_ids {
             let block = &self.ir.blocks[&block_id];
 
@@ -413,7 +418,7 @@ impl<'a> SvfgBuilder<'a> {
                     // container's other stores and union every property back
                     // together - the exact pollution the allocation lowering
                     // exists to remove.
-                    if self.is_container_identity_use(instr, use_var) {
+                    if self.is_container_identity_use(instr, use_var, &keyed_bases) {
                         continue;
                     }
 
@@ -471,16 +476,25 @@ impl<'a> SvfgBuilder<'a> {
                     args,
                     ..
                 } = instr
-                    && matches!(
-                        method.as_str(),
-                        "append" | "push" | "add" | "extend" | "unshift" | "insert"
-                    )
-                    && let Some(base_def) = self.allocation_def(*base)
+                    && mutates_receiver_object(method)
                 {
-                    for arg in args {
-                        if let Operand::Var(sv) = arg {
-                            self.graph
-                                .add_edge(NodeKey::instr(block_id, idx, *sv), base_def);
+                    // The target is the container's own definition. Literal
+                    // containers (`lst = []`) resolve to their allocation, where
+                    // field-demand walks are designed to stop; a library object
+                    // built by a call (`ConfigParser()`, `StringIO()`) resolves
+                    // to the call's destination. Either way the mutation's
+                    // argument must be reachable from the object, or the reader
+                    // that returns the accumulated state (`get`, `getvalue`)
+                    // walks back into a clean object.
+                    let target = self
+                        .allocation_def(*base)
+                        .or_else(|| self.def_site.get(base).copied());
+                    if let Some(base_def) = target {
+                        for arg in args {
+                            if let Operand::Var(sv) = arg {
+                                self.graph
+                                    .add_edge(NodeKey::instr(block_id, idx, *sv), base_def);
+                            }
                         }
                     }
                 }
@@ -536,117 +550,6 @@ impl<'a> SvfgBuilder<'a> {
         self.connect_buffer_builtin_edges(&block_ids);
 
         (self.graph, self.def_site)
-    }
-
-    /// Pass 3: field-sensitive heap edges.
-    ///
-    /// `StoreField { base, field, src }` writes a value into an object field;
-    /// `LoadField { base, field, dest }` reads it back. The generic Pass 2
-    /// edges only connect `src → store` and `base → load`, so taint written
-    /// into `obj.data` dies in the opaque memory state and a later
-    /// `x = obj.data` reads clean, the classic missed-bug shape
-    /// `obj.data = source(); sink(obj.data)`.
-    ///
-    /// This pass links them explicitly:
-    ///
-    /// ```text
-    ///   def(src) ──▶ use(store.src) ──▶ def(load.dest)
-    /// ```
-    ///
-    /// whenever the store's and load's *bases* may denote the same object
-    /// (checked with the points-to analysis: intersecting base location
-    /// sets, or both sides resolving to the same named parameter) and the
-    /// field names match. `StoreElement`/`LoadElement` participate through
-    /// the same mechanism with the wildcard field `"*"`.
-    ///
-    /// The pass runs on the SSA form, so a strong store kills the flow from
-    /// earlier same-field stores only implicitly: the load simply also links
-    /// to the later store, and both edges exist (over-approximation, never
-    /// under-approximation, sound for taint).
-    fn connect_heap_edges(&mut self, block_ids: &[BlockId]) {
-        // Collect (block, idx, base, field, src_use_key) for every field store.
-        let mut stores: Vec<(VarId, String, NodeKey)> = Vec::new();
-        for &block_id in block_ids {
-            let block = &self.ir.blocks[&block_id];
-            for (idx, instr) in block.instructions.iter().enumerate() {
-                let (base, field, src) = match instr {
-                    Instruction::StoreField {
-                        base, field, src, ..
-                    } => (*base, field.clone(), src),
-                    Instruction::StoreElement {
-                        base, index, src, ..
-                    } => (
-                        *base,
-                        match index {
-                            Operand::StringLiteral(s) => s.clone(),
-                            _ => "*".to_string(),
-                        },
-                        src,
-                    ),
-                    Instruction::CallVirtual {
-                        receiver: Operand::Var(r),
-                        method,
-                        args,
-                        ..
-                    } if matches!(
-                        method.as_str(),
-                        "append" | "push" | "add" | "extend" | "unshift" | "insert"
-                    ) =>
-                    {
-                        for arg in args {
-                            if let Operand::Var(sv) = arg {
-                                stores.push((
-                                    *r,
-                                    "*".to_string(),
-                                    NodeKey::instr(block_id, idx, *sv),
-                                ));
-                            }
-                        }
-                        continue;
-                    }
-                    _ => continue,
-                };
-                if let Operand::Var(sv) = src {
-                    stores.push((base, field, NodeKey::instr(block_id, idx, *sv)));
-                }
-            }
-        }
-        if stores.is_empty() {
-            return;
-        }
-
-        // For every field load, link to every matching store.
-        for &block_id in block_ids {
-            let block = &self.ir.blocks[&block_id];
-            for (idx, instr) in block.instructions.iter().enumerate() {
-                let (base, field, dest) = match instr {
-                    Instruction::LoadField {
-                        base, field, dest, ..
-                    } => (*base, field.clone(), *dest),
-                    Instruction::LoadElement {
-                        base, index, dest, ..
-                    } => (
-                        *base,
-                        match index {
-                            Operand::StringLiteral(s) => s.clone(),
-                            _ => "*".to_string(),
-                        },
-                        *dest,
-                    ),
-                    _ => continue,
-                };
-                let load_dest_key = NodeKey::instr(block_id, idx, dest);
-                for (sbase, sfield, src_use_key) in &stores {
-                    if sfield != &field && field != "*" && sfield != "*" {
-                        continue; // field-sensitive: exact match or a wildcard side
-                    }
-                    if !self.may_alias_cached(*sbase, base) {
-                        continue;
-                    }
-                    self.graph.add_edge(*src_use_key, load_dest_key);
-                }
-            }
-        }
     }
 
     /// Reachable blocks from a given block, including the starting block.
@@ -1071,11 +974,41 @@ impl<'a> SvfgBuilder<'a> {
     /// whose base resolves to a fresh allocation? Such reads must not
     /// climb into the container's definition: their field's value arrives
     /// through the Pass-3 store→load edges only.
-    fn is_container_identity_use(&self, instr: &Instruction, use_var: VarId) -> bool {
-        let base = match instr {
-            Instruction::LoadField { base, .. } | Instruction::LoadElement { base, .. } => *base,
-            _ => return false,
-        };
-        base == use_var && self.resolves_to_allocation(base)
+    fn is_container_identity_use(
+        &self,
+        instr: &Instruction,
+        use_var: VarId,
+        keyed_bases: &FxHashSet<&str>,
+    ) -> bool {
+        match instr {
+            Instruction::LoadField { base, .. } | Instruction::LoadElement { base, .. } => {
+                *base == use_var
+                    && (self.resolves_to_allocation(*base) || self.is_fresh_empty_literal(*base))
+            }
+            // A literal-keyed `get` on an object this function fills with
+            // `set(...)` resolves its value through the Pass-3 keyed store edge
+            // alone. Letting the receiver's own taint flow here would taint
+            // every key of the object, which is the missed-precision case
+            // `set('s', 'kA', param); get('s', 'kB')`. A `get` on any other
+            // receiver (`request.args.get('c')`) keeps its edge: it is a
+            // parameter lookup, not object state.
+            Instruction::CallVirtual {
+                receiver: Operand::Var(r),
+                method,
+                args,
+                ..
+            } => {
+                method == "get"
+                    && *r == use_var
+                    && keyed_load_field(args).is_some()
+                    && self
+                        .ir
+                        .var_metadata
+                        .get(r)
+                        .and_then(|m| m.source_name.as_deref())
+                        .is_some_and(|name| keyed_bases.contains(name))
+            }
+            _ => false,
+        }
     }
 }

@@ -138,27 +138,27 @@ mod helper_return_origin {
     const DIRECT: &str = r#"
 import acme_db2
 def h(request):
-t = request.args.get('q')
-c = acme_db2.connect()
-return c.execute_raw(t)
+    t = request.args.get('q')
+    c = acme_db2.connect()
+    return c.execute_raw(t)
 "#;
 
     const VIA_HELPER: &str = r#"
 import acme_db2
 def get_conn():
-return acme_db2.connect()
+    return acme_db2.connect()
 def h(request):
-t = request.args.get('q')
-return get_conn().execute_raw(t)
+    t = request.args.get('q')
+    return get_conn().execute_raw(t)
 "#;
 
     const OTHER_PACKAGE_HELPER: &str = r#"
 import other_db
 def get_conn():
-return other_db.connect()
+    return other_db.connect()
 def h(request):
-t = request.args.get('q')
-return get_conn().execute_raw(t)
+    t = request.args.get('q')
+    return get_conn().execute_raw(t)
 "#;
 
     #[test]

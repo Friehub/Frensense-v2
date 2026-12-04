@@ -27,7 +27,7 @@ fn join_keyed_field(parts: &[&str]) -> String {
     field
 }
 
-fn keyed_store_field(args: &[Operand]) -> Option<String> {
+pub(crate) fn keyed_store_field(args: &[Operand]) -> Option<String> {
     let literal = |index: usize| match args.get(index) {
         Some(Operand::StringLiteral(value)) => Some(value.as_str()),
         _ => None,
@@ -63,7 +63,7 @@ pub(crate) fn is_keyed_library_read(ir: &FunctionIR, key: &NodeKey) -> bool {
     keyed_store_base_names(ir).contains(name)
 }
 
-fn keyed_store_base_names(ir: &FunctionIR) -> FxHashSet<&str> {
+pub(crate) fn keyed_store_base_names(ir: &FunctionIR) -> FxHashSet<&str> {
     let mut names = FxHashSet::default();
     for block in ir.blocks.values() {
         for instr in &block.instructions {
@@ -87,7 +87,7 @@ fn keyed_store_base_names(ir: &FunctionIR) -> FxHashSet<&str> {
     names
 }
 
-fn keyed_load_field(args: &[Operand]) -> Option<String> {
+pub(crate) fn keyed_load_field(args: &[Operand]) -> Option<String> {
     if args.is_empty() {
         return None;
     }
