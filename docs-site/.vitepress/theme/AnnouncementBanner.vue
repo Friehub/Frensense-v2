@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount, ref, nextTick } from 'vue'
 import { withBase } from 'vitepress'
-import data from '../../public/announcements.json'
+import { data as feed } from '../loaders/announcements.data'
 import { pickAnnouncement, type Announcement } from './announcements'
 
 const KEY = 'frensense:dismissed-announcements'
@@ -50,7 +50,7 @@ function onKey(e: KeyboardEvent) {
 }
 
 onMounted(() => {
-  const list = data.announcements as Announcement[]
+  const list = feed.announcements as Announcement[]
   const seen = readDismissed()
   bar.value = pickAnnouncement(list, seen, 'bar')
   setOffset(!!bar.value)

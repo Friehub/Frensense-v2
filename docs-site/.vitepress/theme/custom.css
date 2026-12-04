@@ -103,17 +103,25 @@ body {
   font-size: 1.05rem !important;
   line-height: 1.5 !important;
   max-width: 640px;
-  margin: 0 0 16px 0 !important;
+  margin: 0 auto 16px auto !important;
 }
+/* the hero is one centered column: name, text, tagline and actions all sit on
+   the page's center line, with the tagline's measure kept for readability */
 .VPHomeHero .container {
-  text-align: left;
+  text-align: center;
+}
+/* VitePress lays name + text out in a flex heading, so text-align alone leaves
+   them at the left edge; center the flex items themselves. */
+.VPHomeHero .heading {
+  align-items: center;
+  justify-content: center;
 }
 .VPHomeHero .main {
   max-width: 720px;
-  margin: 0;
+  margin: 0 auto;
 }
 .VPHomeHero .actions {
-  justify-content: flex-start;
+  justify-content: center;
   margin-top: 14px !important;
   gap: 10px !important;
 }

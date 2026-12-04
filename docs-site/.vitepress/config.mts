@@ -346,6 +346,15 @@ export default withMermaid(defineConfig({
   // llmstxt.org v2: emits llms.txt, llms-full.txt, and per-page .md versions
   // so coding agents and chat assistants can consume the docs without HTML noise
   vite: {
+    // `vitepress-plugin-mermaid` prebundles mermaid's ESM chunks but leaves
+    // `fastdom` (a CommonJS package with only a `main` field) out, so dev
+    // served `node_modules/fastdom/fastdom.js` raw and the chunk's
+    // `import fastdom from 'fastdom'` failed with "does not provide an export
+    // named 'default'" - one unhandled syntax error later, the page never
+    // mounted. Listing both entries here lets esbuild interop them.
+    optimizeDeps: {
+      include: ['fastdom', 'fastdom/extensions/fastdom-promised.js'],
+    },
     plugins: [
       llmstxt({
         domain: SITE_ORIGIN,
