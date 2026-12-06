@@ -153,12 +153,12 @@ impl MemorySummaryRegistry {
     /// Returns true if calling `name` returns a freshly allocated object.
     /// Vocabulary-driven: the registry was seeded from the default pack
     /// through `FactTable::memory_functions`.
-    pub fn returns_fresh(&self, name: &str) -> bool {
+    pub(crate) fn returns_fresh(&self, name: &str) -> bool {
         self.get(name).is_some_and(|s| s.returns_fresh)
     }
 
     /// Returns the capacity specification for a fresh allocation returned by `name`.
-    pub fn return_capacity(&self, name: &str) -> Option<&CapacitySpec> {
+    pub(crate) fn return_capacity(&self, name: &str) -> Option<&CapacitySpec> {
         self.get(name).and_then(|s| {
             if s.returns_fresh {
                 Some(&s.return_capacity)
@@ -169,7 +169,7 @@ impl MemorySummaryRegistry {
     }
 
     /// Returns the indices of parameters consumed (deallocated) by `name`.
-    pub fn consumes_params(&self, name: &str) -> Vec<usize> {
+    pub(crate) fn consumes_params(&self, name: &str) -> Vec<usize> {
         self.get(name)
             .map(|s| s.consumes_params.clone())
             .unwrap_or_default()
