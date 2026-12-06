@@ -10,6 +10,24 @@ Built-in vocabulary tables live in `frensense-packgen`; the `.frc` envelope
 lives in `frensense-bundler`. Their changes appear here only when they alter
 what this crate does.
 
+## [0.12.0]
+
+### Added
+
+- **Object-level authorization check (`authz_object_access_unproven`,
+  `authz_object_access_contradicted`).** Broken object-level authorization
+  (OWASP A01, CWE-639) has no dangerous sink and no untrusted value reaching
+  one, so a value-flow walk is silent on it by construction. The new check
+  asks the question the fact table can answer: for every object finder in
+  `FactTable::idor_finder_sinks` whose key is request-derived, it requires
+  either an owner-scoped query (`findOne({ _id: id, userId: req.user.id })`)
+  or a guard that compares the record's owner field with a principal
+  (`auth_guard_hints`) and dominates every use of the record. A guard that
+  compares the owner against *request* data - both sides caller-controlled -
+  is reported separately as contradicted (CWE-863). Both rules ship rule
+  cards, and both are gated on the vocabulary: a language whose pack declares
+  no finder sinks makes no claims.
+
 ## [0.11.0]
 
 ### Breaking

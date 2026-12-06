@@ -171,6 +171,20 @@ impl NonDataflowCheck for WeakHash {
     }
 }
 
+/// Object-level authorization: request-keyed loads with no ownership proof.
+struct AuthzObjects;
+impl NonDataflowCheck for AuthzObjects {
+    fn id(&self) -> &'static str {
+        "authz_objects"
+    }
+    fn scope(&self) -> CheckScope {
+        CheckScope::Function
+    }
+    fn run(&self, ctx: &CheckContext<'_>) -> Vec<CheckerFinding> {
+        super::authz::check(ctx.ir(), ctx.facts)
+    }
+}
+
 /// Allowlist containment calls (URL/host predicates).
 struct GuardBypass;
 impl NonDataflowCheck for GuardBypass {
@@ -352,6 +366,7 @@ pub(crate) fn default_registry() -> CheckRegistry {
         &Policies,
         &WeakHash,
         &GuardBypass,
+        &AuthzObjects,
         &CredentialLeak,
         &SchemaPolicy,
         &UseAfterFree,
@@ -401,7 +416,7 @@ mod tests {
     /// `default_registry`, not an accident.
     #[test]
     fn default_registry_has_expected_size() {
-        assert_eq!(default_registry().len(), 12);
+        assert_eq!(default_registry().len(), 13);
         assert!(!default_registry().is_empty());
     }
 
