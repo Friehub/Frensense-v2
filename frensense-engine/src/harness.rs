@@ -242,6 +242,7 @@ pub(crate) fn lower_source_detailed(
     ) {
         insert_ir(&mut irs, ir, tree.root_node().start_byte());
     }
+    attach_route_params(&mut irs, &tree, path, source, spec, facts);
     Ok((irs, tree.root_node().has_error()))
 }
 
@@ -405,6 +406,183 @@ pub(crate) fn is_route_registration(
             pats.iter()
                 .any(|p| callee_text.ends_with(p.trim_end_matches('(')))
         })
+}
+
+/// Converter keywords Flask, Starlette and Django accept in front of (or
+/// after) a path parameter's name.
+fn is_path_converter(part: &str) -> bool {
+    matches!(
+        part.trim().trim_start_matches('*'),
+        "int" | "str" | "float" | "path" | "uuid" | "any" | "slug" | "string" | "boolean"
+            | "decimal"
+    )
+}
+
+/// Path parameter names a route pattern declares: Express/Fastify `:id`,
+/// Flask/Django `<int:user_id>` / `<user_id>`, FastAPI/Starlette `{user_id}`.
+/// Regex-constrained parameters (`<re("[0-9]+"):id>`, `{id:[0-9]+}`) keep the
+/// name, and everything else is ignored: a pattern with no parameter declares
+/// no source.
+fn path_param_names(pattern: &str) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    let bytes = pattern.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b':' => {
+                let start = i + 1;
+                let mut end = start;
+                while end < bytes.len() && (bytes[end].is_ascii_alphanumeric() || bytes[end] == b'_')
+                {
+                    end += 1;
+                }
+                if end > start {
+                    names.push(pattern[start..end].to_string());
+                }
+                i = end;
+            }
+            b'<' | b'{' => {
+                let close = if bytes[i] == b'<' { b'>' } else { b'}' };
+                let Some(rel) = bytes[i + 1..].iter().position(|c| *c == close) else {
+                    break;
+                };
+                let inner = &pattern[i + 1..i + 1 + rel];
+                // Flask puts the converter first (`<int:user_id>`) and
+                // Starlette puts it last (`{id:int}`), so the name is the
+                // part that is not a converter keyword. Regex parameters
+                // (`<re("[0-9]+"):id>`) fall out the same way.
+                let parts: Vec<&str> = inner.split(':').collect();
+                let name = parts
+                    .iter()
+                    .rev()
+                    .find(|p| !is_path_converter(p))
+                    .or_else(|| parts.first())
+                    .copied()
+                    .unwrap_or(inner)
+                    .trim_start_matches('*');
+                let name = name.trim();
+                if !name.is_empty()
+                    && name
+                        .chars()
+                        .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+                {
+                    names.push(name.to_string());
+                }
+                i += rel + 2;
+            }
+            _ => i += 1,
+        }
+    }
+    names.dedup();
+    names
+}
+
+/// The quoted route pattern an argument carries, if it is one.
+fn route_literal(node: tree_sitter::Node<'_>, source: &str) -> Option<String> {
+    let text = source.get(node.start_byte()..node.end_byte())?.trim();
+    let bytes = text.as_bytes();
+    let quote = *bytes.first()?;
+    if !matches!(quote, b'"' | b'\'' | b'`') {
+        return None;
+    }
+    let inner = text.get(1..text.len().checked_sub(1)?)?;
+    inner.starts_with('/').then(|| inner.to_string())
+}
+
+/// Attach each route registration's path parameters to the handler it
+/// registers.
+///
+/// Three registration shapes reach a handler, and all three end here:
+/// an inline function value (`app.get("/u/:id", (req, res) => ...)`), a
+/// reference to a named handler (`app.get("/u/:id", listUsers)`), and a
+/// decorator (`@app.route("/u/<int:user_id>")` above `def user(user_id)`).
+/// The handler's IR carries the names; `is_source` reads them, so the
+/// parameter is tainted from the URL even when it is not called `req`.
+fn attach_route_params(
+    irs: &mut FxHashMap<String, FunctionIR>,
+    tree: &tree_sitter::Tree,
+    path: &str,
+    source: &str,
+    spec: &'static dyn frensense_lang::spec::LanguageSpec,
+    facts: Option<&FactTable>,
+) {
+    let mut targets: Vec<(String, Vec<String>)> = Vec::new();
+    let mut stack = vec![tree.root_node()];
+    while let Some(node) = stack.pop() {
+        if let NodeRole::Call {
+            callee_field,
+            args_field,
+        } = spec.classify(node.kind())
+            && let (Some(callee), Some(args)) = (
+                node.child_by_field_name(callee_field.as_ref()),
+                node.child_by_field_name(args_field.as_ref()),
+            )
+        {
+            let callee_text = &source[callee.start_byte()..callee.end_byte()];
+            if is_route_registration(callee_text, path, spec, facts) {
+                let mut ac = args.walk();
+                let arg_nodes: Vec<_> = args.named_children(&mut ac).collect();
+                if let Some(params) = arg_nodes
+                    .iter()
+                    .find_map(|a| route_literal(*a, source))
+                    .map(|route| path_param_names(&route))
+                    .filter(|p| !p.is_empty())
+                {
+                    for a in &arg_nodes {
+                        if spec.is_function_value(a.kind()) {
+                            targets.push((
+                                format!("<{path}:handler@{}>", a.start_byte()),
+                                params.clone(),
+                            ));
+                        } else if !a.kind().contains("string") {
+                            let text = source[a.start_byte()..a.end_byte()].trim();
+                            if !text.is_empty() {
+                                targets.push((text.to_string(), params.clone()));
+                            }
+                        }
+                    }
+                    // Decorator shape: the registered handler is the
+                    // decorated definition wrapping this call. The call sits
+                    // inside a wrapper node (`decorator` in Python), so the
+                    // decorated function is an ancestor's child, not this
+                    // node's sibling.
+                    let mut ancestor = node.parent();
+                    for _ in 0..3 {
+                        let Some(a) = ancestor else { break };
+                        let mut found = false;
+                        let mut pc = a.walk();
+                        for child in a.named_children(&mut pc) {
+                            if (spec.is_function_value(child.kind())
+                                || spec.is_function_node(child.kind()))
+                                && let Some(name) = function_name_of(child, source, spec)
+                            {
+                                targets.push((name, params.clone()));
+                                found = true;
+                            }
+                        }
+                        if found {
+                            break;
+                        }
+                        ancestor = a.parent();
+                    }
+                }
+            }
+        }
+        let mut c = node.walk();
+        let kids: Vec<_> = node.named_children(&mut c).collect();
+        for k in kids {
+            stack.push(k);
+        }
+    }
+    for (name, params) in targets {
+        if let Some(ir) = irs.get_mut(&name) {
+            for p in params {
+                if !ir.route_params.contains(&p) {
+                    ir.route_params.push(p);
+                }
+            }
+        }
+    }
 }
 
 fn lower_one(
@@ -957,5 +1135,35 @@ function run() {
         let template_only = "<template>\n  <button>go</button>\n</template>\n";
         let fns = lower_source("t.vue", template_only, "vue").unwrap();
         assert!(fns.is_empty(), "template-only SFC lowered: {fns:?}");
+    }
+}
+
+#[cfg(test)]
+mod route_param_name_tests {
+    use super::path_param_names;
+
+    #[test]
+    fn express_colon_parameters() {
+        assert_eq!(path_param_names("/users/:id"), vec!["id"]);
+        assert_eq!(
+            path_param_names("/users/:userId/books/:bookId"),
+            vec!["userId", "bookId"]
+        );
+        assert!(path_param_names("/users").is_empty());
+    }
+
+    #[test]
+    fn flask_converter_parameters() {
+        assert_eq!(path_param_names("/users/<int:user_id>"), vec!["user_id"]);
+        assert_eq!(path_param_names("/files/<path:name>"), vec!["name"]);
+        assert_eq!(path_param_names("/x/<re(\"[0-9]+\"):id>"), vec!["id"]);
+        assert_eq!(path_param_names("/x/<slug>"), vec!["slug"]);
+    }
+
+    #[test]
+    fn fastapi_braced_parameters() {
+        assert_eq!(path_param_names("/items/{item_id}"), vec!["item_id"]);
+        assert_eq!(path_param_names("/items/{id:int}"), vec!["id"]);
+        assert!(path_param_names("/items/").is_empty());
     }
 }

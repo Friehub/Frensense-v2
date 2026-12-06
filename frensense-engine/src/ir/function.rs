@@ -524,6 +524,12 @@ pub struct FunctionIR {
     /// by a matching entry guard without a guard call inside the body.
     #[cfg_attr(feature = "serialize", serde(default))]
     pub entry_guards: Vec<String>,
+    /// Path parameter names a route registration declared for this handler:
+    /// `app.get("/users/:id", h)` and `@app.route("/users/<int:user_id>")`
+    /// both put `id` / `user_id` here. A parameter with one of these names
+    /// carries attacker-controlled request data even when the author never
+    /// named a request object - the router fills it from the URL.
+    pub route_params: Vec<String>,
     /// This IR is a module-level *data* binding, not a callable function:
     /// `const tools = {...}`, `const client = require("pkg")`. The harness
     /// lowers such initializers so non-dataflow checkers can assert policy
@@ -565,6 +571,7 @@ impl FunctionIR {
             language: String::new(),
             enclosing_fn: None,
             entry_guards: Vec::new(),
+            route_params: Vec::new(),
             is_static_data: false,
             analysis_incomplete: false,
             next_var_id: 1,

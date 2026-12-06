@@ -27,6 +27,16 @@ what this crate does.
   is reported separately as contradicted (CWE-863). Both rules ship rule
   cards, and both are gated on the vocabulary: a language whose pack declares
   no finder sinks makes no claims.
+- **Route-declared path parameters are sources.** `app.get("/users/:id", h)`,
+  `@app.route("/users/<int:user_id>")`, `@app.get("/items/{item_id}")` and a
+  reference to a named handler now record their path parameter names on the
+  handler IR (`FunctionIR::route_params`), and the source predicate treats a
+  parameter carrying one of those names as attacker-controlled. Before this,
+  only parameters named like a request object were sources, so the classic
+  path-parameter injection - `def get_user(user_id): cursor.execute(... +
+  user_id)` on `@app.route("/users/<int:user_id>")` - had no taint root at
+  all. The Python pack also gained the Flask/FastAPI/blueprint route
+  patterns that make those registrations visible.
 - **Finder and principal vocabulary for Python, Rust and Go.** `filter` /
   `filter_by` / `get_object_or_404` / `find_one` (Django, SQLAlchemy,
   MongoEngine), `find_by_id` / `find_one` / `find` (SeaORM, Mongo driver,

@@ -831,6 +831,7 @@ pub frensense_engine::ir::function::FunctionIR::is_static_data: bool
 pub frensense_engine::ir::function::FunctionIR::language: alloc::string::String
 pub frensense_engine::ir::function::FunctionIR::name: alloc::string::String
 pub frensense_engine::ir::function::FunctionIR::parameters: alloc::vec::Vec<frensense_engine::ir::function::VarId>
+pub frensense_engine::ir::function::FunctionIR::route_params: alloc::vec::Vec<alloc::string::String>
 pub frensense_engine::ir::function::FunctionIR::var_metadata: rustc_hash::FxHashMap<frensense_engine::ir::function::VarId, frensense_engine::ir::function::VarMetadata>
 impl frensense_engine::ir::function::FunctionIR
 pub fn frensense_engine::ir::function::FunctionIR::new(alloc::string::String) -> Self

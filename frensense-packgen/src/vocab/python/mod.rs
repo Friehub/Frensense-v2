@@ -24,6 +24,27 @@ use super::LanguageVocab;
 /// `get_object_or_404(pk=...)`). These are the fields the relational check
 /// treats as "which record", and they are what makes a finder call an
 /// access-control question at all.
+/// Route-registration call shapes (Flask/FastAPI/blueprint). Matched as a
+/// suffix of the callee text, so `app.route` covers `app.route(...)` wherever
+/// the receiver is named. Django's bare `path(...)` is deliberately absent:
+/// `path` is also `pathlib`/`os.path` vocabulary, and a false registration
+/// would taint arbitrary function parameters.
+static PY_ROUTE_PATTERNS: &[&str] = &[
+    "app.route",
+    "app.get",
+    "app.post",
+    "app.put",
+    "app.patch",
+    "app.delete",
+    "router.get",
+    "router.post",
+    "router.put",
+    "router.patch",
+    "router.delete",
+    "bp.route",
+    "blueprint.route",
+];
+
 static PY_IDOR_IDENTITY_KEYS: &[&str] = &["pk", "id", "slug", "uuid", "object_id", "key"];
 
 /// ORM finder/updater methods whose identity argument is request-shaped.
@@ -81,7 +102,7 @@ pub(crate) fn vocab() -> &'static LanguageVocab {
             classify_sanitizer: sanitizers::python_classify_sanitizer,
             propagators: propagators::PYTHON_PROPAGATORS,
             session_roots: &[],
-            route_patterns: &[],
+            route_patterns: PY_ROUTE_PATTERNS,
             policies: web::PY_POLICIES,
         }
     });

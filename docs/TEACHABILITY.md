@@ -75,6 +75,25 @@ or a name carrying the `_id`/`Id`/`ID` suffix. Records are the call result, or
 the pointee of an out-parameter argument (`db.First(&u, id)` in Go,
 `&record` in C) when the callee returns only a handle.
 
+### 3.2 Route-declared path parameters
+
+A handler's path parameter is attacker-controlled even when the author never
+names a request object. Lowering records the names a route declares on the
+handler IR (`FunctionIR::route_params`), and `is_source` treats a parameter
+with one of those names as a source: the router fills it from the URL.
+
+| Framework | Route shape | Declared parameter |
+|---|---|---|
+| Express / Fastify | `app.get("/users/:id", (req, res) => ...)` | `id` |
+| Flask / Django | `@app.route("/users/<int:user_id>")` | `user_id` |
+| FastAPI / Starlette | `@app.get("/items/{item_id}")` | `item_id` |
+| named handler | `app.get("/users/:id", listUsers)` | `id` on `listUsers` |
+
+Converters are stripped in either position (`<int:user_id>`, `{id:int}`,
+`<path:name>`), regex parameters keep their name (`<re("[0-9]+"):id>`), and a
+parameter the route does not declare stays clean - the negative twin asserts
+exactly that.
+
 Coverage follows the pack, not the code: a language whose vocabulary declares
 finder sinks is checked.
 

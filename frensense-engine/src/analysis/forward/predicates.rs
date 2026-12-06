@@ -136,7 +136,7 @@ pub(crate) fn is_source(
         return false;
     };
     if idx >= b.instructions.len() {
-        // Sentinel node: function parameter. Three ways a parameter is a
+        // Sentinel node: function parameter. Four ways a parameter is a
         // source:
         //   1. its conventional NAME is a source ("req", "input", "body");
         //   2. its TYPE annotation names one of the framework's request
@@ -150,7 +150,13 @@ pub(crate) fn is_source(
         // rename and the pack lists only member paths under `request`.
         if let Some(meta) = ir.var_metadata.get(&var) {
             let classified = meta.source_name.as_deref().is_some_and(|name| {
-                sources.contains(name) || sources.classifies_param(name, meta.type_name.as_deref())
+                sources.contains(name)
+                    || sources.classifies_param(name, meta.type_name.as_deref())
+                    // 4. the route declared this parameter in its path
+                    //    (`/users/:id`, `/users/<int:user_id>`, `/users/{id}`);
+                    //    the router fills it from the URL regardless of what
+                    //    the author called it.
+                    || ir.route_params.iter().any(|p| p == name)
             });
             if classified {
                 return true;
