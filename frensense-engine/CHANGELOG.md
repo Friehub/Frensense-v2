@@ -37,6 +37,15 @@ what this crate does.
   user_id)` on `@app.route("/users/<int:user_id>")` - had no taint root at
   all. The Python pack also gained the Flask/FastAPI/blueprint route
   patterns that make those registrations visible.
+- **Route coverage for NestJS, Next.js, gin/echo/chi/fiber and Flask.**
+  Decorator registrations now match whether or not the callee carries an `@`
+  sigil, which is what made NestJS's `@Get(":id")` unreachable before (the
+  pack pattern started with `@`, the lowered callee never does). Go gained
+  the receiver-qualified router forms (`r.GET`, `e.GET`, `app.Get`,
+  `router.Get`), and Next.js - which routes by directory shape rather than by
+  a call - declares its segments from the route file's path
+  (`app/api/users/[id]/route.ts`, `[...path]`, `[[id]]`, `pages/api/[id].ts`)
+  on the exported verb handlers.
 - **Finder and principal vocabulary for Python, Rust and Go.** `filter` /
   `filter_by` / `get_object_or_404` / `find_one` (Django, SQLAlchemy,
   MongoEngine), `find_by_id` / `find_one` / `find` (SeaORM, Mongo driver,

@@ -400,11 +400,16 @@ pub(crate) fn is_route_registration(
     // source dialect. The patterns are pack vocabulary (Phase 6.4): the
     // default pack installs them into `FactTable::route_patterns` keyed by
     // language, so bare lowering without facts gets verbs only.
+    // Decorator registrations (`@Get(":id")`, `@app.route(...)`) lower to a
+    // call whose callee text carries no `@`, so the sigil is stripped from
+    // both sides before the suffix check.
+    let callee_text = callee_text.trim_start_matches('@');
     facts
         .and_then(|f| f.route_patterns.get(spec.fact_language()))
         .is_some_and(|pats| {
-            pats.iter()
-                .any(|p| callee_text.ends_with(p.trim_end_matches('(')))
+            pats.iter().any(|p| {
+                callee_text.ends_with(p.trim_start_matches('@').trim_end_matches('('))
+            })
         })
 }
 
@@ -486,7 +491,12 @@ fn route_literal(node: tree_sitter::Node<'_>, source: &str) -> Option<String> {
         return None;
     }
     let inner = text.get(1..text.len().checked_sub(1)?)?;
-    inner.starts_with('/').then(|| inner.to_string())
+    let path_shaped = inner.is_empty()
+        || inner.starts_with('/')
+        || inner.starts_with(':')
+        || inner.starts_with('*')
+        || inner.contains(['/', ':', '{', '<', '[']);
+    path_shaped.then(|| inner.to_string())
 }
 
 /// Attach each route registration's path parameters to the handler it
@@ -498,6 +508,40 @@ fn route_literal(node: tree_sitter::Node<'_>, source: &str) -> Option<String> {
 /// decorator (`@app.route("/u/<int:user_id>")` above `def user(user_id)`).
 /// The handler's IR carries the names; `is_source` reads them, so the
 /// parameter is tainted from the URL even when it is not called `req`.
+/// Path parameters a Next.js route file declares. The framework routes by
+/// directory shape, not by a registration call: `app/api/users/[id]/route.ts`
+/// serves `/api/users/:id`, `[...slug]` is a catch-all and `[[id]]` an
+/// optional segment. Only files that are route handlers (`route.{ts,js,tsx,jsx}`
+/// under an `app` directory, or `pages/api/**`) are considered.
+fn nextjs_route_params(path: &str) -> Vec<String> {
+    let normalised = path.replace('\\', "/");
+    let file = normalised.rsplit('/').next().unwrap_or("");
+    let is_app_route = (normalised.starts_with("app/") || normalised.contains("/app/"))
+        && matches!(file, "route.ts" | "route.js" | "route.tsx" | "route.jsx" | "route.mjs");
+    let is_pages_api = normalised.contains("/pages/api/") && !is_app_route;
+    if !is_app_route && !is_pages_api {
+        return Vec::new();
+    }
+    let mut params = Vec::new();
+    for segment in normalised.split('/') {
+        // `[id]`, `[...path]`, `[[id]]` in App Router folders; `[id].ts` in
+        // `pages/api`. The name is whatever sits between the first `[` and
+        // the next `]`, minus optional-segment and catch-all markers.
+        let Some(open) = segment.find('[') else {
+            continue;
+        };
+        let rest = &segment[open + 1..];
+        let Some(close) = rest.find(']') else {
+            continue;
+        };
+        let name = rest[..close].trim_start_matches('[').trim_start_matches("...");
+        if !name.is_empty() {
+            params.push(name.to_string());
+        }
+    }
+    params
+}
+
 fn attach_route_params(
     irs: &mut FxHashMap<String, FunctionIR>,
     tree: &tree_sitter::Tree,
@@ -572,6 +616,18 @@ fn attach_route_params(
         let kids: Vec<_> = node.named_children(&mut c).collect();
         for k in kids {
             stack.push(k);
+        }
+    }
+    // Next.js: the file is the registration.
+    let file_params = nextjs_route_params(path);
+    if !file_params.is_empty() {
+        for name in irs.keys() {
+            if matches!(
+                name.as_str(),
+                "GET" | "POST" | "PUT" | "DELETE" | "PATCH" | "HEAD" | "OPTIONS"
+            ) {
+                targets.push((name.clone(), file_params.clone()));
+            }
         }
     }
     for (name, params) in targets {
@@ -1165,5 +1221,45 @@ mod route_param_name_tests {
         assert_eq!(path_param_names("/items/{item_id}"), vec!["item_id"]);
         assert_eq!(path_param_names("/items/{id:int}"), vec!["id"]);
         assert!(path_param_names("/items/").is_empty());
+    }
+}
+
+#[cfg(test)]
+mod nextjs_route_tests {
+    use super::nextjs_route_params;
+
+    #[test]
+    fn app_router_segments_are_parameters() {
+        assert_eq!(
+            nextjs_route_params("web/app/api/users/[id]/route.ts"),
+            vec!["id"]
+        );
+        assert_eq!(
+            nextjs_route_params("web/app/api/orgs/[orgId]/users/[userId]/route.ts"),
+            vec!["orgId", "userId"]
+        );
+        assert_eq!(
+            nextjs_route_params("app/files/[...path]/route.ts"),
+            vec!["path"]
+        );
+        assert_eq!(
+            nextjs_route_params("app/posts/[[id]]/route.ts"),
+            vec!["id"]
+        );
+    }
+
+    #[test]
+    fn pages_api_segments_are_parameters() {
+        assert_eq!(
+            nextjs_route_params("web/pages/api/users/[id].ts"),
+            vec!["id"]
+        );
+    }
+
+    #[test]
+    fn other_files_declare_nothing() {
+        assert!(nextjs_route_params("web/app/users/[id]/page.tsx").is_empty());
+        assert!(nextjs_route_params("src/server.ts").is_empty());
+        assert!(nextjs_route_params("web/app/dashboard/route.ts").is_empty());
     }
 }

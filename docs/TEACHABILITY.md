@@ -84,15 +84,23 @@ with one of those names as a source: the router fills it from the URL.
 
 | Framework | Route shape | Declared parameter |
 |---|---|---|
-| Express / Fastify | `app.get("/users/:id", (req, res) => ...)` | `id` |
-| Flask / Django | `@app.route("/users/<int:user_id>")` | `user_id` |
+| Express / Fastify / Hono | `app.get("/users/:id", (req, res) => ...)` | `id` |
+| NestJS | `@Get(":id") findOne(@Param("id") id)` | `id` |
+| Next.js (App Router) | `app/api/users/[id]/route.ts`, `[...path]`, `[[id]]` | `id` / `path` |
+| Next.js (Pages API) | `pages/api/users/[id].ts` | `id` |
+| Flask | `@app.route("/users/<int:user_id>")` | `user_id` |
 | FastAPI / Starlette | `@app.get("/items/{item_id}")` | `item_id` |
+| gin / echo / chi / fiber | `r.GET("/users/:id", getUser)` | `id` |
+| net/http / gorilla | `http.HandleFunc("/users/:id", getUser)` | `id` |
 | named handler | `app.get("/users/:id", listUsers)` | `id` on `listUsers` |
 
-Converters are stripped in either position (`<int:user_id>`, `{id:int}`,
-`<path:name>`), regex parameters keep their name (`<re("[0-9]+"):id>`), and a
-parameter the route does not declare stays clean - the negative twin asserts
-exactly that.
+Decorator registrations match with or without their `@` sigil, so NestJS's
+`@Get(":id")` and Flask's `@app.route(...)` reach the same predicate. Next.js
+declares its segments in the directory name, so a route file's exported verbs
+(`GET`, `POST`, ...) inherit them. Converters are stripped in either position
+(`<int:user_id>`, `{id:int}`, `<path:name>`), regex parameters keep their name
+(`<re("[0-9]+"):id>`), and a parameter the route does not declare stays clean -
+the negative twin asserts exactly that.
 
 Coverage follows the pack, not the code: a language whose vocabulary declares
 finder sinks is checked.

@@ -64,3 +64,18 @@ def read_item(item_id: str):
     let res = scan_py(src);
     assert_detected(&res, "fastapi path parameter", "execute");
 }
+
+#[test]
+fn probe_route_param_05_nestjs_decorator_declares_the_parameter() {
+    let src = r#"
+@Controller("users")
+export class UsersController {
+    @Get(":id")
+    findOne(@Param("id") id: string) {
+        db.query("SELECT * FROM users WHERE id = " + id);
+    }
+}
+"#;
+    let res = scan_ts(src);
+    assert_detected(&res, "nestjs path parameter", "query");
+}
