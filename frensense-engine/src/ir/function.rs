@@ -91,7 +91,7 @@ pub enum Operand {
 /// A Phi node for SSA representation. Evaluated at the start of a block.
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-pub struct Phi {
+pub(crate) struct Phi {
     /// Variable defined by the phi (the merged value).
     pub dest: VarId,
     /// One `(predecessor block, variable)` pair per incoming control-flow edge: the phi takes the variable that arrives along that edge.
@@ -358,7 +358,7 @@ impl Instruction {
     /// instruction define"; do not re-match the variants elsewhere, because
     /// a copy that forgets a variant silently drops findings on it.
     #[must_use]
-    pub fn dest(&self) -> Option<VarId> {
+    pub(crate) fn dest(&self) -> Option<VarId> {
         match self {
             Self::Assign { dest, .. }
             | Self::LoadField { dest, .. }
@@ -461,7 +461,7 @@ pub struct BasicBlock {
     /// Identifier of this block within its function.
     pub id: BlockId,
     /// Phi nodes evaluated at block entry, before any instruction.
-    pub phis: Vec<Phi>,
+    pub(crate) phis: Vec<Phi>,
     /// Instructions in execution order.
     pub instructions: Vec<Instruction>,
     /// How control leaves the block.

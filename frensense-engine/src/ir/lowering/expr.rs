@@ -72,7 +72,7 @@ impl<'a> LoweringContext<'a> {
     /// Lowers a unary operation.
     ///
     /// `++` and `--` become a read-modify-write of the operand, `&` becomes an `AddressOf` and `*` a `Dereference`; any other operator becomes a `UnaryOp` recording the token (or `neg` when no token is found).
-    pub fn visit_unary_op(&mut self, node: Node) -> Option<Operand> {
+    pub(crate) fn visit_unary_op(&mut self, node: Node) -> Option<Operand> {
         let mut cursor = node.walk();
         let mut operand_node = None;
         let mut op_node = None;

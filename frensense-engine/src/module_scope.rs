@@ -173,7 +173,7 @@ pub(crate) fn owns_declarations(
 /// A span whose parse does not cover it exactly is skipped: a missing finding
 /// is honest, a call on the wrong expression is not.
 ///
-/// A **write** span also gets a synthesized [`TEMPLATE_SINK_CALL`] carrying
+/// A **write** span also gets a synthesized `TEMPLATE_SINK_CALL` carrying
 /// its value. An **analysis-only** span is lowered and dropped: it is not a
 /// sink itself, but a sink inside it (Angular's `bypassSecurityTrust…`) must
 /// still reach the taint engine.

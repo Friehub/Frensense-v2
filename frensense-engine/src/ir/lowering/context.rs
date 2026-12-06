@@ -131,7 +131,7 @@ impl<'a> LoweringContext<'a> {
     }
 
     /// Dynamic cast query: consults learned bundle facts, then falls back to `LanguageSpec::is_cast`.
-    pub fn is_cast(&self, kind: &str) -> bool {
+    pub(crate) fn is_cast(&self, kind: &str) -> bool {
         let lang = self.spec.fact_language();
         if let Some(facts) = self.facts
             && let Some(has_feat) = facts.has_grammar_feature(lang, kind, GrammarFeature::Cast)
@@ -142,7 +142,7 @@ impl<'a> LoweringContext<'a> {
     }
 
     /// Dynamic template string query.
-    pub fn is_template_string(&self, kind: &str) -> bool {
+    pub(crate) fn is_template_string(&self, kind: &str) -> bool {
         let lang = self.spec.fact_language();
         if let Some(facts) = self.facts
             && let Some(has_feat) =
@@ -166,7 +166,7 @@ impl<'a> LoweringContext<'a> {
     }
 
     /// Dynamic destructuring pattern query.
-    pub fn is_destructuring_pattern(&self, kind: &str) -> bool {
+    pub(crate) fn is_destructuring_pattern(&self, kind: &str) -> bool {
         let lang = self.spec.fact_language();
         if let Some(facts) = self.facts
             && let Some(has_feat) =
@@ -178,7 +178,7 @@ impl<'a> LoweringContext<'a> {
     }
 
     /// Dynamic pair pattern query.
-    pub fn is_pair_pattern(&self, kind: &str) -> bool {
+    pub(crate) fn is_pair_pattern(&self, kind: &str) -> bool {
         let lang = self.spec.fact_language();
         if let Some(facts) = self.facts
             && let Some(has_feat) =
@@ -190,7 +190,7 @@ impl<'a> LoweringContext<'a> {
     }
 
     /// Dynamic pair entry query.
-    pub fn is_pair_entry(&self, kind: &str) -> bool {
+    pub(crate) fn is_pair_entry(&self, kind: &str) -> bool {
         let lang = self.spec.fact_language();
         if let Some(facts) = self.facts
             && let Some(has_feat) = facts.has_grammar_feature(lang, kind, GrammarFeature::PairEntry)
@@ -201,7 +201,7 @@ impl<'a> LoweringContext<'a> {
     }
 
     /// Dynamic straight-line ternary query.
-    pub fn is_ternary_straight_line(&self, kind: &str) -> bool {
+    pub(crate) fn is_ternary_straight_line(&self, kind: &str) -> bool {
         let lang = self.spec.fact_language();
         if let Some(facts) = self.facts
             && let Some(has_feat) =
@@ -213,7 +213,7 @@ impl<'a> LoweringContext<'a> {
     }
 
     /// Dynamic declaration assignment query.
-    pub fn is_declaration_assignment(&self, kind: &str) -> bool {
+    pub(crate) fn is_declaration_assignment(&self, kind: &str) -> bool {
         let lang = self.spec.fact_language();
         if let Some(facts) = self.facts
             && let Some(has_feat) =
@@ -225,7 +225,7 @@ impl<'a> LoweringContext<'a> {
     }
 
     /// Dynamic property kind query.
-    pub fn is_property_kind(&self, kind: &str) -> bool {
+    pub(crate) fn is_property_kind(&self, kind: &str) -> bool {
         let lang = self.spec.fact_language();
         if let Some(facts) = self.facts
             && let Some(has_feat) =
