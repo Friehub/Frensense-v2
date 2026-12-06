@@ -108,7 +108,7 @@ impl FactTable {
     /// `(call, package)`, because no entry variant carries it. Returns `false`
     /// when no signature is installed for that key, so a stale table is
     /// visible instead of silent.
-    pub fn qualify_sink_base_kinds(
+    pub(crate) fn qualify_sink_base_kinds(
         &mut self,
         call: &str,
         package: Option<&str>,
@@ -154,7 +154,7 @@ impl FactTable {
     /// `(call, package)`, because no entry variant carries it. Returns `false`
     /// when no signature is installed for that key, so a stale table is
     /// visible instead of silent.
-    pub fn qualify_sink_role(
+    pub(crate) fn qualify_sink_role(
         &mut self,
         call: &str,
         package: Option<&str>,

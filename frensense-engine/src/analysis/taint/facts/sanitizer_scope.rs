@@ -96,7 +96,7 @@ impl FactTable {
     /// map under the reserved `CLASS_SCOPED_SANITIZER_PREFIX` key, so the
     /// table keeps its shape: one entry `(class:<id>, call)` per class. An
     /// empty `classes` list is a plain, unscoped install.
-    pub fn add_class_scoped_sanitizer(&mut self, fact: SanitizerFact, classes: &[String]) {
+    pub(crate) fn add_class_scoped_sanitizer(&mut self, fact: SanitizerFact, classes: &[String]) {
         if classes.is_empty() {
             match &fact.package {
                 Some(pkg) => {
@@ -125,7 +125,7 @@ impl FactTable {
     ///
     /// The fact is moved out of the unscoped/package-scoped slot and
     /// re-installed under the class keys of
-    /// [`Self::add_class_scoped_sanitizer`]. Returns `false` when no fact is
+    /// `Self::add_class_scoped_sanitizer`. Returns `false` when no fact is
     /// installed for `(package, call)`.
     pub fn scope_sanitizer(
         &mut self,
@@ -188,7 +188,7 @@ impl FactTable {
     /// reading). A package-qualified class scope follows the same recall-safe
     /// rule as `FactTable::sanitizer_fact_scoped` (crate-internal): it only
     /// fires once import resolution confirms its package.
-    pub fn sanitizer_classes(&self, call: &str, origin_package: Option<&str>) -> Vec<String> {
+    pub(crate) fn sanitizer_classes(&self, call: &str, origin_package: Option<&str>) -> Vec<String> {
         let mut classes: Vec<String> = Vec::new();
         for ((scope, scoped_call), fact) in &self.scoped_sanitizer_facts {
             if scoped_call != call || !class_scope_package_matches(fact, origin_package) {

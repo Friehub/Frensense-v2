@@ -601,7 +601,8 @@ impl LearnedFactEntry {
 
     /// Insert this fact into a [`FactTable`] as [`Provenance::Learned`]
     /// (the bundle path: a corpus taught it).
-    pub fn apply(&self, table: &mut FactTable) {
+    #[cfg(test)]
+    pub(crate) fn apply(&self, table: &mut FactTable) {
         self.apply_with(table, Provenance::Learned);
     }
 

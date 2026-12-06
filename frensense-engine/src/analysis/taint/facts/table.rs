@@ -793,7 +793,7 @@ impl FactTable {
     /// return (`tainted_receiver: false`)? Keyed like `propagators`: full
     /// name first, then last segment; a key with no declaration defaults to
     /// pass-through (not blocked).
-    pub fn propagator_blocks_receiver(&self, call: &str) -> bool {
+    pub(crate) fn propagator_blocks_receiver(&self, call: &str) -> bool {
         if let Some(&blocked) = self.propagator_blocks_receiver.get(call) {
             return blocked;
         }
