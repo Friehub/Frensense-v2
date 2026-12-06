@@ -108,11 +108,11 @@ pub struct InputAccounting {
     /// leaves this at 0; a frontend that discovers input sets it. A file whose
     /// extension has no language spec is counted in `failed` instead.
     pub unsupported: usize,
-    /// Paths of failed files, capped at [`PARTIAL_SAMPLE`].
+    /// Paths of failed files, capped at `PARTIAL_SAMPLE`.
     pub failed_files: Vec<String>,
     /// Files whose parse tree contains errors: partially analyzed.
     pub parse_partial: usize,
-    /// Paths of those files, capped at [`PARTIAL_SAMPLE`] so a corpus of
+    /// Paths of those files, capped at `PARTIAL_SAMPLE` so a corpus of
     /// broken files cannot bloat the report.
     pub parse_partial_files: Vec<String>,
     /// Functions extracted across every successfully lowered file.
@@ -120,7 +120,7 @@ pub struct InputAccounting {
 }
 
 /// How many `parse_partial_files` paths the report keeps per scan.
-pub const PARTIAL_SAMPLE: usize = 25;
+pub(crate) const PARTIAL_SAMPLE: usize = 25;
 
 /// What the program graph contained when the taint phase started walking.
 #[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
