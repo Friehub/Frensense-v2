@@ -218,7 +218,7 @@ struct LoweredFile<'a> {
     error: Option<String>,
 }
 
-/// Lowering outcome for one file, returned by [`ProgramBuilder::add_file`].
+/// Lowering outcome for one file, returned by `ProgramBuilder::add_file`.
 ///
 /// This is the per-file feedback a frontend renders as progress: which file
 /// finished, how many functions it produced, whether the parse tree was
@@ -266,7 +266,7 @@ impl<'a> ProgramBuilder<'a> {
     /// A lowering failure is contained here: the file is retained as an
     /// error in the accounting and reported through [`FileReport::error`],
     /// exactly as [`scan`] reports a failed file.
-    pub fn add_file(
+    pub(crate) fn add_file(
         &mut self,
         path: &str,
         source: &'a str,
@@ -276,7 +276,7 @@ impl<'a> ProgramBuilder<'a> {
         self.add_file_with_companion(path, source, ext, facts, None)
     }
 
-    /// [`add_file`](Self::add_file) with a companion source for external
+    /// `add_file`(Self::add_file) with a companion source for external
     /// Angular templates: the sibling component file whose field initializers
     /// become the template's component scope.
     pub fn add_file_with_companion(
@@ -445,7 +445,8 @@ impl<'a> ProgramBuilder<'a> {
 /// # Errors
 /// Lowering failures are recorded in the returned program's error accounting
 /// rather than returned: a scan continues without the file and says so.
-pub fn prepare(files: &[(String, String, String)]) -> Result<PreparedProgram, String> {
+#[cfg(test)]
+pub(crate) fn prepare(files: &[(String, String, String)]) -> Result<PreparedProgram, String> {
     prepare_with_facts(files, None)
 }
 
@@ -493,7 +494,7 @@ impl PreparedProgram {
     /// entry, even one that declares no function); `file_source` is the
     /// fallback for a program built before that layer ran.
     #[must_use]
-    pub fn files(&self) -> Vec<&str> {
+    pub(crate) fn files(&self) -> Vec<&str> {
         let mut files: Vec<&str> = if self.file_imports.is_empty() {
             self.file_source.keys().map(String::as_str).collect()
         } else {
