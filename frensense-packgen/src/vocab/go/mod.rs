@@ -15,6 +15,19 @@ mod http;
 
 use super::LanguageVocab;
 
+/// GORM record finders: `db.First(&user, id)`, `db.Take(&user, "id = ?", id)`
+/// and the delete-by-key forms. Keys are the column names a request can
+/// name in a lookup payload.
+static GO_IDOR_IDENTITY_KEYS: &[&str] = &["id", "ID", "uuid", "slug"];
+
+static GO_IDOR_SINKS: &[(&str, &[&str])] = &[
+    ("First", GO_IDOR_IDENTITY_KEYS),
+    ("Take", GO_IDOR_IDENTITY_KEYS),
+    ("Last", GO_IDOR_IDENTITY_KEYS),
+    ("Find", GO_IDOR_IDENTITY_KEYS),
+    ("Delete", GO_IDOR_IDENTITY_KEYS),
+];
+
 /// Assemble the full Go `LanguageVocab` from the per-framework family files.
 pub(crate) fn vocab() -> &'static LanguageVocab {
     static V: LazyVocab = LazyVocab {
@@ -26,7 +39,7 @@ pub(crate) fn vocab() -> &'static LanguageVocab {
                 package_scoped_sinks: db::GO_PACKAGE_SCOPED_SINKS,
                 sink_names: db::GO_SINK_NAMES,
                 sink_signatures: db::GO_SINK_SIGNATURES,
-                idor_sinks: &[],
+                idor_sinks: GO_IDOR_SINKS,
                 source_patterns: http::GO_SOURCE_PATTERNS,
                 request_param_names: http::GO_REQUEST_PARAM_NAMES,
                 sanitizer_names: db::GO_SANITIZER_NAMES,

@@ -10,6 +10,19 @@
 /// `binding_safe: true` means the args are bound and not directly
 /// injectable.
 pub(crate) static PY_SINK_SIGNATURES: &[(&str, &[usize], bool)] = &[
+    // ── ORM finders: the identity argument decides which record is read,
+    //    so they are sinks and the relational check's trigger vocabulary at
+    //    once (Django, SQLAlchemy, MongoEngine spellings) ──
+    ("filter", &[0], false),
+    ("filter_by", &[0], false),
+    ("get_object_or_404", &[0], false),
+    ("get_or_404", &[0], false),
+    ("get_by_id", &[0], false),
+    ("get_by_pk", &[0], false),
+    ("find_by_id", &[0], false),
+    ("find_one", &[0], false),
+    ("find_one_or_404", &[0], false),
+    ("first_or_404", &[0], false),
     // ── DB-API / sqlite3 / psycopg / mysql-connector: execute(sql, params) ──
     ("execute", &[0], true),
     ("executemany", &[0], true), // executemany(sql, seq_of_params)

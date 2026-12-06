@@ -27,6 +27,15 @@ what this crate does.
   is reported separately as contradicted (CWE-863). Both rules ship rule
   cards, and both are gated on the vocabulary: a language whose pack declares
   no finder sinks makes no claims.
+- **Finder and principal vocabulary for Python, Rust and Go.** `filter` /
+  `filter_by` / `get_object_or_404` / `find_one` (Django, SQLAlchemy,
+  MongoEngine), `find_by_id` / `find_one` / `find` (SeaORM, Mongo driver,
+  Diesel) and `First` / `Take` / `Last` / `Find` / `Delete` (GORM) now carry
+  identity keys, so the relational check and the taint IDOR class cover four
+  languages instead of one. The auth-guard hints gained the Python spellings
+  (`request.user`, `g.user`, `current_user`). C declares none on purpose:
+  no C ORM defines portable finder names, so a pack-level list would claim
+  every keyed lookup; a bundle can supply them per codebase instead.
 
 ## [0.11.0]
 

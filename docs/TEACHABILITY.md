@@ -53,7 +53,38 @@ The table below details the 13 subsystems supported by `LearnedFactEntry` (locat
 | **10** | `SchemaPolicy(SchemaPolicyFact)` | Identifiers for schema validation builders, enforcers, and bound keywords. | Suppresses alerts when inputs pass through certified schema validators. |
 | **11** | `GrammarRole { language, node_kind, role }` | Dynamic Tree-Sitter AST node role mapping (Functions, Calls, Declarations, Branches). | Allows the engine to parse and classify new language constructs dynamically. |
 | **12** | `GrammarFeature { language, node_kind, feature }` | Dynamic syntax feature classification (Destructuring, Template Strings, Ternaries). | Extends IR lowering logic to support language-specific expressions. |
-| **13** | `IdorFinderSink { call, keys }` | Data-access query methods and multi-tenant access control payload keys. | Flags object-level queries missing required tenant/ownership scoping keys. |
+| **13** | `IdorFinderSink { call, keys }` | Data-access query methods and multi-tenant access control payload keys. | Arms the taint IDOR class and the relational (§3.1) trigger: a finder call whose key is request-derived. |
+
+### 3.1 Relational authorization (`authz_objects`)
+
+The function-scoped check `checks::authz` asks the question value flow cannot:
+*may this principal act on this object?* For every call whose last segment is
+an `IdorFinderSink` entry and whose key is request-derived, it looks for one of
+two proofs in the IR and reports the load when neither holds.
+
+| Proof | Shape | Rule otherwise |
+|---|---|---|
+| **scoped** | `findOne({ _id: id, userId: req.user.id })`, `filter(id=id, owner=user)` — owner field bound to a principal in the query itself | `authz_object_access_unproven` (CWE-639/862) |
+| **guard** | a dominating branch comparing the record's owner field with a principal whose reject path cannot reach any use of the record | `authz_object_access_unproven` |
+| **contradicted** | a guard that compares the owner field with *request* data (`doc.userId !== req.params.userId`) — both sides caller-controlled | `authz_object_access_contradicted` (CWE-863) |
+
+A **principal** is any expression whose dotted path contains an
+`auth_guard_hints` entry (`req.user`, `request.user`, `g.user`, `session.user`,
+`currentuser`, `loggedinuser`, ...). An **owner field** is an `idor_keys` entry
+or a name carrying the `_id`/`Id`/`ID` suffix. Records are the call result, or
+the pointee of an out-parameter argument (`db.First(&u, id)` in Go,
+`&record` in C) when the callee returns only a handle.
+
+Coverage follows the pack, not the code: a language whose vocabulary declares
+finder sinks is checked.
+
+| Language | Finder vocabulary | Status |
+|---|---|---|
+| JavaScript / TypeScript | `findOne`, `findByIdAndUpdate`, `find`, `updateMany`, ... | checked |
+| Python | `filter`, `filter_by`, `get_object_or_404`, `find_one`, ... | checked |
+| Rust | `find_by_id` (SeaORM), `find_one` (Mongo), `find` (Diesel) | checked |
+| Go | `First`, `Take`, `Last`, `Find`, `Delete` (GORM) | checked |
+| C | none — no C ORM defines portable finder names | silent by design; a bundle can supply them per codebase |
 
 ---
 

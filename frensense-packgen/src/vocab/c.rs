@@ -112,6 +112,15 @@ pub(super) static C_SANITIZER_NAMES: &[&str] = &[
 
 pub(super) static C_ROUTE_PATTERNS: &[&str] = &[];
 
+/// C declares no object-finder vocabulary, on purpose. There is no C ORM
+/// whose method names could carry it: a C data-access helper is named by the
+/// application (`get_client_by_id`), so a pack-level list would be guessing
+/// and would claim every keyed lookup in every C project. The relational
+/// authorization check is therefore silent for C unless a bundle supplies
+/// finder facts for the codebase, which is the honest place for that
+/// knowledge. The ownership-guard half of the check is language-agnostic and
+/// starts working the moment such facts exist.
+
 fn c_classify_sanitizer(call: &str) -> Option<SanitizerKind> {
     match call_last_segment(call) {
         "atoi" | "atol" | "atof" | "strtol" | "strtoul" | "strlen" | "strnlen" | "wcslen"

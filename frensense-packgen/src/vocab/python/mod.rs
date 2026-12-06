@@ -20,6 +20,31 @@ use std::sync::LazyLock;
 
 use super::LanguageVocab;
 
+/// Identity payload keys a Python finder call may carry (`filter(id=...)`,
+/// `get_object_or_404(pk=...)`). These are the fields the relational check
+/// treats as "which record", and they are what makes a finder call an
+/// access-control question at all.
+static PY_IDOR_IDENTITY_KEYS: &[&str] = &["pk", "id", "slug", "uuid", "object_id", "key"];
+
+/// ORM finder/updater methods whose identity argument is request-shaped.
+/// Framework-agnostic by choice: Django (`objects.filter`,
+/// `get_object_or_404`) and SQLAlchemy/MongoEngine (`filter_by`,
+/// `find_by_id`, `find_one`) use these names, and a receiver on an unknown
+/// object is never enough to invent a claim - the check still needs a
+/// request-derived key and a missing ownership proof.
+static PY_IDOR_SINKS: &[(&str, &[&str])] = &[
+    ("filter", PY_IDOR_IDENTITY_KEYS),
+    ("filter_by", PY_IDOR_IDENTITY_KEYS),
+    ("get_object_or_404", PY_IDOR_IDENTITY_KEYS),
+    ("get_or_404", PY_IDOR_IDENTITY_KEYS),
+    ("get_by_id", PY_IDOR_IDENTITY_KEYS),
+    ("get_by_pk", PY_IDOR_IDENTITY_KEYS),
+    ("find_by_id", PY_IDOR_IDENTITY_KEYS),
+    ("find_one", PY_IDOR_IDENTITY_KEYS),
+    ("find_one_or_404", PY_IDOR_IDENTITY_KEYS),
+    ("first_or_404", PY_IDOR_IDENTITY_KEYS),
+];
+
 /// Assemble the full Python `LanguageVocab` from the per-framework
 /// family files.
 pub(crate) fn vocab() -> &'static LanguageVocab {
@@ -45,7 +70,11 @@ pub(crate) fn vocab() -> &'static LanguageVocab {
             package_scoped_sinks: &[],
             sink_names: sink_names.as_slice(),
             sink_signatures: db::PY_SINK_SIGNATURES,
-            idor_sinks: &[],
+            // Django ORM / SQLAlchemy finder methods: the payload keys are
+            // the identity fields a request can name. `get` alone is left
+            // out on purpose - it is also `dict.get` and `cache.get`, and a
+            // bare-name match would claim every keyed lookup.
+            idor_sinks: PY_IDOR_SINKS,
             source_patterns: web::PY_SOURCE_PATTERNS,
             request_param_names: web::PY_REQUEST_PARAM_NAMES,
             sanitizer_names: sanitizers::PY_SANITIZER_NAMES,

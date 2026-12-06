@@ -13,6 +13,13 @@
 /// package) and `xx.Query` (sqlx export) arm the same fact under either
 /// import origin.
 pub(crate) static GO_SINK_SIGNATURES: &[(&str, &[usize], bool)] = &[
+    // GORM record finders: First/Take/Last/Delete take the destination at
+    // slot 0 and the key condition at slot 1.
+    ("First", &[1], false),
+    ("Take", &[1], false),
+    ("Last", &[1], false),
+    ("Find", &[1], false),
+    ("Delete", &[1], false),
     // database/sql: Query/Exec(sql, args...)
     ("Query", &[0], true),
     ("QueryRow", &[0], true),

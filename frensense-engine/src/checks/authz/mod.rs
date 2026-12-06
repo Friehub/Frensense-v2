@@ -263,6 +263,48 @@ impl<'a> FnIndex<'a> {
         false
     }
 
+    /// Is this variable a query payload the body builds field by field
+    /// (`{ _id: id }`)? Payloads are excluded from the record candidates:
+    /// they are the call's input, not the object it reads.
+    fn is_payload_object(&self, var: VarId, facts: &FactTable) -> bool {
+        self.ir.blocks.values().any(|b| {
+            b.instructions.iter().any(|ins| {
+                matches!(ins, Instruction::StoreField { base, field, .. }
+                    if *base == var && facts.idor_keys.contains(field))
+            })
+        })
+    }
+
+    /// The object an address-of argument names (`&u` -> `u`). Go and C
+    /// finders write the record through an out-parameter and return an error
+    /// or a handle, so the record is the argument, not the call result.
+    fn pointee_of(&self, var: VarId) -> Option<VarId> {
+        let mut cur = var;
+        let mut seen = false;
+        for _ in 0..MAX_HOPS {
+            match self.instrs.get(&cur) {
+                Some(Instruction::AddressOf { src, .. }) => {
+                    cur = *src;
+                    seen = true;
+                }
+                Some(Instruction::UnaryOp {
+                    op,
+                    src: Operand::Var(v),
+                    ..
+                }) if op == "&" || op == "*" => {
+                    cur = *v;
+                    seen = true;
+                }
+                Some(Instruction::Cast {
+                    src: Operand::Var(v),
+                    ..
+                }) => cur = *v,
+                _ => break,
+            }
+        }
+        seen.then_some(cur)
+    }
+
     /// The owner field a *record* carries (`doc.userId` -> `userId`), through
     /// `Assign`/`Cast` chains.
     fn owner_field_of(&self, var: VarId, facts: &FactTable) -> Option<String> {
@@ -348,6 +390,29 @@ impl<'a> FnIndex<'a> {
                             src: Operand::Var(v),
                             ..
                         } if aliases.contains(v) && aliases.insert(*dest) => grew = true,
+                        // A pointer and its pointee are one object: Go and C
+                        // out-parameter calls hand the record to the callee as
+                        // `&u`, and the body then reads `u`.
+                        Instruction::UnaryOp {
+                            dest,
+                            src: Operand::Var(v),
+                            ..
+                        } if aliases.contains(v) && aliases.insert(*dest) => grew = true,
+                        Instruction::UnaryOp {
+                            dest,
+                            src: Operand::Var(v),
+                            ..
+                        } if aliases.contains(dest) && aliases.insert(*v) => grew = true,
+                        Instruction::AddressOf { dest, src }
+                            if aliases.contains(src) && aliases.insert(*dest) =>
+                        {
+                            grew = true;
+                        }
+                        Instruction::AddressOf { dest, src }
+                            if aliases.contains(dest) && aliases.insert(*src) =>
+                        {
+                            grew = true;
+                        }
                         _ => {}
                     }
                 }
@@ -385,12 +450,18 @@ impl<'a> FnIndex<'a> {
 
 /// Is the instruction a pure copy of one of `aliases`?
 fn is_copy_of(ins: &Instruction, aliases: &FxHashSet<VarId>) -> bool {
+    if let Instruction::AddressOf { src, .. } = ins {
+        return aliases.contains(src);
+    }
     matches!(
         ins,
         Instruction::Assign {
             src: Operand::Var(v),
             ..
         } | Instruction::Cast {
+            src: Operand::Var(v),
+            ..
+        } | Instruction::UnaryOp {
             src: Operand::Var(v),
             ..
         } if aliases.contains(v)
@@ -433,6 +504,7 @@ fn basis_contains(ir: &FunctionIR, base: VarId, root: VarId) -> bool {
 fn instruction_reads(ins: &Instruction, var: VarId) -> bool {
     let reads = |op: &Operand| matches!(op, Operand::Var(v) if *v == var);
     match ins {
+        Instruction::AddressOf { src, .. } => *src == var,
         Instruction::Assign { src, .. }
         | Instruction::Cast { src, .. }
         | Instruction::UnaryOp { src, .. } => reads(src),
@@ -579,13 +651,17 @@ fn side_of(index: &FnIndex<'_>, operand: &Operand, facts: &FactTable) -> Side {
     if index.is_principal(*v, facts) {
         return Side::Principal;
     }
+    // Owner before request: `filter(id=...)` makes the *record* derive from
+    // request data too, but `record.owner_id` is still the record's owner
+    // field. `owner_field_of` requires a call-result base, so a request-carried
+    // `req.params.userId` does not qualify.
+    if let Some(field) = index.owner_field_of(*v, facts) {
+        return Side::Owner(field);
+    }
     if index.param_derived(*v) {
         return Side::Request;
     }
-    match index.owner_field_of(*v, facts) {
-        Some(field) => Side::Owner(field),
-        None => Side::Server,
-    }
+    Side::Server
 }
 
 /// Prove that the record loaded into `loaded` is only used under an
@@ -594,7 +670,7 @@ fn prove(
     index: &FnIndex<'_>,
     facts: &FactTable,
     operands: &[(Operand, Option<&str>)],
-    loaded: VarId,
+    loaded: &FxHashSet<VarId>,
     loaded_at: (BlockId, usize),
     doms: &FxHashMap<BlockId, FxHashSet<BlockId>>,
 ) -> Proof {
@@ -610,7 +686,10 @@ fn prove(
         }
     }
 
-    let aliases = index.alias_set(loaded);
+    let mut aliases: FxHashSet<VarId> = FxHashSet::default();
+    for v in loaded {
+        aliases.extend(index.alias_set(*v));
+    }
     let uses = index.uses_of(&aliases, loaded_at);
     if uses.is_empty() {
         // The record is never read: nothing is exposed, so there is no
@@ -784,11 +863,29 @@ pub(crate) fn check(ir: &FunctionIR, facts: &FactTable) -> Vec<CheckerFinding> {
             if !facts.idor_finder_sinks.contains(call) {
                 continue;
             }
-            let Some(loaded) = ins.dest() else { continue };
+            // The records this call produces: its result, plus every
+            // argument object it writes through (`db.First(&u, id)` fills
+            // `u` and returns a handle). Query payloads and request-derived
+            // values are inputs, not records.
+            let mut loaded: FxHashSet<VarId> = FxHashSet::default();
+            if let Some(d) = ins.dest() {
+                loaded.insert(d);
+            }
+            for (op, _) in &operands {
+                if let Operand::Var(v) = op
+                    && !index.param_derived(*v)
+                    && !index.is_payload_object(*v, facts)
+                {
+                    loaded.insert(index.pointee_of(*v).unwrap_or(*v));
+                }
+            }
+            if loaded.is_empty() {
+                continue;
+            }
             let Some(key) = request_key(&index, facts, &operands) else {
                 continue;
             };
-            let finding = match prove(&index, facts, &operands, loaded, (*bid, idx), &doms) {
+            let finding = match prove(&index, facts, &operands, &loaded, (*bid, idx), &doms) {
                 Proof::None => Some((
                     UNPROVEN,
                     format!(

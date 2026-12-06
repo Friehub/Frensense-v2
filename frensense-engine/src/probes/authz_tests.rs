@@ -106,3 +106,68 @@ fn probe_authz_05_non_request_key_is_not_an_access_control_claim() {
         rules(&res)
     );
 }
+
+#[test]
+fn probe_authz_06_python_orm_finder_has_no_owner_proof() {
+    let src = r#"
+def handler(request):
+    doc = User.objects.filter(id=request.args["id"])
+    return JsonResponse(doc)
+"#;
+    let res = scan_py(src);
+    assert!(
+        rules(&res).contains(&crate::checks::authz::UNPROVEN),
+        "expected an unproven Django ORM load, got {:?}",
+        rules(&res)
+    );
+}
+
+#[test]
+fn probe_authz_07_python_principal_guard_is_a_proof() {
+    let src = r#"
+def handler(request):
+    doc = User.objects.filter(id=request.args["id"])
+    if doc.owner_id != request.user.id:
+        return HttpResponseForbidden()
+    return JsonResponse(doc)
+"#;
+    let res = scan_py(src);
+    assert!(
+        !rules(&res).contains(&crate::checks::authz::UNPROVEN),
+        "the principal guard proves ownership, got {:?}",
+        rules(&res)
+    );
+}
+
+#[test]
+fn probe_authz_08_rust_orm_finder_has_no_owner_proof() {
+    let src = r#"
+fn handler(req: Request, db: Db) {
+    let record = db.find_by_id(req.query("id"));
+    send(record);
+}
+"#;
+    let res = scan_rust(src);
+    assert!(
+        rules(&res).contains(&crate::checks::authz::UNPROVEN),
+        "expected an unproven ORM finder, got {:?}",
+        rules(&res)
+    );
+}
+
+#[test]
+fn probe_authz_09_go_gorm_finder_has_no_owner_proof() {
+    let src = r#"
+func handler(c *gin.Context, db *gorm.DB) {
+    var u User
+    db.First(&u, c.Query("id"))
+    c.JSON(200, u)
+}
+"#;
+    let res = scan_go(src);
+    assert!(
+        rules(&res).contains(&crate::checks::authz::UNPROVEN),
+        "expected an unproven GORM load, got {:?}",
+        rules(&res)
+    );
+}
