@@ -662,6 +662,16 @@ pub fn scan_prepared(
     // cannot be pinned to a location; it is counted, never silently dropped.
     let (located, unlocated_sinks) = locate_findings(&engine.findings, fn_file, file_source);
 
+    // The routes every handler serves and the local paths every client call
+    // names: the one product of a scan that the caller joins across programs.
+    let ir_views: Vec<&FunctionIR> = statics.values().copied().collect();
+    let http_boundary = checks::http_boundary::collect(
+        &ir_views,
+        facts,
+        &prepared.fn_file,
+        &prepared.file_source,
+    );
+
     // Locate checker findings the same way: function → file, span → line/col.
     let (located_checker, unlocated_checks) =
         locate_checker_findings(&checker_findings, fn_file, file_source);
@@ -748,6 +758,7 @@ pub fn scan_prepared(
         located,
         located_checker,
         checker: checker_findings,
+        http_boundary,
         errors,
         analysis_incomplete,
         telemetry,
@@ -830,6 +841,11 @@ pub struct ScanResult {
     /// These have no taint path by definition; they are policy assertions
     /// over the API/constant choices in the lowered IR.
     pub checker: Vec<CheckerFinding>,
+    /// What this program serves and asks for over HTTP. The cross-runtime
+    /// join needs every program of a project, so the evidence travels with
+    /// the result and is joined once by the caller
+    /// ([`checks::http_boundary::join`]) rather than per program.
+    pub http_boundary: checks::http_boundary::Evidence,
     /// Errors collected during the scan (for example files that failed to lower).
     pub errors: Vec<String>,
     /// Functions analyzed in degraded form because their per-function work

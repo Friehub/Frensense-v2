@@ -183,6 +183,10 @@ impl Engine {
             read_failures_count,
         );
         let mut result = scan::ScanResult::default();
+        // The cross-runtime route join needs the whole project, and a project
+        // is scanned as one part per language group. Each part brings its own
+        // evidence; the join runs once, after every part is in.
+        let mut http_boundary = frensense_engine::checks::http_boundary::Evidence::default();
         let observer = std::sync::Mutex::new(observer);
         let graph = &angular_scope::graph(&files);
         for group in groups.values() {
@@ -321,6 +325,7 @@ impl Engine {
             }
             result.findings.extend(part.findings);
             result.located.extend(part.located);
+            http_boundary.merge(std::mem::take(&mut part.http_boundary));
             result.located_checker.extend(part.located_checker);
             result.checker.extend(part.checker);
             result.telemetry.merge(part.telemetry);
@@ -331,6 +336,12 @@ impl Engine {
             self.analysis_incomplete
                 .append(&mut part.analysis_incomplete);
         }
+        // A client call in one language group against a route registered in
+        // another: the one check whose input is the whole project.
+        result
+            .located_checker
+            .extend(frensense_engine::checks::http_boundary::join(&http_boundary));
+        result.http_boundary = http_boundary.clone();
         // Successfully read files were already counted by each language
         // group's scan. Add only supported paths that failed before grouping.
         result.telemetry.input.submitted += read_failures.len();

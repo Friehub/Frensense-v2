@@ -115,16 +115,24 @@ finder sinks is checked.
 
 ### 3.3 Cross-runtime route join (`http_boundary`)
 
-The only check that reads two languages at once. Every other analysis stays
-inside one runtime; the HTTP contract is the boundary they share, and nothing
-else relates the URL a client builds to the route a server serves.
+The only analysis that reads two runtimes at once. Every other one stays
+inside a single program; the HTTP contract is the boundary they share, and
+nothing else relates the URL a client builds to the route a server answers.
 
-Both sides come from data that already exists:
+It runs in two phases, because one program is never the whole project: the CLI
+scans a tree in per-language groups, so a route registered in Python and a
+call made in TypeScript are lowered into different programs. Lowering
+therefore *collects* `checks::http_boundary::Evidence` into every `ScanResult`
+- what that program serves, what it asks for - and the runner merges the
+evidence of every group and calls `join` once, over the whole project.
+
+Both halves come from data that already exists:
 
 - **server**: each handler IR's `route_paths` (`"GET /users/:id"`), recorded at
   lowering from the registration call's literal pattern - Express, Fastify,
   NestJS, Flask, FastAPI, gin, echo, chi, fiber, net/http - or from the route
-  file's own path for Next.js;
+  file's own path for Next.js. Static routes are recorded too; only the
+  *parameters* of a pattern are conditional on it having any.
 - **client**: calls whose callee is in `FactTable::http_clients` with a literal
   path. `fetch`, `axios.get`, `ky.get`, `got.post` for JS/TS; `requests.get`,
   `httpx.post`, `urllib.request.urlopen` for Python; `http.Get`, `client.Do`,
@@ -135,11 +143,20 @@ equals the route's, dynamic segments (`:id`, `<int:id>`, `{id}`, `[id]`,
 `[...slug]`) accept anything, and the methods agree - `route`-style
 registrations accept every method, `@app.get(...)` only GET.
 
-`http_boundary_unmatched_route` (Hygiene tier) reports a client request no
-handler serves. It is deliberately conservative: only literal, same-origin
-paths are joined (an absolute URL names another service, a template literal is
-not a constant), and a scan that registers no route at all is silent - a
-frontend-only scan has nothing to join against.
+**Mount prefixes.** A router mounted where the scan cannot see it -
+`include_router(users.router, prefix="/api/v1")`, `app.use("/api", r)`,
+`Blueprint(url_prefix=...)` - serves `/api/v1/users/1` from a `/users/{id}`
+pattern. A request therefore also matches when the pattern is a *tail* of it,
+but only for patterns carrying at least one literal segment: a catch-all like
+`/{id}` would otherwise accept every path in the program. This is the one
+heuristic in the join, and it trades a little precision for the fact that
+mount prefixes are invisible in the lowered IR.
+
+`http_boundary_unmatched_route` (Hygiene tier, warning severity) reports a
+client request no handler serves. It is deliberately conservative: only
+literal, same-origin paths are joined (an absolute URL names another service, a
+template literal is not a constant), and a project that registers no route at
+all is silent - a frontend-only scan has nothing to join against.
 
 ---
 

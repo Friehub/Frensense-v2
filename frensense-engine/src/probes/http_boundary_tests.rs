@@ -6,16 +6,14 @@
 //! The join is the only check that reads two languages at once: the client
 //! call comes from one file, the route it must reach from another. The twins
 //! keep a matched request silent and report a request nobody serves, and a
-//! frontend-only scan - where nothing serves anything - stays silent.
+//! frontend-only scan - where nothing serves anything - stays silent, and a
+//! router mounted under a prefix the scan cannot see still answers its
+//! prefixed paths.
 
 use super::*;
 
-fn unmatched(res: &ScanResult) -> Vec<String> {
-    res.checker
-        .iter()
-        .filter(|f| f.rule == crate::checks::http_boundary::UNMATCHED)
-        .map(|f| f.message.clone())
-        .collect()
+fn unmatched(res: &ScanResult) -> Vec<crate::scan::LocatedChecker> {
+    crate::checks::http_boundary::join(&res.http_boundary)
 }
 
 const PY_ROUTE: &str = r#"
@@ -58,8 +56,12 @@ export async function load() {
     let found = unmatched(&res);
     assert_eq!(found.len(), 1, "expected exactly one finding: {found:?}");
     assert!(
-        found[0].contains("/api/orders/1"),
+        found[0].finding.message.contains("/api/orders/1"),
         "the message names the request: {found:?}"
+    );
+    assert!(
+        found[0].file.ends_with("client.ts") && found[0].line > 0,
+        "the finding is pinned to the call site: {found:?}"
     );
 }
 
@@ -99,6 +101,58 @@ export async function load() {
     assert!(
         unmatched(&res).is_empty(),
         "the [id] route file serves /api/orders/:id: {:?}",
+        unmatched(&res)
+    );
+}
+
+#[test]
+fn probe_http_boundary_06_mount_prefix_is_not_a_mismatch() {
+    // A router mounted under a prefix the scanner cannot see (here
+    // `include_router(..., prefix="/api/v1")` is never lowered as a route):
+    // `/api/v1/users/1` is still served by the `/users/{user_id}` pattern.
+    let route = r#"
+@app.get("/users/{user_id}")
+def get_user(user_id):
+    return {"id": user_id}
+"#;
+    let client = r#"
+export async function load() {
+    const res = await fetch("/api/v1/users/1");
+    return res.json();
+}
+"#;
+    let res = scan_files(&[
+        ("api/users.py", route, "py"),
+        ("web/client.ts", client, "ts"),
+    ]);
+    assert!(
+        unmatched(&res).is_empty(),
+        "a mounted route accepts its prefixed path: {:?}",
+        unmatched(&res)
+    );
+}
+
+#[test]
+fn probe_http_boundary_07_static_route_is_recorded() {
+    // Routes without path parameters are served routes too.
+    let route = r#"
+@app.get("/api/health")
+def health():
+    return {"ok": True}
+"#;
+    let client = r#"
+export async function load() {
+    const res = await fetch("/api/health");
+    return res.json();
+}
+"#;
+    let res = scan_files(&[
+        ("api/health.py", route, "py"),
+        ("web/client.ts", client, "ts"),
+    ]);
+    assert!(
+        unmatched(&res).is_empty(),
+        "a static route is still a route: {:?}",
         unmatched(&res)
     );
 }

@@ -18,11 +18,13 @@ what this crate does.
   kind, `LanguageHttpClient`, carries the client-call vocabulary per language
   (`fetch`, `axios.get`, `requests.post`, `http.Get`, `reqwest::get`, ...),
   and `FunctionIR::route_paths` carries each handler's served routes as
-  `"METHOD /pattern"`. The program-scoped check joins them and reports a
-  client request no handler serves - the one contract a multi-runtime program
-  cannot check from either side alone. It is `Hygiene` tier, joins only
-  literal same-origin paths, and stays silent when the scan registers no
-  route.
+  `"METHOD /pattern"` (static routes included). Every `ScanResult` reports
+  the evidence its program contributes, and the CLI joins the merged evidence
+  of all per-language groups once, so a request in one runtime is checked
+  against the routes of every other. A route mounted under a prefix the scan
+  cannot see is still reached through its tail. It is `Hygiene` tier, joins
+  only literal same-origin paths, and stays silent when no program serves
+  anything.
 - **Object-level authorization check (`authz_object_access_unproven`,
   `authz_object_access_contradicted`).** Broken object-level authorization
   (OWASP A01, CWE-639) has no dangerous sink and no untrusted value reaching

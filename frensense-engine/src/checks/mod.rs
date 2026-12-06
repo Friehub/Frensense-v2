@@ -18,7 +18,7 @@
 
 pub(crate) mod authz;
 pub(crate) mod guard_bypass;
-pub(crate) mod http_boundary;
+pub mod http_boundary;
 pub(crate) mod health;
 pub(crate) mod int_overflow;
 pub(crate) mod leak;

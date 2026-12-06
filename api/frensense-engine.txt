@@ -618,6 +618,23 @@ pub fn frensense_engine::analysis::value::ValueInfo::const_int(&self, frensense_
 pub fn frensense_engine::analysis::value::ValueInfo::const_str(&self, frensense_engine::ir::function::VarId) -> core::option::Option<&str>
 pub fn frensense_engine::analysis::value::analyze(&frensense_engine::ir::function::FunctionIR) -> frensense_engine::analysis::value::ValueInfo
 pub mod frensense_engine::checks
+pub mod frensense_engine::checks::http_boundary
+pub struct frensense_engine::checks::http_boundary::Evidence
+pub frensense_engine::checks::http_boundary::Evidence::requests: alloc::vec::Vec<frensense_engine::checks::http_boundary::HttpRequest>
+pub frensense_engine::checks::http_boundary::Evidence::served: alloc::vec::Vec<alloc::string::String>
+impl frensense_engine::checks::http_boundary::Evidence
+pub fn frensense_engine::checks::http_boundary::Evidence::is_empty(&self) -> bool
+pub fn frensense_engine::checks::http_boundary::Evidence::merge(&mut self, frensense_engine::checks::http_boundary::Evidence)
+pub struct frensense_engine::checks::http_boundary::HttpRequest
+pub frensense_engine::checks::http_boundary::HttpRequest::column: u32
+pub frensense_engine::checks::http_boundary::HttpRequest::file: alloc::string::String
+pub frensense_engine::checks::http_boundary::HttpRequest::function: alloc::string::String
+pub frensense_engine::checks::http_boundary::HttpRequest::line: u32
+pub frensense_engine::checks::http_boundary::HttpRequest::method: alloc::string::String
+pub frensense_engine::checks::http_boundary::HttpRequest::path: alloc::string::String
+pub frensense_engine::checks::http_boundary::HttpRequest::span: core::option::Option<(usize, usize)>
+pub fn frensense_engine::checks::http_boundary::collect(&[&frensense_engine::ir::function::FunctionIR], &frensense_engine::analysis::taint::facts::FactTable, &rustc_hash::FxHashMap<alloc::string::String, alloc::string::String>, &rustc_hash::FxHashMap<alloc::string::String, alloc::string::String>) -> frensense_engine::checks::http_boundary::Evidence
+pub fn frensense_engine::checks::http_boundary::join(&frensense_engine::checks::http_boundary::Evidence) -> alloc::vec::Vec<frensense_engine::scan::LocatedChecker>
 pub mod frensense_engine::checks::memory_summary
 pub enum frensense_engine::checks::memory_summary::CapacitySpec
 pub frensense_engine::checks::memory_summary::CapacitySpec::Exact(i64)
@@ -934,6 +951,7 @@ pub frensense_engine::scan::ScanResult::analysis_incomplete: alloc::vec::Vec<fre
 pub frensense_engine::scan::ScanResult::checker: alloc::vec::Vec<frensense_engine::checks::CheckerFinding>
 pub frensense_engine::scan::ScanResult::errors: alloc::vec::Vec<alloc::string::String>
 pub frensense_engine::scan::ScanResult::findings: alloc::vec::Vec<frensense_engine::analysis::taint::engine::SinkFinding>
+pub frensense_engine::scan::ScanResult::http_boundary: frensense_engine::checks::http_boundary::Evidence
 pub frensense_engine::scan::ScanResult::located: alloc::vec::Vec<frensense_engine::scan::LocatedFinding>
 pub frensense_engine::scan::ScanResult::located_checker: alloc::vec::Vec<frensense_engine::scan::LocatedChecker>
 pub frensense_engine::scan::ScanResult::telemetry: frensense_engine::telemetry::ScanTelemetry

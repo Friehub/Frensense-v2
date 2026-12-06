@@ -622,16 +622,14 @@ fn attach_route_params(
             if is_route_registration(callee_text, path, spec, facts) {
                 let mut ac = args.walk();
                 let arg_nodes: Vec<_> = args.named_children(&mut ac).collect();
-                if let Some(params) = arg_nodes
+                // The pattern is recorded whether or not it carries path
+                // parameters: the route join needs every served route, while
+                // taint only needs the parameterized ones.
+                if let Some(pattern) = arg_nodes
                     .iter()
                     .find_map(|a| route_literal(*a, source))
-                    .map(|route| path_param_names(&route))
-                    .filter(|p| !p.is_empty())
                 {
-                    let pattern = arg_nodes
-                        .iter()
-                        .find_map(|a| route_literal(*a, source))
-                        .unwrap_or_default();
+                    let params = path_param_names(&pattern);
                     let method = route_method_of(callee_text);
                     for a in &arg_nodes {
                         if spec.is_function_value(a.kind()) {
