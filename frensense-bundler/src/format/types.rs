@@ -203,7 +203,7 @@ pub struct BundlePayloadV9 {
 /// - like the sanitizer class scope - it rides in a payload side table keyed by
 /// `(call, package)`. No entry (or empty `kinds`) is the legacy any-receiver
 /// reading. The consumer applies it with
-/// [`FactTable::qualify_sink_base_kinds`](frensense_engine::analysis::taint::facts::FactTable::qualify_sink_base_kinds).
+/// [`FactTable::apply_sink_base_kinds`](frensense_engine::analysis::taint::facts::FactTable::apply_sink_base_kinds).
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct SinkBaseKindScope {
@@ -236,7 +236,7 @@ impl SinkBaseKindScope {
 /// published without a role is cut by no sanitizer at all, so a family whose
 /// negative proves a real sanitizer could never publish. The role therefore
 /// rides in a payload side table and the consumer applies it with
-/// [`FactTable::qualify_sink_role`](frensense_engine::analysis::taint::facts::FactTable::qualify_sink_role).
+/// [`FactTable::apply_sink_roles`](frensense_engine::analysis::taint::facts::FactTable::apply_sink_roles).
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct SinkRoleScope {
