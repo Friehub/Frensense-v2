@@ -60,6 +60,28 @@ static ROUTE_PATTERNS: &[&str] = &[
 type PackageScopedSinkRow = (&'static str, &'static str, crate::role_map::SinkLabel);
 type SinkSignatureRow = (&'static str, &'static [usize], bool);
 
+/// HTTP client calls a JS/TS module issues requests with. Dotted forms are
+/// matched against `receiver.method`, so `axios.get` never matches an
+/// unrelated `.get`.
+static HTTP_CLIENTS: &[&str] = &[
+    "fetch",
+    "axios",
+    "axios.get",
+    "axios.post",
+    "axios.put",
+    "axios.patch",
+    "axios.delete",
+    "axios.request",
+    "ky.get",
+    "ky.post",
+    "got.get",
+    "got.post",
+    "http.get",
+    "http.post",
+    "useFetch",
+    "ofetch",
+];
+
 struct SharedJsVocabTables {
     package_scoped_sinks: &'static [PackageScopedSinkRow],
     sink_signatures: &'static [SinkSignatureRow],
@@ -135,6 +157,7 @@ fn make_vocab(language: &'static str, s: &SharedJsVocabTables) -> LanguageVocab 
         propagators: s.propagators,
         session_roots: core::JS_SESSION_ROOTS,
         route_patterns: s.route_patterns,
+        http_clients: HTTP_CLIENTS,
         policies: &[],
     }
 }

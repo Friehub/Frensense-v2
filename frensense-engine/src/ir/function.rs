@@ -530,6 +530,11 @@ pub struct FunctionIR {
     /// carries attacker-controlled request data even when the author never
     /// named a request object - the router fills it from the URL.
     pub route_params: Vec<String>,
+    /// The routes this handler serves, as `"METHOD /path"` (`GET /users/:id`,
+    /// `ANY /hooks`). Filled from the registration call's literal pattern, or
+    /// from the route file's own path for Next.js. The cross-runtime route
+    /// join matches client requests against these.
+    pub route_paths: Vec<String>,
     /// This IR is a module-level *data* binding, not a callable function:
     /// `const tools = {...}`, `const client = require("pkg")`. The harness
     /// lowers such initializers so non-dataflow checkers can assert policy
@@ -572,6 +577,7 @@ impl FunctionIR {
             enclosing_fn: None,
             entry_guards: Vec::new(),
             route_params: Vec::new(),
+            route_paths: Vec::new(),
             is_static_data: false,
             analysis_incomplete: false,
             next_var_id: 1,

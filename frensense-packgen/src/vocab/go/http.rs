@@ -81,3 +81,18 @@ pub(crate) static GO_ROUTE_PATTERNS: &[&str] = &[
     "router.Put(",
     "router.Delete(",
 ];
+
+/// HTTP client calls a Go module issues requests with (net/http, resty,
+/// req, the Azure/GCP SDKs' shared `Do`).
+pub(crate) static GO_HTTP_CLIENTS: &[&str] = &[
+    "http.Get",
+    "http.Post",
+    "http.Head",
+    "http.NewRequest",
+    "client.Do",
+    "client.Get",
+    "client.Post",
+    "resty.Get",
+    "resty.Post",
+    "req.Get",
+];

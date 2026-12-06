@@ -185,6 +185,20 @@ impl NonDataflowCheck for AuthzObjects {
     }
 }
 
+/// Cross-runtime route join: a client request no handler serves.
+struct HttpBoundary;
+impl NonDataflowCheck for HttpBoundary {
+    fn id(&self) -> &'static str {
+        "http_boundary"
+    }
+    fn scope(&self) -> CheckScope {
+        CheckScope::Program
+    }
+    fn run(&self, ctx: &CheckContext<'_>) -> Vec<CheckerFinding> {
+        super::http_boundary::check(ctx.irs, ctx.facts)
+    }
+}
+
 /// Allowlist containment calls (URL/host predicates).
 struct GuardBypass;
 impl NonDataflowCheck for GuardBypass {
@@ -367,6 +381,7 @@ pub(crate) fn default_registry() -> CheckRegistry {
         &WeakHash,
         &GuardBypass,
         &AuthzObjects,
+        &HttpBoundary,
         &CredentialLeak,
         &SchemaPolicy,
         &UseAfterFree,
@@ -416,7 +431,7 @@ mod tests {
     /// `default_registry`, not an accident.
     #[test]
     fn default_registry_has_expected_size() {
-        assert_eq!(default_registry().len(), 13);
+        assert_eq!(default_registry().len(), 14);
         assert!(!default_registry().is_empty());
     }
 

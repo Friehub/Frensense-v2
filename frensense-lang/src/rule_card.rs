@@ -159,6 +159,16 @@ static TAINT: &[(&str, RuleCard)] = &[
 /// Non-dataflow checker cards, keyed by checker rule id.
 static CHECK: &[(&str, RuleCard)] = &[
     (
+        "http_boundary_unmatched_route",
+        card(
+            "check.http-boundary-unmatched-route",
+            "Client request with no matching route",
+            &[],
+            "The client asks for a path no handler in the scanned program serves, so the two runtimes disagree on the contract.",
+            "Register the route, or correct the client's path: a rename on one side leaves a dead endpoint on the other.",
+        ),
+    ),
+    (
         "authz_object_access_unproven",
         card(
             "check.authz-object-access",

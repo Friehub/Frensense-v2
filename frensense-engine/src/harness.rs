@@ -508,6 +508,43 @@ fn route_literal(node: tree_sitter::Node<'_>, source: &str) -> Option<String> {
 /// decorator (`@app.route("/u/<int:user_id>")` above `def user(user_id)`).
 /// The handler's IR carries the names; `is_source` reads them, so the
 /// parameter is tainted from the URL even when it is not called `req`.
+/// The URL a Next.js route file serves, from its directory shape:
+/// `app/api/users/[id]/route.ts` -> `/api/users/:id`, `pages/api/[id].ts` ->
+/// `/api/:id`.
+fn nextjs_route_path(path: &str) -> Option<String> {
+    let normalised = path.replace('\\', "/");
+    let file = normalised.rsplit('/').next()?;
+    let is_app_route = (normalised.starts_with("app/") || normalised.contains("/app/"))
+        && matches!(file, "route.ts" | "route.js" | "route.tsx" | "route.jsx" | "route.mjs");
+    let is_pages_api = normalised.contains("/pages/api/");
+    if !is_app_route && !is_pages_api {
+        return None;
+    }
+    let start = if is_app_route {
+        normalised.find("/app/").map(|i| i + 5).or(Some(5))?
+    } else {
+        normalised.find("/pages").map(|i| i + 6)?
+    };
+    let mut segments: Vec<String> = Vec::new();
+    for segment in normalised[start..].split('/') {
+        if segment.is_empty() || segment == file {
+            continue;
+        }
+        if let Some(open) = segment.find('[') {
+            let rest = &segment[open + 1..];
+            if let Some(close) = rest.find(']') {
+                let name = rest[..close].trim_start_matches('[').trim_start_matches("...");
+                if !name.is_empty() {
+                    segments.push(format!(":{name}"));
+                }
+                continue;
+            }
+        }
+        segments.push(segment.to_string());
+    }
+    Some(format!("/{}", segments.join("/")))
+}
+
 /// Path parameters a Next.js route file declares. The framework routes by
 /// directory shape, not by a registration call: `app/api/users/[id]/route.ts`
 /// serves `/api/users/:id`, `[...slug]` is a catch-all and `[[id]]` an
@@ -542,6 +579,24 @@ fn nextjs_route_params(path: &str) -> Vec<String> {
     params
 }
 
+/// HTTP method a registration call names, `ANY` for catch-alls.
+fn route_method_of(callee: &str) -> &'static str {
+    let lower = callee.trim_start_matches('@').to_ascii_lowercase();
+    if lower.ends_with("get") {
+        "GET"
+    } else if lower.ends_with("post") {
+        "POST"
+    } else if lower.ends_with("put") {
+        "PUT"
+    } else if lower.ends_with("patch") {
+        "PATCH"
+    } else if lower.ends_with("delete") || lower.ends_with("del") {
+        "DELETE"
+    } else {
+        "ANY"
+    }
+}
+
 fn attach_route_params(
     irs: &mut FxHashMap<String, FunctionIR>,
     tree: &tree_sitter::Tree,
@@ -551,6 +606,7 @@ fn attach_route_params(
     facts: Option<&FactTable>,
 ) {
     let mut targets: Vec<(String, Vec<String>)> = Vec::new();
+    let mut paths: Vec<(String, String)> = Vec::new();
     let mut stack = vec![tree.root_node()];
     while let Some(node) = stack.pop() {
         if let NodeRole::Call {
@@ -572,15 +628,20 @@ fn attach_route_params(
                     .map(|route| path_param_names(&route))
                     .filter(|p| !p.is_empty())
                 {
+                    let pattern = arg_nodes
+                        .iter()
+                        .find_map(|a| route_literal(*a, source))
+                        .unwrap_or_default();
+                    let method = route_method_of(callee_text);
                     for a in &arg_nodes {
                         if spec.is_function_value(a.kind()) {
-                            targets.push((
-                                format!("<{path}:handler@{}>", a.start_byte()),
-                                params.clone(),
-                            ));
+                            let name = format!("<{path}:handler@{}>", a.start_byte());
+                            paths.push((name.clone(), format!("{method} {pattern}")));
+                            targets.push((name, params.clone()));
                         } else if !a.kind().contains("string") {
                             let text = source[a.start_byte()..a.end_byte()].trim();
                             if !text.is_empty() {
+                                paths.push((text.to_string(), format!("{method} {pattern}")));
                                 targets.push((text.to_string(), params.clone()));
                             }
                         }
@@ -600,6 +661,7 @@ fn attach_route_params(
                                 || spec.is_function_node(child.kind()))
                                 && let Some(name) = function_name_of(child, source, spec)
                             {
+                                paths.push((name.clone(), format!("{method} {pattern}")));
                                 targets.push((name, params.clone()));
                                 found = true;
                             }
@@ -621,11 +683,13 @@ fn attach_route_params(
     // Next.js: the file is the registration.
     let file_params = nextjs_route_params(path);
     if !file_params.is_empty() {
+        let file_route = nextjs_route_path(path).unwrap_or_default();
         for name in irs.keys() {
             if matches!(
                 name.as_str(),
                 "GET" | "POST" | "PUT" | "DELETE" | "PATCH" | "HEAD" | "OPTIONS"
             ) {
+                paths.push((name.clone(), format!("{name} {file_route}")));
                 targets.push((name.clone(), file_params.clone()));
             }
         }
@@ -637,6 +701,13 @@ fn attach_route_params(
                     ir.route_params.push(p);
                 }
             }
+        }
+    }
+    for (name, route) in paths {
+        if let Some(ir) = irs.get_mut(&name)
+            && !ir.route_paths.contains(&route)
+        {
+            ir.route_paths.push(route);
         }
     }
 }

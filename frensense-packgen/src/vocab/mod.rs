@@ -58,6 +58,11 @@ pub(crate) struct LanguageVocab {
     pub propagators: &'static [PropagatorRule],
     pub session_roots: &'static [&'static str],
     pub route_patterns: &'static [&'static str],
+    /// HTTP client calls this language issues requests with (`fetch`,
+    /// `axios.get`, `requests.post`, `http.Get`). The client side of the
+    /// cross-runtime route join: the pack knows how a request leaves, the
+    /// handler IR knows which route answers it.
+    pub http_clients: &'static [&'static str],
     /// Structural (non-dataflow) policies this language's vocabulary
     /// installs: a call plus the argument conditions that make it a
     /// violation. Emitted as bundle-shaped `Policy`/`PolicyScoped` facts, so
@@ -217,6 +222,12 @@ pub(crate) fn entries_for_static(v: &'static LanguageVocab) -> Vec<LearnedFactEn
         entries.push(LearnedFactEntry::LanguageRoutePattern {
             language: language.clone(),
             pattern: (*pattern).to_string(),
+        });
+    }
+    for call in v.http_clients {
+        entries.push(LearnedFactEntry::LanguageHttpClient {
+            language: language.clone(),
+            call: (*call).to_string(),
         });
     }
     // Structural policies: emitted as the same fact shapes a bundle uses,

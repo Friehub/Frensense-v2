@@ -14,6 +14,15 @@ what this crate does.
 
 ### Added
 
+- **Cross-runtime route join (`http_boundary_unmatched_route`).** A new fact
+  kind, `LanguageHttpClient`, carries the client-call vocabulary per language
+  (`fetch`, `axios.get`, `requests.post`, `http.Get`, `reqwest::get`, ...),
+  and `FunctionIR::route_paths` carries each handler's served routes as
+  `"METHOD /pattern"`. The program-scoped check joins them and reports a
+  client request no handler serves - the one contract a multi-runtime program
+  cannot check from either side alone. It is `Hygiene` tier, joins only
+  literal same-origin paths, and stays silent when the scan registers no
+  route.
 - **Object-level authorization check (`authz_object_access_unproven`,
   `authz_object_access_contradicted`).** Broken object-level authorization
   (OWASP A01, CWE-639) has no dangerous sink and no untrusted value reaching

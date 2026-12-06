@@ -90,6 +90,7 @@ pub fn entry_language(e: &LearnedFactEntry) -> Option<&str> {
         | LearnedFactEntry::LanguagePropagator { language, .. }
         | LearnedFactEntry::LanguageSessionRoot { language, .. }
         | LearnedFactEntry::LanguageRoutePattern { language, .. }
+        | LearnedFactEntry::LanguageHttpClient { language, .. }
         | LearnedFactEntry::LanguageAmbiguousVerbs { language, .. } => Some(language),
         _ => None,
     }

@@ -325,7 +325,9 @@ pub fn checker_rule_cwe(rule: &str) -> Option<&'static str> {
 #[must_use]
 pub fn checker_rule_tier(rule: &str) -> RuleTier {
     match rule {
-        "cookie_httponly_missing" | "function_complexity" => RuleTier::Hygiene,
+        "cookie_httponly_missing" | "function_complexity" | "http_boundary_unmatched_route" => {
+            RuleTier::Hygiene
+        }
         _ => RuleTier::Stable,
     }
 }

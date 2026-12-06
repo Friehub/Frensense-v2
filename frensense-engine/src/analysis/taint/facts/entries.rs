@@ -355,6 +355,17 @@ pub enum LearnedFactEntry {
         /// Route-registration call pattern.
         pattern: String,
     },
+    /// An HTTP client call that issues a request from inside the program
+    /// (`fetch`, `axios.get`, `requests.get`, `http.Get`), keyed by language.
+    /// This is the client side of the cross-runtime route join: the server
+    /// side is `LanguageRoutePattern` plus the handler IR's `route_paths`.
+    LanguageHttpClient {
+        /// Language key the entry applies to.
+        language: String,
+        /// Client call as it appears at the call site (dotted for method
+        /// calls: `axios.get`, `requests.post`, `http.Get`).
+        call: String,
+    },
     /// Stack-frame allocators (`alloca`, ...) - the leak checker's
     /// frame-lifetime exclusion set (Phase 6.5: moved from the spec seed
     /// into the pack; `GuardDenylistPattern` already carries the guard
@@ -567,6 +578,7 @@ impl LearnedFactEntry {
             LearnedFactEntry::PolicyScoped { .. } => 39,
             LearnedFactEntry::LanguageSinkGlobalOnly { .. } => 40,
             LearnedFactEntry::IntegerOverflowUnboundedRule { .. } => 41,
+            LearnedFactEntry::LanguageHttpClient { .. } => 42,
         }
     }
 }
@@ -1062,6 +1074,7 @@ impl LearnedFactEntry {
             | LearnedFactEntry::LanguagePropagator { .. }
             | LearnedFactEntry::LanguageSessionRoot { .. }
             | LearnedFactEntry::LanguageRoutePattern { .. }
+            | LearnedFactEntry::LanguageHttpClient { .. }
             | LearnedFactEntry::LanguageAmbiguousVerbs { .. } => {}
         }
     }

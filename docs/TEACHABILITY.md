@@ -113,6 +113,34 @@ finder sinks is checked.
 | Go | `First`, `Take`, `Last`, `Find`, `Delete` (GORM) | checked |
 | C | none — no C ORM defines portable finder names | silent by design; a bundle can supply them per codebase |
 
+### 3.3 Cross-runtime route join (`http_boundary`)
+
+The only check that reads two languages at once. Every other analysis stays
+inside one runtime; the HTTP contract is the boundary they share, and nothing
+else relates the URL a client builds to the route a server serves.
+
+Both sides come from data that already exists:
+
+- **server**: each handler IR's `route_paths` (`"GET /users/:id"`), recorded at
+  lowering from the registration call's literal pattern - Express, Fastify,
+  NestJS, Flask, FastAPI, gin, echo, chi, fiber, net/http - or from the route
+  file's own path for Next.js;
+- **client**: calls whose callee is in `FactTable::http_clients` with a literal
+  path. `fetch`, `axios.get`, `ky.get`, `got.post` for JS/TS; `requests.get`,
+  `httpx.post`, `urllib.request.urlopen` for Python; `http.Get`, `client.Do`,
+  `resty.Get` for Go; `reqwest::get`, `Client::post` for Rust.
+
+A call matches a route when the segment counts agree, every literal segment
+equals the route's, dynamic segments (`:id`, `<int:id>`, `{id}`, `[id]`,
+`[...slug]`) accept anything, and the methods agree - `route`-style
+registrations accept every method, `@app.get(...)` only GET.
+
+`http_boundary_unmatched_route` (Hygiene tier) reports a client request no
+handler serves. It is deliberately conservative: only literal, same-origin
+paths are joined (an absolute URL names another service, a template literal is
+not a constant), and a scan that registers no route at all is silent - a
+frontend-only scan has nothing to join against.
+
 ---
 
 ## 3. Working with `.frc` Bundles

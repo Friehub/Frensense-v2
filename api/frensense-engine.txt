@@ -187,6 +187,9 @@ pub frensense_engine::analysis::taint::facts::LearnedFactEntry::KeySizeRule::slo
 pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageAmbiguousVerbs
 pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageAmbiguousVerbs::language: alloc::string::String
 pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageAmbiguousVerbs::values: alloc::vec::Vec<alloc::string::String>
+pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageHttpClient
+pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageHttpClient::call: alloc::string::String
+pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageHttpClient::language: alloc::string::String
 pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageIdorSink
 pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageIdorSink::call: alloc::string::String
 pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageIdorSink::keys: alloc::vec::Vec<alloc::string::String>
@@ -391,6 +394,7 @@ pub frensense_engine::analysis::taint::facts::FactTable::custom_deallocators: ru
 pub frensense_engine::analysis::taint::facts::FactTable::grammar_features: rustc_hash::FxHashMap<(alloc::string::String, alloc::string::String), rustc_hash::FxHashSet<frensense_engine::analysis::taint::facts::GrammarFeature>>
 pub frensense_engine::analysis::taint::facts::FactTable::grammar_roles: rustc_hash::FxHashMap<(alloc::string::String, alloc::string::String), frensense_engine::analysis::taint::facts::TeachableNodeRole>
 pub frensense_engine::analysis::taint::facts::FactTable::guard_denylist_patterns: alloc::vec::Vec<alloc::string::String>
+pub frensense_engine::analysis::taint::facts::FactTable::http_clients: rustc_hash::FxHashSet<alloc::string::String>
 pub frensense_engine::analysis::taint::facts::FactTable::idor_finder_sinks: rustc_hash::FxHashSet<alloc::string::String>
 pub frensense_engine::analysis::taint::facts::FactTable::idor_keys: rustc_hash::FxHashSet<alloc::string::String>
 pub frensense_engine::analysis::taint::facts::FactTable::insecure_config_selectors: alloc::vec::Vec<frensense_engine::analysis::taint::facts::InsecureConfigRule>
@@ -832,6 +836,7 @@ pub frensense_engine::ir::function::FunctionIR::language: alloc::string::String
 pub frensense_engine::ir::function::FunctionIR::name: alloc::string::String
 pub frensense_engine::ir::function::FunctionIR::parameters: alloc::vec::Vec<frensense_engine::ir::function::VarId>
 pub frensense_engine::ir::function::FunctionIR::route_params: alloc::vec::Vec<alloc::string::String>
+pub frensense_engine::ir::function::FunctionIR::route_paths: alloc::vec::Vec<alloc::string::String>
 pub frensense_engine::ir::function::FunctionIR::var_metadata: rustc_hash::FxHashMap<frensense_engine::ir::function::VarId, frensense_engine::ir::function::VarMetadata>
 impl frensense_engine::ir::function::FunctionIR
 pub fn frensense_engine::ir::function::FunctionIR::new(alloc::string::String) -> Self

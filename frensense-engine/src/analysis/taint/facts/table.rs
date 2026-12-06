@@ -214,6 +214,11 @@ pub struct FactTable {
     /// Stack-frame allocators (`alloca`, ...), default-pack-seeded
     /// (Phase 6.5); leak-style checkers exclude them.
     pub stack_allocators: Vec<String>,
+    /// HTTP client call vocabulary (`fetch`, `axios.get`, `requests.get`,
+    /// `http.Get`), default-pack-seeded. The client side of the
+    /// cross-runtime route join: a request built with one of these calls is
+    /// matched against the routes the scanned program serves.
+    pub http_clients: FxHashSet<String>,
     /// Route-registration call patterns per language
     /// (`(language or "*", patterns)`), default-pack-seeded (Phase 6.2);
     /// the lowering harness unions these with the spec's route verbs.
@@ -586,6 +591,8 @@ impl FactTable {
         }
         self.session_roots
             .extend(other.session_roots.iter().cloned());
+        self.http_clients
+            .extend(other.http_clients.iter().cloned());
         self.learned_sources
             .extend(other.learned_sources.iter().cloned());
         for (k, v) in &other.grammar_roles {

@@ -422,6 +422,16 @@ pub(super) static RUST_SANITIZER_NAMES: &[&str] = &[
 
 /// Identity payload keys a Rust finder call may carry. The same names the
 /// JS vocabulary uses, plus the `owner_id` spelling Rust schemas favour.
+/// HTTP client calls a Rust module issues requests with.
+static RUST_HTTP_CLIENTS: &[&str] = &[
+    "reqwest::get",
+    "reqwest::Client::get",
+    "Client::get",
+    "Client::post",
+    "hyper::Client",
+    "ureq::get",
+];
+
 static RUST_IDOR_IDENTITY_KEYS: &[&str] = &["id", "_id", "owner_id", "user_id", "tenant_id"];
 
 /// ORM finder/updater methods whose identity argument is request-shaped
@@ -449,6 +459,7 @@ pub(super) const RUST_VOCAB: LanguageVocab = LanguageVocab {
     propagators: RUST_PROPAGATORS,
     session_roots: &[],
     route_patterns: &[],
+    http_clients: RUST_HTTP_CLIENTS,
     policies: &[],
 };
 

@@ -106,6 +106,12 @@ fn retarget_language(entry: &LearnedFactEntry, language: &str) -> LearnedFactEnt
                 pattern: pattern.clone(),
             }
         }
+        LearnedFactEntry::LanguageHttpClient { call, .. } => {
+            LearnedFactEntry::LanguageHttpClient {
+                language,
+                call: call.clone(),
+            }
+        }
         LearnedFactEntry::LanguageAmbiguousVerbs { values, .. } => {
             LearnedFactEntry::LanguageAmbiguousVerbs {
                 language,
@@ -486,6 +492,9 @@ fn install_language_group(
                 if !slot.contains(pattern) {
                     slot.push(pattern.clone());
                 }
+            }
+            LearnedFactEntry::LanguageHttpClient { call, .. } => {
+                facts.http_clients.insert(call.clone());
             }
             _ => {}
         }

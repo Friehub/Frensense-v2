@@ -45,6 +45,22 @@ static PY_ROUTE_PATTERNS: &[&str] = &[
     "blueprint.route",
 ];
 
+/// HTTP client calls a Python module issues requests with.
+static PY_HTTP_CLIENTS: &[&str] = &[
+    "requests.get",
+    "requests.post",
+    "requests.put",
+    "requests.patch",
+    "requests.delete",
+    "requests.request",
+    "httpx.get",
+    "httpx.post",
+    "httpx.put",
+    "httpx.delete",
+    "urllib.request.urlopen",
+    "urlopen",
+];
+
 static PY_IDOR_IDENTITY_KEYS: &[&str] = &["pk", "id", "slug", "uuid", "object_id", "key"];
 
 /// ORM finder/updater methods whose identity argument is request-shaped.
@@ -103,6 +119,7 @@ pub(crate) fn vocab() -> &'static LanguageVocab {
             propagators: propagators::PYTHON_PROPAGATORS,
             session_roots: &[],
             route_patterns: PY_ROUTE_PATTERNS,
+            http_clients: PY_HTTP_CLIENTS,
             policies: web::PY_POLICIES,
         }
     });
