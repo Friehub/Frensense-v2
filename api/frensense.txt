@@ -443,6 +443,7 @@ pub mod frensense::parser
 pub fn frensense::parser::extensions_for(&str) -> core::option::Option<&'static [&'static str]>
 pub fn frensense::parser::is_supported(&std::path::Path) -> bool
 pub fn frensense::parser::language_names_help() -> alloc::string::String
+pub fn frensense::parser::path_has_extension(&std::path::Path, &str) -> bool
 pub mod frensense::policy
 pub struct frensense::policy::Coverage
 pub frensense::policy::Coverage::files_analyzed: usize

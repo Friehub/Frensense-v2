@@ -10,6 +10,48 @@ Built-in vocabulary tables live in `frensense-packgen`; the `.frc` envelope
 lives in `frensense-bundler`. Their changes appear here only when they alter
 what this crate does.
 
+## [0.11.0]
+
+### Breaking
+
+- **The engine publishes only what a frontend calls.** Thirty-six public
+  items had no reference in any workspace crate, doctest or documented
+  consumer, so they leave the surface: `pub(crate)` where the engine itself
+  still uses them, `cfg(test)` where only the tests do, deleted where no
+  caller is left. Every documented entry point (`scan`, `harness`,
+  `analysis::taint::engine`, `checks`, `graph`, `ir::function`,
+  `frensense-lang` re-exports) is unchanged. AGENTS.md §7.1 asks for
+  narrowing rather than a `#[doc(hidden)]` re-export, and a narrowed surface
+  takes the middle number.
+
+### Removed
+
+- `analysis::taint::engine::CutSite`, and the `SinkFindingBuilder` setters
+  `sink_span`, `cut_sites` and `suppressions`.
+- `FactTable::{add_class_scoped_sanitizer, is_sink_call_scoped,
+  propagator_blocks_receiver, qualify_sink_base_kinds, qualify_sink_role,
+  sanitizer_classes}`.
+- `LearnedFactEntry::apply` (`apply_with` with an explicit `Provenance` is
+  the remaining path), `Value::{interval, join}`.
+- `ir::TEMPLATE_SINK_CALL`, `ir::function::{Phi, Instruction::dest}`,
+  `ir::function::BasicBlock::phis`, and the `LoweringContext` grammar
+  queries `is_cast`, `is_template_string`, `is_destructuring_pattern`,
+  `is_pair_pattern`, `is_pair_entry`, `is_ternary_straight_line`,
+  `is_declaration_assignment`, `is_property_kind`, `visit_unary_op`.
+- `scan::{prepare, PreparedProgram::files, ProgramBuilder::add_file}`
+  (`prepare_with_facts` is the entry point that stays).
+- `checks::memory_summary::MemorySummaryRegistry::{consumes_params,
+  return_capacity, returns_fresh}`.
+- `debug_flags::{DebugFlags::get, rss_kb}` and the `dbg_trace!` macro export.
+- `telemetry::PARTIAL_SAMPLE`.
+
+Three items stay public because something public still exposes them:
+`analysis::value::Value` through `ValueInfo::values`,
+`ir::function::AllocationKind` through `Instruction::Allocate`, and
+`analysis::taint::facts::fact_vocabulary_fingerprint`, the token a bundle
+producer has to agree on (narrowing it would leave
+`fact_vocabulary_canonical` unused).
+
 ## [0.10.0]
 
 ### Breaking
