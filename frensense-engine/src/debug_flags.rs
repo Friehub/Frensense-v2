@@ -5,7 +5,7 @@
 //! Debug-tracing flags, installed once per process by the binary.
 //!
 //! Analysis hot loops (BFS over the value-flow graph) consult these flags
-//! per node; [`DebugFlags::get`] is a struct copy (no env lookup, no lock
+//! per node; `DebugFlags::get` is a struct copy (no env lookup, no lock
 //! on the read path). The engine never reads the process environment: the
 //! binary that owns the process calls [`DebugFlags::install_from`] at
 //! startup with its own environment lookup.
@@ -54,7 +54,7 @@ static CHECKS: OnceLock<bool> = OnceLock::new();
 
 impl DebugFlags {
     /// Install the process-wide flags by querying the caller's lookup for
-    /// each `FRENSdbg_*` name. The first install wins; once [`Self::get`]
+    /// each `FRENSdbg_*` name. The first install wins; once `Self::get`
     /// has cached a value (any earlier call), later installs are ignored -
     /// binaries call this as the first statement of `main`.
     pub fn install_from(lookup: impl Fn(&'static str) -> Option<OsString>) {
@@ -93,7 +93,7 @@ impl DebugFlags {
 
     /// The installed flags (all-off default until [`Self::install_from`]
     /// runs); subsequent calls are a cheap struct copy.
-    pub fn get() -> Self {
+    pub(crate) fn get() -> Self {
         *FLAGS.get_or_init(DebugFlags::default)
     }
 }
@@ -104,7 +104,7 @@ impl DebugFlags {
 /// whole-program scan has to come from the process itself, since no external
 /// profiler can attach in a restricted-ptrace environment.
 #[must_use]
-pub fn rss_kb() -> u64 {
+pub(crate) fn rss_kb() -> u64 {
     std::fs::read_to_string("/proc/self/status")
         .ok()
         .and_then(|s| {
@@ -120,7 +120,6 @@ pub fn rss_kb() -> u64 {
 ///
 /// The format arguments are only evaluated when the flag is on, so building
 /// trace strings costs nothing when tracing is off.
-#[macro_export]
 macro_rules! dbg_trace {
     ($on:expr, $($arg:tt)*) => {
         if $on {
@@ -128,6 +127,8 @@ macro_rules! dbg_trace {
         }
     };
 }
+
+pub(crate) use dbg_trace;
 
 #[cfg(test)]
 mod tests {

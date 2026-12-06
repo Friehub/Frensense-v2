@@ -40,6 +40,7 @@ pub mod checks;
 #[cfg(test)]
 mod dataflow_probes_tests;
 pub mod debug_flags;
+pub(crate) use debug_flags::dbg_trace;
 #[cfg(test)]
 mod fp_regression_tests;
 pub mod graph;
