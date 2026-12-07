@@ -40,7 +40,32 @@ use super::LanguageVocab;
 /// payloads); marking them tainted fired on every library that uses them.
 /// Their request-carrying members are covered by the dotted source
 /// patterns (`ctx.request.body`, `c.req.query`, `event.body`, ...).
+///
+/// The names have to stay: a value that middleware parks on the request
+/// (`req.customPayload = req.body.data`) is reached through the container, so
+/// the whole object carries the caller's data across handlers. The members
+/// that are framework plumbing instead are listed in
+/// [`BENIGN_MEMBER_PATHS`].
 static REQUEST_PARAM_NAMES: &[&str] = &["req", "request"];
+
+/// Members of a request object that are framework state, not caller data.
+///
+/// Express runs `Object.setPrototypeOf(req, req.app.request)` on every
+/// request: the application object and its prototype source are the app's,
+/// so re-parenting a request with them is not prototype pollution. Reading
+/// them also must not carry the caller's taint, or every use of the app object
+/// that a request can reach reads as attacker-controlled. A prefix of a read
+/// path matching one of these is plumbing; a store into the request from a
+/// named input member is unaffected.
+static BENIGN_MEMBER_PATHS: &[&str] = &[
+    "req.app",
+    "req.next",
+    "req.route",
+    "req.raw",
+    "req.res",
+    "res.app",
+    "res.req",
+];
 
 /// The route-registration call shapes, formerly
 /// `spec_ts.rs::route_registration_patterns` (both specs emitted them).
@@ -152,6 +177,7 @@ fn make_vocab(language: &'static str, s: &SharedJsVocabTables) -> LanguageVocab 
         idor_sinks: core::JS_IDOR_SINKS,
         source_patterns: s.source_patterns,
         request_param_names: REQUEST_PARAM_NAMES,
+        benign_member_paths: BENIGN_MEMBER_PATHS,
         sanitizer_names: sanitizers::JS_SANITIZER_NAMES,
         classify_sanitizer: sanitizers::js_classify_sanitizer,
         propagators: s.propagators,

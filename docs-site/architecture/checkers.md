@@ -104,18 +104,36 @@ or query handle the finder runs on, so `handlers.Last()` (a slice accessor) and
 them by method name alone reported every Go slice helper and Rust iterator as
 an unscoped lookup.
 
+## Request objects
+
+A request parameter is a source **as a whole**, not just its named members:
+that is what keeps a value middleware parks on it (`req.customPayload =
+req.body.data`) flowing into the next handler, which no member list can name in
+advance. The framework also hangs its own objects off the same request, though,
+and those are not the caller's:
+
+```js
+// Express, for every request:
+Object.setPrototypeOf(req, req.app.request)   // req.app is the application
+```
+
+The vocabulary lists those member paths as *benign members*
+(`req.app`, `req.next`, `req.route`, `res.app`, ...). A read that lands on one
+stops carrying the request's taint, while a store into the request from a named
+input member still does. A request object whose framework members are missing
+from that list is the remaining false-positive surface for this class.
+
 ## Known precision limits
 
 Reported findings are review-level claims about code shape. Three shapes
 currently cost precision on real repositories:
 
 - **Framework-internal sink wrappers.** A library that implements the sink
-  itself - gin's `Render` calling `http.Redirect`, its `ExecuteTemplate`
-  wrapper - is reported like application code, because the wrapper's data flow
-  is real. Scanning a framework is not scanning an app.
-- **`argv` in command-line tools.** CLI arguments are modelled as untrusted
-  input (they are, for a service). For a program whose operator *is* the user,
-  `argv` reaching `fopen` is the feature, not a traversal.
+  itself - gin's static handler reading `c.Param("filepath")` and calling
+  `fs.Open`, its `ExecuteTemplate` wrapper - is reported like application code,
+  because the wrapper's data flow is real. Scanning a framework is not scanning
+  an app. When the wrapper and the call site are both modelled the same flow
+  can be reported at both.
 - **Mount prefixes.** A router's prefix may live in another file, or be
   computed at runtime (`prefix=settings.API_V1_STR`). The join uses the
   prefixes the project writes as literals and falls back to tail matching;

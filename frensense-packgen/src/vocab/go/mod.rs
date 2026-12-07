@@ -42,6 +42,7 @@ pub(crate) fn vocab() -> &'static LanguageVocab {
                 idor_sinks: GO_IDOR_SINKS,
                 source_patterns: http::GO_SOURCE_PATTERNS,
                 request_param_names: http::GO_REQUEST_PARAM_NAMES,
+                benign_member_paths: &[],
                 sanitizer_names: db::GO_SANITIZER_NAMES,
                 classify_sanitizer: db::go_classify_sanitizer,
                 propagators: db::GO_PROPAGATORS,

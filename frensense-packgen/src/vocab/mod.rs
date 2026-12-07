@@ -10,7 +10,7 @@
 //! byte-identical through the whole migration.
 
 use crate::role_map::{
-    is_predicate_guard, sink_role_for_label, PropagatorRule, SanitizerKind, SinkLabel,
+    PropagatorRule, SanitizerKind, SinkLabel, is_predicate_guard, sink_role_for_label,
 };
 use frensense_engine::analysis::taint::facts::{LearnedFactEntry, PolicyRequirement, PolicyScope};
 
@@ -53,6 +53,12 @@ pub(crate) struct LanguageVocab {
     pub idor_sinks: &'static [(&'static str, &'static [&'static str])],
     pub source_patterns: &'static [&'static str],
     pub request_param_names: &'static [&'static str],
+    /// Member paths under a request object that carry framework plumbing
+    /// rather than caller data (`req.app`, `req.next`). The request parameter
+    /// itself stays a whole-value source - a value middleware parks on it must
+    /// keep flowing to the next handler - and these paths are the members
+    /// where a read stops carrying the caller's data.
+    pub benign_member_paths: &'static [&'static str],
     pub sanitizer_names: &'static [&'static str],
     pub classify_sanitizer: fn(&str) -> Option<SanitizerKind>,
     pub propagators: &'static [PropagatorRule],
@@ -177,6 +183,16 @@ pub(crate) fn entries_for_static(v: &'static LanguageVocab) -> Vec<LearnedFactEn
             language: language.clone(),
             pattern: (*p).to_string(),
             package: None,
+        });
+    }
+    if !v.benign_member_paths.is_empty() {
+        entries.push(LearnedFactEntry::Hints {
+            kind: frensense_engine::analysis::taint::facts::HintKind::BenignMember,
+            values: v
+                .benign_member_paths
+                .iter()
+                .map(|s| (*s).to_string())
+                .collect(),
         });
     }
     for p in v.request_param_names {

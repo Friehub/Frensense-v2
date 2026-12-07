@@ -116,6 +116,17 @@ pub struct FactTable {
     /// digest as a checksum or cache key, not as credential protection.
     /// Pack knowledge; the engine only decides which positions are flags.
     pub weak_hash_disclaimer_tokens: FxHashSet<String>,
+    /// Member paths of a request object that are framework plumbing rather
+    /// than caller data (`req.app`, `req.next`).
+    ///
+    /// A request parameter is a source as a whole, which is what lets a value
+    /// the middleware parks on it (`req.customPayload = req.body.data`) stay
+    /// tracked across handlers. The framework also hangs its own objects off
+    /// the same request - Express's `req.app` is the application and
+    /// `req.app.request` its prototype source - and reading one of those is
+    /// not reading the caller. Pack knowledge; the engine only decides where a
+    /// container read stops carrying taint.
+    pub benign_member_hints: FxHashSet<String>,
     /// Weak-hash policy rules (default-pack-seeded).
     pub weak_hash_rules: Vec<WeakPrimitiveRule>,
     /// Corpus-extendable allocation-size overflow rules (CWE-190 -> CWE-680;
@@ -518,6 +529,8 @@ impl FactTable {
             .extend(other.kdf_receiver_hints.iter().cloned());
         self.prepared_statement_prefixes
             .extend(other.prepared_statement_prefixes.iter().cloned());
+        self.benign_member_hints
+            .extend(other.benign_member_hints.iter().cloned());
         self.weak_hash_disclaimer_tokens
             .extend(other.weak_hash_disclaimer_tokens.iter().cloned());
         // Same identity rules as `LearnedFactEntry::apply_with`: a later
@@ -591,8 +604,7 @@ impl FactTable {
         }
         self.session_roots
             .extend(other.session_roots.iter().cloned());
-        self.http_clients
-            .extend(other.http_clients.iter().cloned());
+        self.http_clients.extend(other.http_clients.iter().cloned());
         self.learned_sources
             .extend(other.learned_sources.iter().cloned());
         for (k, v) in &other.grammar_roles {

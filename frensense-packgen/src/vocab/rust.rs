@@ -6,8 +6,8 @@
 //! `frensense-lang`'s `providers/rust_lang.rs` (Phase 6.3c; lang's copy deleted
 //! in 6.3d - this static data is the sole source).
 
-use super::call_last_segment;
 use super::LanguageVocab;
+use super::call_last_segment;
 use crate::role_map::{PropagatorRule, SanitizerKind};
 
 fn rust_classify_sanitizer(call: &str) -> Option<SanitizerKind> {
@@ -454,6 +454,7 @@ pub(super) const RUST_VOCAB: LanguageVocab = LanguageVocab {
     idor_sinks: RUST_IDOR_SINKS,
     source_patterns: RUST_SOURCE_PATTERNS,
     request_param_names: RUST_REQUEST_PARAM_NAMES,
+    benign_member_paths: &[],
     sanitizer_names: RUST_SANITIZER_NAMES,
     classify_sanitizer: rust_classify_sanitizer,
     propagators: RUST_PROPAGATORS,

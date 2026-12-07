@@ -42,7 +42,13 @@ pub(super) fn classify_js_param(name: Option<&str>, ann: Option<&str>) -> Option
             return Some(TaintOrigin::UserInput);
         }
     }
-    // Name-based fallback for untyped code
+    // Name-based fallback for untyped code. `ctx`, `context`, `event`, `c`,
+    // `e`, `socket` and `ws` stay: a library's own `context` parameter (the
+    // template sandbox in string-templates, a worker's `ctx`) carries caller
+    // data, and dropping the names lost three curated corpus detections
+    // (`runInNewContext`, `RegExp`) without removing a single real-repository
+    // finding - the framework cases are reached through the dotted member
+    // patterns (`ctx.request.body`, `c.req.query`, `event.body`).
     match name? {
         "req" | "request" | "ctx" | "context" | "event" | "c" | "e" | "socket" | "ws"
         | "incomingMsg" | "httpReq" => Some(TaintOrigin::UserInput),

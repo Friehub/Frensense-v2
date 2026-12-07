@@ -10,6 +10,33 @@ Built-in vocabulary tables live in `frensense-packgen`; the `.frc` envelope
 lives in `frensense-bundler`. Their changes appear here only when they alter
 what this crate does.
 
+## [0.15.0]
+
+### Added
+
+- **`HintKind::BenignMember`: request members that are framework plumbing.**
+  A request parameter is a source as a whole, which is what keeps a value the
+  middleware parks on it (`req.customPayload = req.body.data`) flowing into the
+  next handler. The framework also hangs its own objects off the same request,
+  and reading one of those is not reading the caller: Express runs
+  `Object.setPrototypeOf(req, req.app.request)` for every request, and `req.app`
+  is the application. The vocabulary now names those paths
+  (`FactTable::benign_member_hints`) and the walk drops the container edge when
+  a read lands on one, leaving stores into the request untouched. Wire change:
+  `BUNDLE_VERSION` 12 and a new `FACT_VOCABULARY_FINGERPRINT`.
+
+### Fixed
+
+- **`http.Redirect` and `ExecuteTemplate` arm their target, not their writer.**
+  Left on the name-only all-args layout, `ResponseWriter` (slot 0) counted as
+  a redirect target and as a template name, so gin's own renderer and its
+  trailing-slash handler read as open redirects and template injection.
+- **`argv` is not remote input.** A command line is the invocation, chosen by
+  whoever runs the program, so `argv` reaching `fopen`/`strcpy` is a CLI tool
+  doing its job - every one of zlib's nine findings was minizip, untgz, zran or
+  testzlib, tools whose operator *is* the user. `getenv`, `fgets`, `scanf` and
+  `stdin` stay sources: those channels the program does not choose.
+
 ## [0.14.0]
 
 ### Fixed

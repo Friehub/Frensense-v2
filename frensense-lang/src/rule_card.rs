@@ -163,7 +163,7 @@ static CHECK: &[(&str, RuleCard)] = &[
         card(
             "check.http-boundary-unmatched-route",
             "Client request with no matching route",
-            &[],
+            &["CWE-436"],
             "The client asks for a path no handler in the scanned program serves, so the two runtimes disagree on the contract.",
             "Register the route, or correct the client's path: a rename on one side leaves a dead endpoint on the other.",
         ),

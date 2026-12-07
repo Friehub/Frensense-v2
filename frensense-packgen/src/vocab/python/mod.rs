@@ -114,6 +114,7 @@ pub(crate) fn vocab() -> &'static LanguageVocab {
             idor_sinks: PY_IDOR_SINKS,
             source_patterns: web::PY_SOURCE_PATTERNS,
             request_param_names: web::PY_REQUEST_PARAM_NAMES,
+            benign_member_paths: &[],
             sanitizer_names: sanitizers::PY_SANITIZER_NAMES,
             classify_sanitizer: sanitizers::python_classify_sanitizer,
             propagators: propagators::PYTHON_PROPAGATORS,

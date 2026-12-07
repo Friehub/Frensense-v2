@@ -6,8 +6,8 @@
 //! `frensense-lang`'s `providers/c_lang.rs` (Phase 6.3c; lang's copy deleted in
 //! 6.3d - this static data is the sole source).
 
-use super::call_last_segment;
 use super::LanguageVocab;
+use super::call_last_segment;
 use crate::role_map::{PropagatorRule, SanitizerKind};
 
 pub(super) static C_SINK_NAMES: &[(&str, crate::role_map::SinkLabel)] = &[
@@ -68,7 +68,16 @@ pub(super) static C_SINK_SIGNATURES: &[(&str, &[usize], bool)] = &[
     ("access", &[0], false),
 ];
 
-pub(super) static C_SOURCE_PATTERNS: &[&str] = &["argv", "getenv", "fgets", "scanf", "stdin"];
+/// Where untrusted input enters a C program. `argv` is deliberately absent: a
+/// command line is the invocation, chosen by whoever runs the program, so
+/// `argv` reaching `fopen` is a CLI tool working as designed (it accounted for
+/// every one of zlib's nine findings - minizip, untgz, zran, testzlib, all
+/// tools whose operator *is* the user). The channels a program does not
+/// control stay: a pipe or stdin (`fgets`, `scanf`, `stdin`), the environment
+/// (`getenv`, read by a service manager or a shell it did not write), and the
+/// payload it parses. A setuid tool that treats its own arguments as hostile
+/// is out of this model and belongs in a review.
+pub(super) static C_SOURCE_PATTERNS: &[&str] = &["getenv", "fgets", "scanf", "stdin"];
 
 pub(super) static C_PROPAGATORS: &[PropagatorRule] = &[
     PropagatorRule {
@@ -139,6 +148,7 @@ pub(super) const C_VOCAB: LanguageVocab = LanguageVocab {
     idor_sinks: &[],
     source_patterns: C_SOURCE_PATTERNS,
     request_param_names: &[],
+    benign_member_paths: &[],
     sanitizer_names: C_SANITIZER_NAMES,
     classify_sanitizer: c_classify_sanitizer,
     propagators: C_PROPAGATORS,

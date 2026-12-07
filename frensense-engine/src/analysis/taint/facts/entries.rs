@@ -926,6 +926,7 @@ impl LearnedFactEntry {
                     HintKind::KdfReceiver => &mut table.kdf_receiver_hints,
                     HintKind::PreparedStatementPrefix => &mut table.prepared_statement_prefixes,
                     HintKind::WeakHashDisclaimer => &mut table.weak_hash_disclaimer_tokens,
+                    HintKind::BenignMember => &mut table.benign_member_hints,
                 };
                 set.extend(values.iter().cloned());
             }

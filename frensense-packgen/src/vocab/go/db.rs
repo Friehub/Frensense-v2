@@ -37,6 +37,15 @@ pub(crate) static GO_SINK_SIGNATURES: &[(&str, &[usize], bool)] = &[
     ("Select", &[1], true),
     // D1 (Cloudflare Workers Go-style bindings)
     ("prepare", &[0], true),
+    // `http.Redirect(w, r, url, code)`: the redirect target is slot 2. Left on
+    // the name-only all-args layout, the ResponseWriter in slot 0 counted as
+    // a target, so every library that writes a redirect read as an open
+    // redirect (gin's `render.Redirect.Render`, its `redirectRequest`).
+    ("Redirect", &[2], false),
+    // `(*template.Template).ExecuteTemplate(w, name, data)`: the template
+    // *name* (slot 1) is the template-injection surface; the writer is the
+    // output and `data` is the substitution payload.
+    ("ExecuteTemplate", &[1], false),
 ];
 
 /// Remaining Go sink names (transport + os + deserialization + log leak),

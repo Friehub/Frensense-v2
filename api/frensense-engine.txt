@@ -109,6 +109,7 @@ pub frensense_engine::analysis::taint::facts::GrammarFeature::TemplateString
 pub frensense_engine::analysis::taint::facts::GrammarFeature::TernaryStraightLine
 pub enum frensense_engine::analysis::taint::facts::HintKind
 pub frensense_engine::analysis::taint::facts::HintKind::AuthGuard
+pub frensense_engine::analysis::taint::facts::HintKind::BenignMember
 pub frensense_engine::analysis::taint::facts::HintKind::CredentialContext
 pub frensense_engine::analysis::taint::facts::HintKind::JwtAlgorithm
 pub frensense_engine::analysis::taint::facts::HintKind::KdfReceiver
@@ -119,7 +120,7 @@ pub frensense_engine::analysis::taint::facts::HintKind::UrlLiteral
 pub frensense_engine::analysis::taint::facts::HintKind::UrlParam
 pub frensense_engine::analysis::taint::facts::HintKind::WeakHashDisclaimer
 impl frensense_engine::analysis::taint::facts::HintKind
-pub const frensense_engine::analysis::taint::facts::HintKind::ALL: [frensense_engine::analysis::taint::facts::HintKind; 10]
+pub const frensense_engine::analysis::taint::facts::HintKind::ALL: [frensense_engine::analysis::taint::facts::HintKind; 11]
 pub const fn frensense_engine::analysis::taint::facts::HintKind::index(self) -> usize
 pub const fn frensense_engine::analysis::taint::facts::HintKind::name(self) -> &'static str
 pub enum frensense_engine::analysis::taint::facts::LearnedFactEntry
@@ -382,6 +383,7 @@ pub frensense_engine::analysis::taint::facts::BufferBuiltinSpec::src_arg: core::
 pub struct frensense_engine::analysis::taint::facts::FactTable
 pub frensense_engine::analysis::taint::facts::FactTable::auth_guard_hints: rustc_hash::FxHashSet<alloc::string::String>
 pub frensense_engine::analysis::taint::facts::FactTable::bare_sink_names: rustc_hash::FxHashSet<alloc::string::String>
+pub frensense_engine::analysis::taint::facts::FactTable::benign_member_hints: rustc_hash::FxHashSet<alloc::string::String>
 pub frensense_engine::analysis::taint::facts::FactTable::buffer_builtins: alloc::vec::Vec<frensense_engine::analysis::taint::facts::BufferBuiltinSpec>
 pub frensense_engine::analysis::taint::facts::FactTable::client_roots: rustc_hash::FxHashSet<alloc::string::String>
 pub frensense_engine::analysis::taint::facts::FactTable::collection_constructors: rustc_hash::FxHashSet<alloc::string::String>
