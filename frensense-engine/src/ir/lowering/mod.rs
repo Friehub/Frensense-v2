@@ -105,6 +105,10 @@ impl<'a> LoweringContext<'a> {
 
             NodeRole::Try => self.visit_try(node),
 
+            // A comprehension's value is the collection of its element
+            // expression, not whatever its last clause evaluates to.
+            _ if self.spec.is_comprehension_node(node.kind()) => self.visit_comprehension(node),
+
             // ─── OPERATORS ────────────────────────────────────────────────────
             NodeRole::BinaryOp => self.visit_binary_op(node),
 

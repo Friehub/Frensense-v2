@@ -23,6 +23,15 @@ pub(crate) fn slot_label(slot: usize) -> String {
     }
 }
 
+/// A finding's one-line flow summary: `` `src` flows to `sink` (slot) ``, with
+/// the slot named by [`slot_label`] rather than printed. A method call's
+/// receiver is stored as `usize::MAX`, so formatting the raw number put
+/// "flows to `Open` (argument 18446744073709551615)" into a report.
+#[must_use]
+pub(crate) fn flow_summary(src: &str, sink: &str, slot: usize) -> String {
+    format!("`{src}` flows to `{sink}` ({}).", slot_label(slot))
+}
+
 /// One bundle sanitizer fact that suppressed a flow, as shown by
 /// `--show-suppressed`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -271,6 +280,22 @@ mod explain_tests {
             column: 1,
             cut_sites: Vec::new(),
         }
+    }
+
+    #[test]
+    fn the_flow_summary_never_prints_the_receiver_sentinel() {
+        assert_eq!(
+            flow_summary(
+                "body",
+                "setAttribute",
+                frensense_engine::graph::svfg::RECEIVER_ARG_INDEX
+            ),
+            "`body` flows to `setAttribute` (receiver)."
+        );
+        assert_eq!(
+            flow_summary("p", "execute", 1),
+            "`p` flows to `execute` (arg 1)."
+        );
     }
 
     #[test]

@@ -10,6 +10,30 @@ Built-in vocabulary tables live in `frensense-packgen`; the `.frc` envelope
 lives in `frensense-bundler`. Their changes appear here only when they alter
 what this crate does.
 
+## [0.16.0]
+
+### Fixed
+
+- **A tuple assignment binds each name to its own element.** `a, b = q, "x"`
+  lowered the whole right side once and bound the same value to both targets,
+  so both names read the last element (`"x"`) and `a` never carried `q`. Every
+  query below `a` went unreported (issue #196, measured on
+  `a, b = request.args.get("q"), "x"` before `conn.execute("SELECT " + a)`).
+  A literal tuple now binds element by element when the arity matches; a right
+  side that is a call (`a, b = get()`) still binds the call's result to every
+  target, because the result is one value that unpacks.
+- **A returned tuple carries the taint of every element.** `return a, b` kept
+  only its last element, so `a, b = get()` with `get` returning
+  `request.args.get("q"), "x"` lost the taint before the caller unpacked it.
+  The return value is now the join of its elements, the may-taint reading of
+  "one of these".
+- **A comprehension evaluates its element.** `[f(q) for _ in range(2)]` was not
+  lowered at all: the element expression was dropped, so the list carried no
+  value and `qs[0]` below it was clean (issue #197's Python case, measured on
+  `qs = ["SELECT " + q for _ in range(2)]`). The comprehension now binds its
+  `for` clause targets and builds a one-element array from the element
+  expression. The JavaScript `.map` form of the same issue is not fixed.
+
 ## [0.15.0]
 
 ### Added

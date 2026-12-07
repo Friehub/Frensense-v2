@@ -340,7 +340,9 @@ impl Engine {
         // another: the one check whose input is the whole project.
         result
             .located_checker
-            .extend(frensense_engine::checks::http_boundary::join(&http_boundary));
+            .extend(frensense_engine::checks::http_boundary::join(
+                &http_boundary,
+            ));
         result.http_boundary = http_boundary.clone();
         // Successfully read files were already counted by each language
         // group's scan. Add only supported paths that failed before grouping.
@@ -880,7 +882,7 @@ fn advisory_from_finding(
     // TEXT observation embeds the path only under `--show-flows`, keeping
     // the text report terse.
     let rendered_path = f.path.compacted();
-    let flow_summary = format!("`{src}` flows to `{}` (argument {}).", f.sink, f.arg_slot);
+    let flow_summary = crate::explain::flow_summary(src, &f.sink, f.arg_slot);
     let observation = if show_flows {
         let flow = crate::reporter::render_taint_path(&rendered_path);
         format!("{flow_summary}\nTaint path:\n{}", flow.trim_end())

@@ -79,10 +79,22 @@ impl<'a> LoweringContext<'a> {
                 && self.is_multi_target(list)
                 && value_node.is_some() =>
             {
+                let value_node = value_node.expect("checked above");
+                // A literal tuple on the right (`a, b = q, "x"`, Python's
+                // plain assignment form) binds element by element. Binding
+                // the whole right side to every target gave both names the
+                // last element, so `a` never carried `q`.
+                if let Some(values) = self.tuple_elements(list, value_node) {
+                    let mut cursor = list.walk();
+                    let targets: Vec<Node> = list.named_children(&mut cursor).collect();
+                    for (target, value) in targets.into_iter().zip(values) {
+                        let op = self.visit_node(value).unwrap_or(Operand::Unknown);
+                        self.bind_target(target, op);
+                    }
+                    return None;
+                }
                 // `body, err := f(x)`: bind the tuple result to each target.
-                let rhs_op = self
-                    .visit_node(value_node.expect("checked above"))
-                    .unwrap_or(Operand::Unknown);
+                let rhs_op = self.visit_node(value_node).unwrap_or(Operand::Unknown);
                 self.bind_each_target(list, rhs_op);
                 None
             }

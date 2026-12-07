@@ -555,6 +555,86 @@ impl<'a> LoweringContext<'a> {
     }
 
     /// Lowers a composite literal (object, array). Uniformly keyed objects and arrays become an allocation with one store per property or element, so reads stay field-sensitive; objects with unkeyed children (such as spreads) are not allocated: the result is the child variable when there is exactly one, and a fresh variable merging the child variables otherwise.
+    /// `[f(x) for x in xs]`, `{k: v for …}`, `(f(x) for x in xs)`: build a
+    /// one-element container holding the element expression.
+    ///
+    /// The comprehension's value is the collection, and every element is an
+    /// evaluation of the element expression for one bound item. Walking the
+    /// node generically returned whatever its last clause produced, so
+    /// `qs = ["SELECT " + q for _ in range(2)]` gave `qs` the range and
+    /// `qs[0]` carried no taint (measured on the comprehension
+    /// reproduction). Bind each `for` clause's target to its iterable first,
+    /// then visit the element expression once and store it in the container:
+    /// the element is the same expression for every iteration, so one store
+    /// covers them.
+    pub(crate) fn visit_comprehension(&mut self, node: Node) -> Option<Operand> {
+        let mut cursor = node.walk();
+        let children: Vec<Node> = node
+            .named_children(&mut cursor)
+            .filter(|c| !self.spec.is_comment(c.kind()))
+            .collect();
+        // The element expression is Python's `body`, or the first child that
+        // is not a clause (`for_in_clause`, `if_clause`).
+        let element = node.child_by_field_name("body").or_else(|| {
+            children
+                .iter()
+                .copied()
+                .find(|c| !c.kind().contains("clause"))
+        });
+        for clause in children
+            .iter()
+            .copied()
+            .filter(|c| c.kind().contains("for"))
+        {
+            let (Some(target), Some(iterable)) = (
+                clause.child_by_field_name("left"),
+                clause.child_by_field_name("right"),
+            ) else {
+                continue;
+            };
+            let iter_op = self.visit_node(iterable).unwrap_or(Operand::Unknown);
+            if let Some(LValue::Variable(dest)) = self.visit_lvalue(target) {
+                self.mark_declared(dest);
+                self.ir.push_instruction(
+                    self.current_block,
+                    Instruction::Assign { dest, src: iter_op },
+                );
+                self.forget_const(dest);
+            }
+        }
+        let elem = element
+            .and_then(|e| self.visit_node(e))
+            .unwrap_or(Operand::Unknown);
+        let dest = self.ir.new_var(VarMetadata {
+            source_name: None,
+            type_name: None,
+            byte_range: Some((node.start_byte(), node.end_byte())),
+            is_memory_state: false,
+            object_keys: Vec::new(),
+            declared: false,
+        });
+        self.ir.push_instruction(
+            self.current_block,
+            Instruction::Allocate {
+                dest,
+                mem_out: self.memory_var,
+                mem_in: self.memory_var,
+                kind: AllocationKind::Array,
+            },
+        );
+        self.ir.push_instruction(
+            self.current_block,
+            Instruction::StoreElement {
+                mem_out: self.memory_var,
+                mem_in: self.memory_var,
+                base: dest,
+                index: Operand::IntLiteral(0),
+                src: elem,
+            },
+        );
+        Some(Operand::Var(dest))
+    }
+
     pub(crate) fn visit_composite(&mut self, node: Node) -> Option<Operand> {
         // Keyed pairs are remembered so the composite lowers field-sensitively.
         let mut cursor = node.walk();

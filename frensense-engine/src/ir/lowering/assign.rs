@@ -44,29 +44,105 @@ impl<'a> LoweringContext<'a> {
         self.spec.is_multi_target_node(node.kind()) && node.named_child_count() > 1
     }
 
-    /// Bind `rhs` to every plain-variable element of a multi-target list;
-    /// `_` is skipped. The right side is a tuple, so any element may carry
-    /// the taint.
+    /// Bind `rhs` to one plain-variable target of a multi-target list; `_` is
+    /// skipped. The value is a tuple element, not the whole right side, so no
+    /// constant survives it.
+    pub(super) fn bind_target(&mut self, target: Node, rhs: Operand) {
+        if self.source[target.start_byte()..target.end_byte()].trim() == "_" {
+            return;
+        }
+        if let Some(LValue::Variable(dest)) = self.visit_lvalue(target) {
+            self.mark_declared(dest);
+            self.ir.push_instruction(
+                self.current_block,
+                Instruction::Assign {
+                    dest,
+                    src: rhs.clone(),
+                },
+            );
+            self.forget_const(dest);
+        }
+    }
+
+    /// Bind `rhs` to every plain-variable element of a multi-target list.
+    ///
+    /// Used when the right side is a single value known to be a tuple - a call
+    /// whose result unpacks, a `divmod(a, b)` - so any element may carry the
+    /// taint. A right side that *is* a literal tuple binds element by element
+    /// instead (see [`Self::tuple_elements`]).
     pub(super) fn bind_each_target(&mut self, list: Node, rhs: Operand) {
         let mut cursor = list.walk();
         let targets: Vec<Node> = list.named_children(&mut cursor).collect();
         for target in targets {
-            if self.source[target.start_byte()..target.end_byte()].trim() == "_" {
-                continue;
-            }
-            if let Some(LValue::Variable(dest)) = self.visit_lvalue(target) {
-                self.mark_declared(dest);
-                self.ir.push_instruction(
-                    self.current_block,
-                    Instruction::Assign {
-                        dest,
-                        src: rhs.clone(),
-                    },
-                );
-                // A tuple element is not the whole RHS value.
-                self.forget_const(dest);
-            }
+            self.bind_target(target, rhs.clone());
         }
+    }
+
+    /// One operand standing for a whole tuple value: its elements joined, so
+    /// taint from any element survives.
+    ///
+    /// The IR has one value per variable, not a tuple type, so a tuple that
+    /// crosses a boundary - `return a, b`, `a, b = f()` - is lowered as the
+    /// join of its parts. A plain `!=`-style join is not available on values,
+    /// and the concat operator already propagates taint from every operand,
+    /// which is exactly the may-taint reading of "one of these elements".
+    /// Returning the last element alone (the previous behaviour) dropped the
+    /// taint of the others: `return request.args["q"], "x"` unpacked into a
+    /// query string went unreported.
+    pub(super) fn join_tuple_elements(&mut self, list: Node, node: Node) -> Option<Operand> {
+        if !self.spec.is_multi_target_node(list.kind()) {
+            return None;
+        }
+        let mut cursor = list.walk();
+        let values: Vec<Node> = list.named_children(&mut cursor).collect();
+        if values.len() < 2 {
+            return None;
+        }
+        let mut joined: Option<Operand> = None;
+        for value in values {
+            let op = self.visit_node(value).unwrap_or(Operand::Unknown);
+            joined = Some(match joined {
+                None => op,
+                Some(lhs) => {
+                    let tmp = self.new_temp(node);
+                    self.ir.push_instruction(
+                        self.current_block,
+                        Instruction::BinaryOp {
+                            dest: tmp,
+                            op: "concat".to_string(),
+                            lhs,
+                            rhs: op,
+                        },
+                    );
+                    Operand::Var(tmp)
+                }
+            });
+        }
+        joined
+    }
+
+    /// The elements of a literal tuple on the right of a multi-target
+    /// assignment, when the arity matches the left side.
+    ///
+    /// `a, b = q, "x"` lowers each element to its own target. Binding the
+    /// whole right side to every target instead made both names read the last
+    /// element (`"x"`), so `a` never carried `q` and the query below it went
+    /// unreported (measured on the Python tuple-unpack reproductions).
+    pub(super) fn tuple_elements<'t>(
+        &self,
+        list: Node<'t>,
+        right: Node<'t>,
+    ) -> Option<Vec<Node<'t>>> {
+        if !self.spec.is_multi_target_node(right.kind())
+            && !self.is_destructuring_pattern(right.kind())
+        {
+            return None;
+        }
+        let mut lc = list.walk();
+        let targets = list.named_children(&mut lc).count();
+        let mut rc = right.walk();
+        let values: Vec<Node> = right.named_children(&mut rc).collect();
+        (values.len() == targets && targets > 1).then_some(values)
     }
 
     /// Value stored by a field or element assignment.
@@ -143,8 +219,26 @@ impl<'a> LoweringContext<'a> {
             .spec
             .unwrap_declarator_node(node.child_by_field_name(rhs_field)?);
 
-        let rhs_op = self.visit_node(right_node).unwrap_or(Operand::Unknown);
         let compound = self.compound_operator(node);
+
+        // A literal tuple on the right of a multi-target assignment
+        // (`a, b = q, "x"`): each target takes its own element.
+        if compound.is_none()
+            && self.is_multi_target(left_node)
+            && let Some(values) = self.tuple_elements(left_node, right_node)
+        {
+            let mut cursor = left_node.walk();
+            let targets: Vec<Node> = left_node.named_children(&mut cursor).collect();
+            let mut last = None;
+            for (target, value) in targets.into_iter().zip(values) {
+                let op = self.visit_node(value).unwrap_or(Operand::Unknown);
+                self.bind_target(target, op.clone());
+                last = Some(op);
+            }
+            return last;
+        }
+
+        let rhs_op = self.visit_node(right_node).unwrap_or(Operand::Unknown);
 
         // A pattern target (`({ a } = rhs)`, `[a, b] = rhs`) is not a
         // variable, field or element: each name binds to a load off the

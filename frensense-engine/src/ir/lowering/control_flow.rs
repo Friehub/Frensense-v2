@@ -669,7 +669,13 @@ impl<'a> LoweringContext<'a> {
         let value: Option<Operand> = node
             .named_children(&mut cursor)
             .find(|c| !self.spec.is_comment(c.kind()))
-            .and_then(|c| self.visit_node(c));
+            .and_then(|c| {
+                // `return a, b` returns a tuple and the caller unpacks it, so
+                // any element may carry taint (`a, b = get()`). The join is
+                // the may-taint reading of "one of these elements".
+                self.join_tuple_elements(c, node)
+                    .or_else(|| self.visit_node(c))
+            });
         self.ir
             .set_terminator(self.current_block, Terminator::Return { src: value });
         None
