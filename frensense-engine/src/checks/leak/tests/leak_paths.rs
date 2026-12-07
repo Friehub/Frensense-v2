@@ -32,6 +32,56 @@ return 0;
     );
 }
 
+/// A short circuit is control flow: the allocation on its right operand runs
+/// only when the operator reaches it, and the null test beside it is still a
+/// guard. zlib's `gzdopen` is this shape - `if (fd == -1 || (path =
+/// malloc(..)) == 0) return NULL; ...; free(path);` - and lowering both
+/// operands eagerly made it look like the success path leaked.
+#[test]
+fn allocation_inside_a_short_circuit_is_not_a_leak() {
+    let src = r#"
+void *gz_open(const char *path, int fd, const char *mode);
+void *gzdopen(int fd)
+{
+char *path;
+void *gz;
+if (fd == -1 || (path = malloc(13)) == 0)
+    return 0;
+ gz = gz_open(path, fd, "rb");
+ free(path);
+ return gz;
+}
+"#;
+    let r = rules(src);
+    assert!(
+        r.is_empty(),
+        "the allocation is released on the path that takes it: {:?}",
+        r
+    );
+}
+
+/// The same construct with no release is still a leak: branching the
+/// condition must not turn the check off.
+#[test]
+fn allocation_inside_a_short_circuit_without_release_fires() {
+    let src = r#"
+void *gz_open(const char *path, int fd, const char *mode);
+int gzdopen(int fd)
+{
+char *path;
+if (fd == -1 || (path = malloc(13)) == 0)
+    return -1;
+ return gz_open(path, fd, "rb") != 0;
+}
+"#;
+    let r = rules(src);
+    assert!(
+        r.contains(&"memory_leak".to_string()),
+        "an unreleased allocation is still a leak: {:?}",
+        r
+    );
+}
+
 /// FIXED variant: every path out releases.
 #[test]
 fn released_on_all_paths_is_silent() {

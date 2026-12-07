@@ -16,7 +16,7 @@ impl<'a> LoweringContext<'a> {
     ///
     /// Does not panic in practice: the one `unwrap` pops the only operand and is guarded by a length check.
     pub(crate) fn visit_binary_op(&mut self, node: Node) -> Option<Operand> {
-        let mut operands: Vec<Operand> = Vec::new();
+        let mut operand_nodes: Vec<Node> = Vec::new();
         let mut operator: Option<String> = None;
         let mut cursor = node.walk();
         for child in node.children(&mut cursor) {
@@ -32,6 +32,19 @@ impl<'a> LoweringContext<'a> {
             if self.spec.is_comment(child.kind()) {
                 continue;
             }
+            operand_nodes.push(child);
+        }
+        let mut operands: Vec<Operand> = Vec::new();
+        // `||` and `&&` are control flow, not arithmetic: an operand with a
+        // side effect (a call, an assignment, a `++`) runs only when the
+        // operator reaches it. Folding both eagerly put `malloc` on the path
+        // that never calls it - `ok || (p = malloc(n)) == 0` reported a leak
+        // that the source cannot have - and made a sanitizer inside
+        // `a && sanitize(x)` look like it always ran.
+        if let Some((op, lhs, rhs)) = self.short_circuit_parts(node) {
+            return self.visit_short_circuit(node, &op, lhs, rhs);
+        }
+        for child in operand_nodes {
             if let Some(op) = self.visit_node(child) {
                 operands.push(op);
             }
@@ -67,6 +80,207 @@ impl<'a> LoweringContext<'a> {
             acc = Operand::Var(next_dest);
         }
         Some(acc)
+    }
+
+    /// The operator and operands of a short circuit whose right operand has a
+    /// side effect, or `None` for every other binary expression.
+    ///
+    /// Both `x = a || b` and `if (a || b)` go through this: the value form
+    /// needs the branch when the operand must not run, and the condition form
+    /// needs it to keep each operand's guard a real edge.
+    pub(crate) fn short_circuit_parts<'t>(
+        &self,
+        node: Node<'t>,
+    ) -> Option<(String, Node<'t>, Node<'t>)> {
+        // `if ((a || b))` and `if ((a || b) == 0)` reach here through a
+        // parenthesized node; the operator is inside it.
+        let node = self.unparenthesize(node);
+        let mut operand_nodes: Vec<Node> = Vec::new();
+        let mut operator: Option<String> = None;
+        let mut cursor = node.walk();
+        for child in node.children(&mut cursor) {
+            if !child.is_named() {
+                let text = self.source[child.start_byte()..child.end_byte()].trim();
+                if !text.is_empty() && operator.is_none() {
+                    operator = Some(text.to_string());
+                }
+                continue;
+            }
+            if self.spec.is_comment(child.kind()) {
+                continue;
+            }
+            operand_nodes.push(child);
+        }
+        let op = operator?;
+        if !matches!(op.as_str(), "||" | "&&") {
+            return None;
+        }
+        let (lhs, rhs) = match operand_nodes.as_slice() {
+            [lhs, rhs] => (*lhs, *rhs),
+            _ => return None,
+        };
+        self.has_side_effect(rhs).then_some((op, lhs, rhs))
+    }
+
+    /// Along the current block, branch on `node` towards `true_target` or
+    /// `false_target`, splitting a short circuit into one branch per operand.
+    ///
+    /// `if (ok || (p = malloc(n)) == 0) return;` must reach `return` through
+    /// the `p == 0` edge when `ok` is false. Merging both operands into one
+    /// value hides that null test behind a phi, so the guard no longer exists
+    /// for the checks that reason about it (the allocation looks live on the
+    /// failure path). Branching per operand keeps every guard an edge.
+    pub(crate) fn branch_on_expr(
+        &mut self,
+        node: Node,
+        true_target: BlockId,
+        false_target: BlockId,
+    ) {
+        if let Some((op, lhs, rhs)) = self.short_circuit_parts(node) {
+            let lhs_op = self.visit_node(lhs).unwrap_or(Operand::Unknown);
+            // The block that evaluates the right operand, halfway through the
+            // condition: `&&` reaches it when the left side is true, `||` when
+            // it is false.
+            let next = self.ir.new_block();
+            let (on_true, on_false) = if op == "&&" {
+                (next, false_target)
+            } else {
+                (true_target, next)
+            };
+            self.ir.set_terminator(
+                self.current_block,
+                Terminator::Branch {
+                    cond: lhs_op,
+                    true_block: on_true,
+                    false_block: on_false,
+                },
+            );
+            self.ir.add_edge(self.current_block, on_true);
+            self.ir.add_edge(self.current_block, on_false);
+            self.current_block = next;
+            self.branch_on_expr(rhs, true_target, false_target);
+            return;
+        }
+        let cond = self.visit_node(node).unwrap_or(Operand::Unknown);
+        self.ir.set_terminator(
+            self.current_block,
+            Terminator::Branch {
+                cond,
+                true_block: true_target,
+                false_block: false_target,
+            },
+        );
+        self.ir.add_edge(self.current_block, true_target);
+        self.ir.add_edge(self.current_block, false_target);
+    }
+
+    /// The expression inside any number of parentheses.
+    fn unparenthesize<'t>(&self, mut node: Node<'t>) -> Node<'t> {
+        while node.kind().contains("parenthesized") {
+            let mut cursor = node.walk();
+            let inner: Vec<Node> = node.named_children(&mut cursor).collect();
+            match inner.as_slice() {
+                [only] => node = *only,
+                _ => break,
+            }
+        }
+        node
+    }
+
+    /// Does this expression perform a call, an assignment or an update?
+    ///
+    /// The classification is the language spec's, so a grammar that spells a
+    /// call or a mutation differently is still recognised. Used to decide
+    /// whether a short-circuit operand must be lowered as real control flow.
+    fn has_side_effect(&self, node: Node<'_>) -> bool {
+        let mut stack = vec![node];
+        while let Some(n) = stack.pop() {
+            match self.spec.classify(n.kind()) {
+                frensense_lang::spec::NodeRole::Call { .. }
+                | frensense_lang::spec::NodeRole::Assignment { .. } => return true,
+                _ => {}
+            }
+            if n.kind().contains("update") || n.kind().contains("assignment") {
+                return true;
+            }
+            let mut cursor = n.walk();
+            let children: Vec<Node> = n.named_children(&mut cursor).collect();
+            for child in children {
+                stack.push(child);
+            }
+        }
+        false
+    }
+
+    /// Lower `a && b` / `a || b` with a side-effecting right operand as a
+    /// branch, the way the source evaluates it.
+    ///
+    /// The left operand decides: `a && b` evaluates `b` only when `a` is
+    /// truthy, `a || b` only when `a` is falsy. Each side binds the result
+    /// variable (the left operand where the short circuit fires), and the
+    /// SSA pass turns the two bindings into a phi. No arm scope is pushed:
+    /// an assignment in the right operand mutates the enclosing binding,
+    /// which is what C and JavaScript give it.
+    fn visit_short_circuit(
+        &mut self,
+        node: Node,
+        op: &str,
+        lhs_node: Node,
+        rhs_node: Node,
+    ) -> Option<Operand> {
+        let lhs = self.visit_node(lhs_node).unwrap_or(Operand::Unknown);
+        let const_before = self.const_snapshot();
+        let dest = self.new_temp(node);
+
+        let rhs_block = self.ir.new_block();
+        let short_block = self.ir.new_block();
+        let merge_block = self.ir.new_block();
+        let short_circuits_on_true = op == "&&";
+        self.ir.set_terminator(
+            self.current_block,
+            Terminator::Branch {
+                cond: lhs.clone(),
+                true_block: if short_circuits_on_true {
+                    rhs_block
+                } else {
+                    short_block
+                },
+                false_block: if short_circuits_on_true {
+                    short_block
+                } else {
+                    rhs_block
+                },
+            },
+        );
+        self.ir.add_edge(self.current_block, rhs_block);
+        self.ir.add_edge(self.current_block, short_block);
+
+        // The operand that fired the short circuit is the result.
+        self.current_block = short_block;
+        self.ir.push_instruction(
+            self.current_block,
+            Instruction::Assign {
+                dest,
+                src: lhs.clone(),
+            },
+        );
+        self.ir
+            .set_terminator(self.current_block, Terminator::Jump(merge_block));
+        self.ir.add_edge(self.current_block, merge_block);
+
+        // The operand the operator actually reaches.
+        self.current_block = rhs_block;
+        let rhs = self.visit_node(rhs_node).unwrap_or(Operand::Unknown);
+        self.ir
+            .push_instruction(self.current_block, Instruction::Assign { dest, src: rhs });
+        self.ir
+            .set_terminator(self.current_block, Terminator::Jump(merge_block));
+        self.ir.add_edge(self.current_block, merge_block);
+
+        self.forget_const(dest);
+        self.const_join(&const_before);
+        self.current_block = merge_block;
+        Some(Operand::Var(dest))
     }
 
     /// Lowers a unary operation.

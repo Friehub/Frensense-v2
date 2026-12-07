@@ -354,6 +354,11 @@ pub(super) static JS_SINK_NAMES: &[(&str, crate::role_map::SinkLabel)] = &[
         "angular.merge",
         crate::role_map::SinkLabel::PrototypePollution,
     ),
+    // `Object.setPrototypeOf(target, proto)` pollutes only through the
+    // *prototype* argument: `target` is the object being (re)parented, so
+    // Express's own `setPrototypeOf(req, this.request)` is not attacker
+    // controlled. Armed on slot 0, every framework that re-parents its
+    // request object was a finding.
     (
         "setPrototypeOf",
         crate::role_map::SinkLabel::PrototypePollution,
@@ -488,6 +493,9 @@ pub(super) static JS_SINK_SIGNATURES: &[(&str, &[usize], bool)] = &[
     ("none", &[0], true),
     ("get", &[0], true), // sqlite .get(sql, params)
     ("run", &[0], true), // sqlite .run(sql, params)
+    // ── Prototype pollution: slot 1 is the prototype, the only attacker
+    //    channel (`setPrototypeOf(object, proto)`) ──
+    ("setPrototypeOf", &[1], false),
     // ── Open Redirect: slot 0 is the target URL (receiver is context/response) ──
     ("redirect", &[0], false),
     // ── Template rendering: slot 0 is the view name (template-executed),

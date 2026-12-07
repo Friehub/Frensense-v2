@@ -10,6 +10,34 @@ Built-in vocabulary tables live in `frensense-packgen`; the `.frc` envelope
 lives in `frensense-bundler`. Their changes appear here only when they alter
 what this crate does.
 
+## [0.14.0]
+
+### Fixed
+
+- **Short-circuit operands are control flow, not arithmetic.** `a && b` and
+  `a || b` were lowered by evaluating both operands in one block, so a call or
+  an assignment on the right ran unconditionally in the IR, and an assignment
+  inside one did not bind its declared variable. Measured on zlib: `gzdopen`
+  (`if (fd == -1 || (path = malloc(..)) == 0) return NULL; ...; free(path);`)
+  and `log_recover` were reported as leaks, and `pufftest`'s `realloc` failure
+  path as a double free - none of which the source can do. An operand with a
+  side effect (a call, an assignment, an update) now lowers to a branch, the
+  way the source evaluates it.
+- **A short-circuit condition is branched per operand.** `if (ok || (p =
+  malloc(n)) == 0) return;` merged both operands into one value, hiding the
+  null test behind a phi, so the allocation looked live on the failure path.
+  The condition now branches operand by operand and every guard stays an edge.
+- **Object-level authorization reads lookup keys from arguments only.** The
+  receiver was treated as the request-supplied key, so a slice accessor
+  (`handlers.Last()` in gin) and an iterator search
+  (`protocols.into_iter().find(..)` in axum) read as request-keyed object
+  loads. 25 such findings disappeared from the curated CVE corpus with no
+  recorded detection lost, and the nine authorization probes still fire.
+- **`setPrototypeOf` arms its prototype argument (slot 1), not its target
+  (slot 0).** Re-parenting a framework object (`Object.setPrototypeOf(req,
+  this.request)` in Express) is not pollution: only the prototype is
+  attacker-controlled.
+
 ## [0.13.0]
 
 ### Added

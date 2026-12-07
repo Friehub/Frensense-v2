@@ -19,6 +19,31 @@ fn probe_cve_01_lodash_prototype_pollution() {
 }
 
 #[test]
+fn probe_cve_01b_set_prototype_of_only_pollutes_through_the_prototype() {
+    // `Object.setPrototypeOf(target, proto)`: re-parenting an object with a
+    // framework-owned prototype (what Express does to every request) is not
+    // pollution. Only the prototype argument is attacker-controlled.
+    let framework = r#"
+        export function handle(req: any, res: any) {
+            Object.setPrototypeOf(req, this.request);
+            Object.setPrototypeOf(res, this.response);
+        }
+    "#;
+    assert_clean(&scan_ts(framework), "setPrototypeOf(framework object)");
+
+    let polluted = r#"
+        export function handle(req: any) {
+            Object.setPrototypeOf({}, req.body.proto);
+        }
+    "#;
+    assert_detected(
+        &scan_ts(polluted),
+        "setPrototypeOf(tainted proto)",
+        "setPrototypeOf",
+    );
+}
+
+#[test]
 fn probe_cve_02_axios_ssrf() {
     let src = r#"
         const axios = require("axios");

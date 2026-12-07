@@ -156,6 +156,37 @@ fn handler(req: Request, db: Db) {
 }
 
 #[test]
+fn probe_authz_10_a_finder_name_on_a_non_query_receiver_is_not_a_load() {
+    // `Last` and `find` are also slice accessors and iterator searches; a
+    // lookup key is an argument, never the collection the call runs on.
+    let go = r#"
+func iterate(root *node, routes RoutesInfo) RoutesInfo {
+    handlerFunc := root.handlers.Last()
+    return append(routes, handlerFunc)
+}
+"#;
+    let res = scan_go(go);
+    assert!(
+        !rules(&res).contains(&crate::checks::authz::UNPROVEN),
+        "a slice accessor is not an object load: {:?}",
+        rules(&res)
+    );
+
+    let rust = r#"
+fn protocols<I>(mut self, protocols: I) -> Self {
+    let chosen = protocols.into_iter().find(|p| p.starts_with("chat"));
+    chosen
+}
+"#;
+    let res = scan_rust(rust);
+    assert!(
+        !rules(&res).contains(&crate::checks::authz::UNPROVEN),
+        "an iterator search is not a database load: {:?}",
+        rules(&res)
+    );
+}
+
+#[test]
 fn probe_authz_09_go_gorm_finder_has_no_owner_proof() {
     let src = r#"
 func handler(c *gin.Context, db *gorm.DB) {

@@ -44,7 +44,7 @@
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::analysis::taint::facts::{FactTable, Provenance};
-use crate::checks::{last_segment, CheckerFinding};
+use crate::checks::{CheckerFinding, last_segment};
 use crate::ir::function::{BlockId, FunctionIR, Instruction, Operand, Terminator, VarId};
 
 /// Rule id: a request-keyed object load with no ownership proof.
@@ -75,7 +75,10 @@ fn is_owner_field(field: &str, facts: &FactTable) -> bool {
     if facts.idor_keys.contains(field) {
         return true;
     }
-    let stripped = field.strip_suffix("_id").or_else(|| field.strip_suffix("Id")).or_else(|| field.strip_suffix("ID"));
+    let stripped = field
+        .strip_suffix("_id")
+        .or_else(|| field.strip_suffix("Id"))
+        .or_else(|| field.strip_suffix("ID"));
     // A bare `id` / `_id` names the object's own key, not its owner.
     stripped.is_some_and(|root| !root.is_empty() && root != "i" && root != "_")
 }
@@ -159,7 +162,8 @@ impl<'a> FnIndex<'a> {
                         let mut ops = vec![receiver.clone()];
                         ops.extend(args.iter().cloned());
                         defs.insert(dest, ops);
-                        let root = Self::operand_dotted_static(ir, &dotted)(receiver).unwrap_or_default();
+                        let root =
+                            Self::operand_dotted_static(ir, &dotted)(receiver).unwrap_or_default();
                         dotted.insert(dest, format!("{root}.{method}()"));
                     }
                     _ => {}
@@ -425,7 +429,11 @@ impl<'a> FnIndex<'a> {
 
     /// Every block that *uses* the record: reads a field of it, passes it on,
     /// or returns it. Pure copies and the load itself are not uses.
-    fn uses_of(&self, aliases: &FxHashSet<VarId>, loaded_at: (BlockId, usize)) -> FxHashSet<BlockId> {
+    fn uses_of(
+        &self,
+        aliases: &FxHashSet<VarId>,
+        loaded_at: (BlockId, usize),
+    ) -> FxHashSet<BlockId> {
         let mut uses = FxHashSet::default();
         for (bid, block) in &self.ir.blocks {
             for (idx, ins) in block.instructions.iter().enumerate() {
@@ -581,7 +589,9 @@ fn can_reach(ir: &FunctionIR, from: BlockId, to: BlockId) -> bool {
     let mut queue = vec![from];
     seen.insert(from);
     while let Some(b) = queue.pop() {
-        let Some(block) = ir.blocks.get(&b) else { continue };
+        let Some(block) = ir.blocks.get(&b) else {
+            continue;
+        };
         for next in &block.successors {
             if *next == to {
                 return true;
@@ -607,11 +617,15 @@ fn comparison_of(index: &FnIndex<'_>, cond: &Operand) -> Option<(String, Operand
                 negated = !negated;
                 op = src.clone();
             }
-            Instruction::BinaryOp { op: tok, lhs, rhs, .. }
-                if is_equality(tok) || is_inequality(tok) =>
-            {
+            Instruction::BinaryOp {
+                op: tok, lhs, rhs, ..
+            } if is_equality(tok) || is_inequality(tok) => {
                 let folded = if negated {
-                    if is_equality(tok) { "!=".to_string() } else { "==".to_string() }
+                    if is_equality(tok) {
+                        "!=".to_string()
+                    } else {
+                        "==".to_string()
+                    }
                 } else {
                     tok.clone()
                 };
@@ -833,16 +847,20 @@ pub(crate) fn check(ir: &FunctionIR, facts: &FactTable) -> Vec<CheckerFinding> {
     let mut out = Vec::new();
     for (bid, block) in &ir.blocks {
         for (idx, ins) in block.instructions.iter().enumerate() {
-            let (call, operands) = match ins {
+            let (call, operands, arguments) = match ins {
                 Instruction::CallStatic {
-                    func, args, arg_names, ..
-                } => (
-                    last_segment(func),
-                    args.iter()
+                    func,
+                    args,
+                    arg_names,
+                    ..
+                } => {
+                    let arguments: Vec<_> = args
+                        .iter()
                         .enumerate()
                         .map(|(i, a)| (a.clone(), arg_names.get(i).map(String::as_str)))
-                        .collect::<Vec<_>>(),
-                ),
+                        .collect();
+                    (last_segment(func), arguments.clone(), arguments)
+                }
                 Instruction::CallVirtual {
                     method,
                     receiver,
@@ -850,13 +868,14 @@ pub(crate) fn check(ir: &FunctionIR, facts: &FactTable) -> Vec<CheckerFinding> {
                     arg_names,
                     ..
                 } => {
+                    let arguments: Vec<_> = args
+                        .iter()
+                        .enumerate()
+                        .map(|(i, a)| (a.clone(), arg_names.get(i).map(String::as_str)))
+                        .collect();
                     let mut ops = vec![(receiver.clone(), None)];
-                    ops.extend(
-                        args.iter()
-                            .enumerate()
-                            .map(|(i, a)| (a.clone(), arg_names.get(i).map(String::as_str))),
-                    );
-                    (last_segment(method), ops)
+                    ops.extend(arguments.iter().cloned());
+                    (last_segment(method), ops, arguments)
                 }
                 _ => continue,
             };
@@ -882,7 +901,12 @@ pub(crate) fn check(ir: &FunctionIR, facts: &FactTable) -> Vec<CheckerFinding> {
             if loaded.is_empty() {
                 continue;
             }
-            let Some(key) = request_key(&index, facts, &operands) else {
+            // Only explicit arguments are lookup keys. The receiver is the
+            // table, collection or query handle the finder runs on - treating
+            // it as the key made a slice accessor (`handlers.Last()`) and an
+            // iterator search (`protocols.into_iter().find(..)`) read as
+            // request-keyed object loads.
+            let Some(key) = request_key(&index, facts, &arguments) else {
                 continue;
             };
             let finding = match prove(&index, facts, &operands, &loaded, (*bid, idx), &doms) {

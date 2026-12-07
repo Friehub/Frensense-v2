@@ -83,6 +83,44 @@ itself declares. A path that appears nowhere in the server is still reported.
 project serves something: a frontend-only tree has nothing to join against, and
 reporting every request in it would be noise, not a finding.
 
+## Object-level authorization
+
+A value-flow walk cannot see broken object-level authorization: no dangerous
+sink is called and no untrusted value reaches one. The check asks the other
+question - *may this principal act on this object?* - for every object finder
+the vocabulary knows (`findOne`, `get_object_or_404`, `First`, `find_by_id`)
+whose **lookup key is request-derived**:
+
+- **scoped** - the query binds an owner field to a principal
+  (`findOne({ _id: id, userId: req.user.id })`);
+- **guard** - a dominating branch compares the loaded record's owner with a
+  principal and has a reject path. A guard that compares the owner against
+  *another request value* is reported as contradicted: the caller controls
+  both sides.
+
+Only explicit arguments are lookup keys. The receiver is the table, collection
+or query handle the finder runs on, so `handlers.Last()` (a slice accessor) and
+`items.iter().find(p)` (an iterator search) are not object loads - matching
+them by method name alone reported every Go slice helper and Rust iterator as
+an unscoped lookup.
+
+## Known precision limits
+
+Reported findings are review-level claims about code shape. Three shapes
+currently cost precision on real repositories:
+
+- **Framework-internal sink wrappers.** A library that implements the sink
+  itself - gin's `Render` calling `http.Redirect`, its `ExecuteTemplate`
+  wrapper - is reported like application code, because the wrapper's data flow
+  is real. Scanning a framework is not scanning an app.
+- **`argv` in command-line tools.** CLI arguments are modelled as untrusted
+  input (they are, for a service). For a program whose operator *is* the user,
+  `argv` reaching `fopen` is the feature, not a traversal.
+- **Mount prefixes.** A router's prefix may live in another file, or be
+  computed at runtime (`prefix=settings.API_V1_STR`). The join uses the
+  prefixes the project writes as literals and falls back to tail matching;
+  see [Cross-runtime route join](#cross-runtime-route-join).
+
 ## Learned facts
 
 Bundles can contribute five kinds of facts: **Source**, **Sink**,
