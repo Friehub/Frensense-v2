@@ -158,6 +158,197 @@ export async function load() {
 }
 
 #[test]
+fn probe_http_boundary_08_interpolated_path_is_joined() {
+    // The client builds the URL, so the path is a pattern, not a constant: the
+    // segment it fixes is still the contract.
+    let client = r#"
+export async function load(id: string) {
+    const res = await fetch(`/api/users/${id}`);
+    return res.json();
+}
+"#;
+    let res = scan_files(&[
+        ("api/users.py", PY_ROUTE, "py"),
+        ("web/client.ts", client, "ts"),
+    ]);
+    assert!(
+        unmatched(&res).is_empty(),
+        "an interpolated path still names the route's segments: {:?}",
+        unmatched(&res)
+    );
+}
+
+#[test]
+fn probe_http_boundary_09_interpolated_path_to_nowhere_is_reported() {
+    let client = r#"
+export async function load(id: string) {
+    const res = await fetch("/api/orders/" + id + "/items");
+    return res.json();
+}
+"#;
+    let res = scan_files(&[
+        ("api/users.py", PY_ROUTE, "py"),
+        ("web/client.ts", client, "ts"),
+    ]);
+    let found = unmatched(&res);
+    assert_eq!(found.len(), 1, "expected exactly one finding: {found:?}");
+    assert!(
+        found[0].finding.message.contains("/api/orders/*/items"),
+        "the message keeps the fixed segments: {found:?}"
+    );
+}
+
+#[test]
+fn probe_http_boundary_10_options_object_is_joined() {
+    // The shape every generated OpenAPI SDK uses: the callee is not in the
+    // vocabulary, the local absolute `url` is what identifies the request.
+    let client = r#"
+export async function load(id: string) {
+    return client.get({ url: '/api/users/' + id, responseType: 'json' });
+}
+"#;
+    let res = scan_files(&[
+        ("api/users.py", PY_ROUTE, "py"),
+        ("web/client.ts", client, "ts"),
+    ]);
+    assert!(
+        unmatched(&res).is_empty(),
+        "an options-object request reaches its route: {:?}",
+        unmatched(&res)
+    );
+}
+
+#[test]
+fn probe_http_boundary_11_options_object_to_nowhere_is_reported() {
+    let client = r#"
+export class ItemsService {
+    public static read(id: string) {
+        return (client).get({ url: '/api/v1/items/' + id, responseType: 'json' });
+    }
+}
+"#;
+    let res = scan_files(&[
+        ("api/users.py", PY_ROUTE, "py"),
+        ("web/client.ts", client, "ts"),
+    ]);
+    let found = unmatched(&res);
+    assert_eq!(found.len(), 1, "expected exactly one finding: {found:?}");
+    assert!(
+        found[0].finding.message.contains("/api/v1/items/*"),
+        "the message names the requested pattern: {found:?}"
+    );
+    assert!(
+        found[0].line > 0,
+        "the finding is pinned to the call site: {found:?}"
+    );
+}
+
+#[test]
+fn probe_http_boundary_12_router_path_is_not_a_request() {
+    // A client-side router also takes `{ path }`; only `url`/`uri` marks a
+    // request, so navigation is silent even though nothing serves `/settings`.
+    let client = r#"
+export function go(router: any) {
+    router.push({ path: '/settings' });
+}
+"#;
+    let res = scan_files(&[
+        ("api/users.py", PY_ROUTE, "py"),
+        ("web/client.ts", client, "ts"),
+    ]);
+    assert!(
+        unmatched(&res).is_empty(),
+        "navigation is not a request: {:?}",
+        unmatched(&res)
+    );
+}
+
+#[test]
+fn probe_http_boundary_13_spread_payload_keeps_its_url() {
+    // Generated SDKs spread defaults into the request object; the literal's own
+    // keyed field survives that spread, so the request is still joined.
+    let route = r#"
+@app.get("/api/items/{item_id}")
+def get_item(item_id):
+    return {"id": item_id}
+"#;
+    let client = r#"
+export const defaults = { responseType: 'json', credentials: 'include' };
+export async function read(id: string) {
+    return client.get({ ...defaults, url: '/api/items/' + id, headers: {} });
+}
+"#;
+    let res = scan_files(&[
+        ("api/items.py", route, "py"),
+        ("web/client.ts", client, "ts"),
+    ]);
+    assert!(
+        unmatched(&res).is_empty(),
+        "a spread does not hide the literal's own url: {:?}",
+        unmatched(&res)
+    );
+}
+
+#[test]
+fn probe_http_boundary_14_router_prefix_serves_its_routes() {
+    // The route is registered at the router root; the router is built with a
+    // prefix, so the path the client asks for is the prefixed one.
+    let server = r#"
+router = APIRouter(prefix="/items")
+
+@router.get("/{item_id}")
+def get_item(item_id):
+    return {"id": item_id}
+
+@router.get("/")
+def list_items():
+    return {"items": []}
+"#;
+    let client = r#"
+export async function read(id: string) {
+    return fetch('/api/v1/items/' + id);
+}
+"#;
+    let res = scan_files(&[
+        ("api/items.py", server, "py"),
+        ("web/client.ts", client, "ts"),
+    ]);
+    assert!(
+        unmatched(&res).is_empty(),
+        "a router root route is served under its prefix: {:?}",
+        unmatched(&res)
+    );
+}
+
+#[test]
+fn probe_http_boundary_15_router_prefix_does_not_serve_everything() {
+    // The same bounded set: a path that carries no declared prefix still
+    // reaches no route.
+    let server = r#"
+router = APIRouter(prefix="/items")
+
+@router.get("/{item_id}")
+def get_item(item_id):
+    return {"id": item_id}
+"#;
+    let client = r#"
+export async function read(id: string) {
+    return fetch('/api/v1/ghosts/' + id);
+}
+"#;
+    let res = scan_files(&[
+        ("api/items.py", server, "py"),
+        ("web/client.ts", client, "ts"),
+    ]);
+    assert_eq!(
+        unmatched(&res).len(),
+        1,
+        "only the declared prefixes are mounted: {:?}",
+        unmatched(&res)
+    );
+}
+
+#[test]
 fn probe_http_boundary_05_method_mismatch_is_reported() {
     // `@app.route` accepts every method; a GET-only registration does not.
     let get_only = r#"

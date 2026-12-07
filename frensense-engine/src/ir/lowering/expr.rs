@@ -445,6 +445,16 @@ impl<'a> LoweringContext<'a> {
         // Pair keys (`pair` = `key: value` inside an object literal)
         // are remembered on the composite's var so sinks can classify
         // the argument *shape* (object payload vs raw value).
+        //
+        // A mixed object still names its own keys, so the literal's keyed
+        // entries are stored on the collapsed variable too: a spread hides
+        // the *rest* of the shape, not what the literal itself writes
+        // (`{ ...options, url: "/api/users" }` read back as `.url`). Reads of
+        // the whole value keep every child through the merge below.
+        let keyed: Vec<(String, Operand)> = entries
+            .iter()
+            .filter_map(|(key, op)| key.clone().map(|key| (key, op.clone())))
+            .collect();
         let var_ops: Vec<Operand> = child_ops
             .iter()
             .filter(|op| matches!(op, Operand::Var(_)))
@@ -454,7 +464,7 @@ impl<'a> LoweringContext<'a> {
             0 => child_ops.into_iter().next(),
             // Single var child: collapse transparently, but carry the
             // pair keys over so shape classification still works.
-            1 => {
+            1 if keyed.is_empty() => {
                 if let Some(Operand::Var(v)) = var_ops.first()
                     && let Some(meta) = self.ir.var_metadata.get_mut(v)
                 {
@@ -476,6 +486,9 @@ impl<'a> LoweringContext<'a> {
                         self.current_block,
                         Instruction::Assign { dest, src: op },
                     );
+                }
+                for (field, src) in keyed {
+                    self.store_field(dest, field, src, None);
                 }
                 Some(Operand::Var(dest))
             }

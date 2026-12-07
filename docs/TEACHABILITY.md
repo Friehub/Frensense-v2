@@ -133,30 +133,38 @@ Both halves come from data that already exists:
   NestJS, Flask, FastAPI, gin, echo, chi, fiber, net/http - or from the route
   file's own path for Next.js. Static routes are recorded too; only the
   *parameters* of a pattern are conditional on it having any.
-- **client**: calls whose callee is in `FactTable::http_clients` with a literal
-  path. `fetch`, `axios.get`, `ky.get`, `got.post` for JS/TS; `requests.get`,
-  `httpx.post`, `urllib.request.urlopen` for Python; `http.Get`, `client.Do`,
-  `resty.Get` for Go; `reqwest::get`, `Client::post` for Rust.
+- **client**: calls whose callee is in `FactTable::http_clients` with a path
+  expression, plus calls that hand a client an options object with a local
+  `url`/`uri` (`client.post({ url: "/api/users" })`) whether or not the callee
+  is in the vocabulary. `fetch`, `axios.get`, `ky.get`, `got.post` for JS/TS;
+  `requests.get`, `httpx.post`, `urllib.request.urlopen` for Python;
+  `http.Get`, `client.Do`, `resty.Get` for Go; `reqwest::get`, `Client::post`
+  for Rust. The value is resolved through the IR, so a concatenated or
+  interpolated path joins as a pattern: fixed text stays literal, each
+  interpolated part is a wildcard segment.
 
 A call matches a route when the segment counts agree, every literal segment
 equals the route's, dynamic segments (`:id`, `<int:id>`, `{id}`, `[id]`,
 `[...slug]`) accept anything, and the methods agree - `route`-style
 registrations accept every method, `@app.get(...)` only GET.
 
-**Mount prefixes.** A router mounted where the scan cannot see it -
+**Mount prefixes.** A router mounted where the registration cannot see it -
 `include_router(users.router, prefix="/api/v1")`, `app.use("/api", r)`,
-`Blueprint(url_prefix=...)` - serves `/api/v1/users/1` from a `/users/{id}`
-pattern. A request therefore also matches when the pattern is a *tail* of it,
-but only for patterns carrying at least one literal segment: a catch-all like
-`/{id}` would otherwise accept every path in the program. This is the one
-heuristic in the join, and it trades a little precision for the fact that
-mount prefixes are invisible in the lowered IR.
+`Blueprint(url_prefix=...)`, `APIRouter(prefix="/items")` - serves
+`/api/v1/users/1` from a `/users/{id}` pattern. Two bounded rules recover that:
+a request also matches a pattern that is a *tail* of it (for patterns carrying
+at least one literal segment), and a pattern with no literal segment of its own
+(a router root: `/`, `/{id}`) is offered once per mount prefix the project
+declares - `Evidence::mounts`, collected from the mount calls and `prefix`
+keywords the project writes - after which the tail rule applies. Neither rule
+guesses: the request has to carry the literal the project itself declares.
 
 `http_boundary_unmatched_route` (Hygiene tier, warning severity) reports a
 client request no handler serves. It is deliberately conservative: only
-literal, same-origin paths are joined (an absolute URL names another service, a
-template literal is not a constant), and a project that registers no route at
-all is silent - a frontend-only scan has nothing to join against.
+same-origin absolute paths are joined (an absolute URL names another service),
+and a project that registers no route at all is silent - a frontend-only scan
+has nothing to join against. The public write-up lives in
+docs-site/architecture/checkers.md.
 
 ---
 

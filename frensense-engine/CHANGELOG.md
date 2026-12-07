@@ -10,6 +10,41 @@ Built-in vocabulary tables live in `frensense-packgen`; the `.frc` envelope
 lives in `frensense-bundler`. Their changes appear here only when they alter
 what this crate does.
 
+## [0.13.0]
+
+### Added
+
+- **The route join reads built paths, not only constants.** A client path is
+  now resolved through the IR - assignments, `concat` chains and every string
+  folding the lowering already does - so `axios.get("/api/users/" + id)` and
+  `` fetch(`/api/users/${id}`) `` are joined as *patterns*: fixed text stays
+  literal and each interpolated part becomes a wildcard segment. Previously
+  only a flat string literal could be a request, so the common case (a client
+  that builds its URL) was invisible.
+- **Options-object requests join without vocabulary support.** A call that
+  hands its client `{ url: "/api/users", ... }` - the shape every generated
+  OpenAPI SDK uses - is a request even when the callee is not in
+  `FactTable::http_clients`, because the explicit `url`/`uri` key with a local
+  absolute path is itself the evidence. A `method` field, when present, wins
+  over the callee's verb. `path` is not read: client-side routers take
+  `{ path }` too.
+- **Router mount prefixes are evidence.** `Evidence::mounts` carries the
+  prefixes a program declares (`include_router(..., prefix="/items")`,
+  `APIRouter(prefix=...)`, `Blueprint(url_prefix=...)`, `app.use("/api", r)`,
+  `r.Group("/v1")`), merged like the rest. A route registered at a router root
+  (`/`, `/{id}`) - which names none of its own prefix and may be mounted by a
+  file this program never sees - is offered once per declared prefix before the
+  tail rule applies. The candidate set stays bounded by what the project
+  writes, so a request still has to carry that literal to match.
+
+### Changed
+
+- **Mixed object literals keep their keyed fields.** An object literal with a
+  spread (`{ ...defaults, url: "/api/users" }`) is still collapsed into one
+  variable - the spread's contents are unknown - but the fields the literal
+  itself writes are now stored on that variable, so reading `.url` back sees
+  the literal's value instead of the union of every child.
+
 ## [0.12.0]
 
 ### Added

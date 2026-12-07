@@ -620,6 +620,7 @@ pub fn frensense_engine::analysis::value::analyze(&frensense_engine::ir::functio
 pub mod frensense_engine::checks
 pub mod frensense_engine::checks::http_boundary
 pub struct frensense_engine::checks::http_boundary::Evidence
+pub frensense_engine::checks::http_boundary::Evidence::mounts: alloc::vec::Vec<alloc::string::String>
 pub frensense_engine::checks::http_boundary::Evidence::requests: alloc::vec::Vec<frensense_engine::checks::http_boundary::HttpRequest>
 pub frensense_engine::checks::http_boundary::Evidence::served: alloc::vec::Vec<alloc::string::String>
 impl frensense_engine::checks::http_boundary::Evidence
