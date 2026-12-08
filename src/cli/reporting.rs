@@ -990,8 +990,12 @@ pub const BUNDLES_URL: &str = "https://frensense.friehub.cloud/bundles";
 /// shows and neither can turn the block into an inventory. `--explain` prints
 /// every entry of both, and the coverage block keeps its own wider
 /// [`COVERAGE_SAMPLE`] for machine consumers.
-pub fn print_knowledge_gaps(gaps: &[frensense_engine::scan::KnowledgeGap], coverage: &Coverage) {
-    let Some(block) = knowledge_gap_block(gaps, coverage) else {
+pub fn print_knowledge_gaps(
+    gaps: &[frensense_engine::scan::KnowledgeGap],
+    coverage: &Coverage,
+    roots: &[std::path::PathBuf],
+) {
+    let Some(block) = knowledge_gap_block(gaps, coverage, roots) else {
         return;
     };
     // One write: the block cannot interleave with progress output.
@@ -1005,12 +1009,34 @@ type GapLocations<'a> = std::collections::BTreeSet<(&'a str, u32)>;
 /// Callee → the sites that named it, in the knowledge-gap summary.
 type GapSites<'a> = std::collections::BTreeMap<&'a str, GapLocations<'a>>;
 
+/// A site's path as the summary shows it: relative to the scan target. The
+/// reader knows what they scanned, and a nested checkout or benchmark path
+/// otherwise pushes the sink name and line off the end of the row. A path
+/// outside every target keeps the form the scan recorded, and a target that is
+/// one file shows that file's name.
+fn report_path(file: &str, roots: &[std::path::PathBuf]) -> String {
+    let path = std::path::Path::new(file);
+    for root in roots {
+        if let Ok(rest) = path.strip_prefix(root) {
+            let shown = rest.display().to_string();
+            if !shown.is_empty() {
+                return shown;
+            }
+            if let Some(name) = path.file_name() {
+                return name.to_string_lossy().into_owned();
+            }
+        }
+    }
+    file.to_string()
+}
+
 /// The text [`print_knowledge_gaps`] writes, or `None` when a scan stopped at
-/// nothing: every line is derived from the two inputs so the block can be
-/// checked without capturing stdout.
+/// nothing: every line is derived from its inputs so the block can be checked
+/// without capturing stdout.
 fn knowledge_gap_block(
     gaps: &[frensense_engine::scan::KnowledgeGap],
     coverage: &Coverage,
+    roots: &[std::path::PathBuf],
 ) -> Option<String> {
     use std::fmt::Write as _;
     if gaps.is_empty() && coverage.unresolved_sites == 0 {
@@ -1031,7 +1057,13 @@ fn knowledge_gap_block(
             .iter()
             .take(frensense_engine::telemetry::REPORT_SAMPLE);
         for site in shown {
-            let _ = writeln!(out, "  - {}:{}  {}", site.file, site.line, site.sink);
+            let _ = writeln!(
+                out,
+                "  - {}:{}  {}",
+                report_path(&site.file, roots),
+                site.line,
+                site.sink
+            );
         }
         let listed = coverage
             .unresolved_sample
@@ -1073,7 +1105,7 @@ fn knowledge_gap_block(
             let mut shown: Vec<String> = sites
                 .iter()
                 .take(3)
-                .map(|(f, l)| format!("{f}:{l}"))
+                .map(|(f, l)| format!("{}:{l}", report_path(f, roots)))
                 .collect();
             let more = sites.len().saturating_sub(shown.len());
             if more > 0 {
@@ -2384,6 +2416,7 @@ mod knowledge_gap_tests {
         let block = knowledge_gap_block(
             &[],
             &coverage(&[("a.py", 12, "conn.execute"), ("b.ts", 3, "eval")]),
+            &[],
         )
         .expect("undecided sites print a block");
         assert!(
@@ -2402,12 +2435,41 @@ mod knowledge_gap_tests {
         );
     }
 
+    /// A site reads relative to what was scanned: the checkout prefix is the
+    /// part the reader already knows, and printing it pushes the sink off the
+    /// row. A file scanned on its own shows its name.
+    #[test]
+    fn sites_are_shown_relative_to_the_scan_target() {
+        let root = std::path::PathBuf::from("/work/repo");
+        let coverage = Coverage {
+            unresolved_sites: 1,
+            unresolved_sample: vec![UnresolvedSite {
+                file: "/work/repo/src/app.py".to_string(),
+                line: 7,
+                sink: "execute".to_string(),
+            }],
+            ..Coverage::default()
+        };
+        let block = knowledge_gap_block(&[], &coverage, &[root.clone()])
+            .expect("an undecided site prints a block");
+        assert!(block.contains("  - src/app.py:7  execute"), "{block}");
+        assert!(
+            !block.contains("/work/repo"),
+            "the root is not repeated: {block}"
+        );
+
+        let one = std::path::PathBuf::from("/work/repo/src/app.py");
+        let block =
+            knowledge_gap_block(&[], &coverage, &[one]).expect("a file target still prints");
+        assert!(block.contains("  - app.py:7  execute"), "{block}");
+    }
+
     /// The block is a sample, not an inventory: a tree with dozens of
     /// undecided sites lists the first `REPORT_SAMPLE` and counts the rest.
     #[test]
     fn the_undecided_list_is_bounded_and_counts_the_rest() {
         let sites: Vec<(&str, u32, &str)> = (0..10).map(|i| ("app.py", i + 1, "execute")).collect();
-        let block = knowledge_gap_block(&[], &coverage(&sites)).expect("a block");
+        let block = knowledge_gap_block(&[], &coverage(&sites), &[]).expect("a block");
         assert_eq!(
             block.matches("  - app.py:").count(),
             frensense_engine::telemetry::REPORT_SAMPLE,
@@ -2423,6 +2485,6 @@ mod knowledge_gap_tests {
     /// summary's own lines already say the scan found nothing.
     #[test]
     fn a_scan_that_stopped_at_nothing_prints_no_block() {
-        assert!(knowledge_gap_block(&[], &Coverage::default()).is_none());
+        assert!(knowledge_gap_block(&[], &Coverage::default(), &[]).is_none());
     }
 }

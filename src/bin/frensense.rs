@@ -928,7 +928,7 @@ fn main() -> Result<()> {
     // instead, which describe a scan that did not finish rather than one that
     // finished and did not know.
     if !is_machine_format && status == frensense::cli::ScanStatus::Complete {
-        frensense::cli::reporting::print_knowledge_gaps(&knowledge_gaps, &coverage);
+        frensense::cli::reporting::print_knowledge_gaps(&knowledge_gaps, &coverage, &input_paths);
     }
 
     if let Some(path) = &options.profile_output {

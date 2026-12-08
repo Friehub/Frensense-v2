@@ -30,7 +30,8 @@ harness and keeps no changelog.
   caveat. `Knowledge Gaps` names the calls the engine has no fact for (the
   walk flowed through them, assuming the result carries its arguments), then
   the bundle download page, since a `.frc` rule bundle is what teaches a
-  missing fact. Both lists are capped at
+  missing fact. Sites print relative to the scan target, so the reader does
+  not re-read the checkout prefix on every row. Both lists are capped at
   `frensense-engine::telemetry::REPORT_SAMPLE` (8), the same bound the funnel
   uses for its busiest unmatched callees, and `--explain` prints every
   entry of both; the callee data is `ScanResult::knowledge_gaps`
