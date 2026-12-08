@@ -921,16 +921,14 @@ fn main() -> Result<()> {
         &exclusions,
     )?;
 
-    // A scan that traced every flow can still have assumed behaviour for a
-    // call it has no fact for. That is the report's remaining blind spot, and
-    // a rule bundle is what closes it, so it is stated once - only for a
-    // complete, fully resolved scan, whose caveats would otherwise say more.
-    if !is_machine_format
-        && status == frensense::cli::ScanStatus::Complete
-        && coverage.fully_resolved()
-        && coverage.files_not_analyzed() == 0
-    {
-        frensense::cli::reporting::print_knowledge_gaps(&knowledge_gaps);
+    // What a finished scan could not conclude: sink sites whose walk reached
+    // no verdict, and calls it has no fact for. Both are stated whether or
+    // not the scan resolved every site - an undecided site is the stronger
+    // blind spot, not a reason to hide it. A partial scan keeps its caveats
+    // instead, which describe a scan that did not finish rather than one that
+    // finished and did not know.
+    if !is_machine_format && status == frensense::cli::ScanStatus::Complete {
+        frensense::cli::reporting::print_knowledge_gaps(&knowledge_gaps, &coverage);
     }
 
     if let Some(path) = &options.profile_output {

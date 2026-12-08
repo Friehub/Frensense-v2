@@ -415,11 +415,22 @@ fn print_scan_summary_detailed_impl(
                 println!("        names a sample.");
             }
             if !c.fully_resolved() {
-                println!(
-                    "        {} sink site(s) reached no verdict. Run with --explain to see where",
-                    c.unresolved_sites
-                );
-                println!("        the backward walk stopped.");
+                if status == ScanStatus::Complete {
+                    // The block after the summary lists these sites and names
+                    // the walk; repeating both here would read as two
+                    // separate problems.
+                    println!(
+                        "        {} sink site(s) reached no verdict; they are listed after this",
+                        c.unresolved_sites
+                    );
+                    println!("        summary.");
+                } else {
+                    println!(
+                        "        {} sink site(s) reached no verdict. Run with --explain to see where",
+                        c.unresolved_sites
+                    );
+                    println!("        the backward walk stopped.");
+                }
             }
         }
         println!("========================================================================");
@@ -964,75 +975,125 @@ pub fn print_explain(
 /// summary so the reader's next step is one line rather than a search.
 pub const BUNDLES_URL: &str = "https://frensense.friehub.cloud/bundles";
 
-/// Callees listed in the knowledge-gap summary: enough to recognize the
-/// vocabulary a project leans on, bounded so the block stays a summary.
-const MAX_GAP_CALLEES: usize = 8;
-
-/// Print the knowledge-gap summary: the calls a complete, fully resolved scan
-/// had to assume behaviour for because neither the built-in vocabulary nor a
-/// loaded bundle has a fact for them.
+/// Print where a complete scan stopped short: the calls it has no fact for
+/// (flows through them were assumed to forward, not proven) and the sink sites
+/// whose walk reached no verdict at all.
 ///
 /// The scan already reported what it found; this states what it could not
-/// conclude, and why the reason is a missing fact rather than the code. It is
-/// printed for a text report only, and only when the analysis is complete - a
-/// partial scan has caveats that say more than this list would.
-pub fn print_knowledge_gaps(gaps: &[frensense_engine::scan::KnowledgeGap]) {
-    use std::fmt::Write as _;
-    if gaps.is_empty() {
+/// conclude, and for the calls why the reason is missing knowledge rather than
+/// the code. Printed for a text report only, and only by a scan that finished
+/// - a partial one has caveats that say more than this list would.
+///
+/// Both lists are capped at [`REPORT_SAMPLE`]: the bound the funnel already
+/// uses for "the busiest handful of unmatched callees", applied here to the
+/// sites too, so one constant decides how much of either list a summary
+/// shows and neither can turn the block into an inventory. `--explain` prints
+/// every entry of both, and the coverage block keeps its own wider
+/// [`COVERAGE_SAMPLE`] for machine consumers.
+pub fn print_knowledge_gaps(gaps: &[frensense_engine::scan::KnowledgeGap], coverage: &Coverage) {
+    let Some(block) = knowledge_gap_block(gaps, coverage) else {
         return;
-    }
-    let mut by_callee: std::collections::BTreeMap<&str, std::collections::BTreeSet<(&str, u32)>> =
-        std::collections::BTreeMap::new();
-    for g in gaps {
-        by_callee
-            .entry(g.callee.as_str())
-            .or_default()
-            .insert((g.file.as_str(), g.line));
-    }
-    // Busiest callee first: the call used in the most places is the one whose
-    // missing fact costs the scan the most, and a repo can name dozens.
-    let mut ranked: Vec<(&str, &std::collections::BTreeSet<(&str, u32)>)> =
-        by_callee.iter().map(|(k, v)| (*k, v)).collect();
-    ranked.sort_by(|a, b| b.1.len().cmp(&a.1.len()).then_with(|| a.0.cmp(b.0)));
-    let mut out = String::new();
-    let _ = writeln!(out);
-    let _ = writeln!(
-        out,
-        "Knowledge Gaps:     {} call(s) the engine has no fact for; flows through them",
-        by_callee.len()
-    );
-    let _ = writeln!(
-        out,
-        "                    were assumed to forward, not proven"
-    );
-    for (callee, sites) in ranked.iter().take(MAX_GAP_CALLEES) {
-        // Three sites per callee: enough to see where it is used, bounded so
-        // a widely called helper cannot push the URL off the screen.
-        let mut shown: Vec<String> = sites
-            .iter()
-            .take(3)
-            .map(|(f, l)| format!("{f}:{l}"))
-            .collect();
-        let more = sites.len().saturating_sub(shown.len());
-        if more > 0 {
-            shown.push(format!("+{more} more"));
-        }
-        let _ = writeln!(out, "  - {callee:<24} {}", shown.join(", "));
-    }
-    if ranked.len() > MAX_GAP_CALLEES {
-        let _ = writeln!(
-            out,
-            "  (+{} more; `--explain` names every site)",
-            ranked.len() - MAX_GAP_CALLEES
-        );
-    }
-    let _ = writeln!(
-        out,
-        "Teach a missing fact with a rule bundle: {BUNDLES_URL}"
-    );
+    };
     // One write: the block cannot interleave with progress output.
     use std::io::Write as _;
-    let _ = write!(std::io::stdout(), "{out}");
+    let _ = write!(std::io::stdout(), "{block}");
+}
+
+/// The distinct sites that named one callee, in the knowledge-gap summary.
+type GapLocations<'a> = std::collections::BTreeSet<(&'a str, u32)>;
+
+/// Callee → the sites that named it, in the knowledge-gap summary.
+type GapSites<'a> = std::collections::BTreeMap<&'a str, GapLocations<'a>>;
+
+/// The text [`print_knowledge_gaps`] writes, or `None` when a scan stopped at
+/// nothing: every line is derived from the two inputs so the block can be
+/// checked without capturing stdout.
+fn knowledge_gap_block(
+    gaps: &[frensense_engine::scan::KnowledgeGap],
+    coverage: &Coverage,
+) -> Option<String> {
+    use std::fmt::Write as _;
+    if gaps.is_empty() && coverage.unresolved_sites == 0 {
+        return None;
+    }
+    let mut out = String::new();
+    let _ = writeln!(out);
+    // Undecided first: a walk that ended without a verdict is the stronger "do
+    // not know", and the one a reader can settle by opening the site.
+    if coverage.unresolved_sites > 0 {
+        let _ = writeln!(
+            out,
+            "Undecided Sinks:    {} sink site(s) reached no verdict; `--explain` walks each",
+            coverage.unresolved_sites
+        );
+        let shown = coverage
+            .unresolved_sample
+            .iter()
+            .take(frensense_engine::telemetry::REPORT_SAMPLE);
+        for site in shown {
+            let _ = writeln!(out, "  - {}:{}  {}", site.file, site.line, site.sink);
+        }
+        let listed = coverage
+            .unresolved_sample
+            .len()
+            .min(frensense_engine::telemetry::REPORT_SAMPLE);
+        let more = coverage.unresolved_sites.saturating_sub(listed);
+        if more > 0 {
+            let _ = writeln!(out, "  (+{more} more; `--explain` lists them)");
+        }
+    }
+    if !gaps.is_empty() {
+        let mut by_callee: GapSites<'_> = std::collections::BTreeMap::new();
+        for g in gaps {
+            by_callee
+                .entry(g.callee.as_str())
+                .or_default()
+                .insert((g.file.as_str(), g.line));
+        }
+        // Busiest callee first: the call used in the most places is the one
+        // whose missing fact costs the scan the most. Ties go alphabetically
+        // so two runs of one scan print the same block.
+        let mut ranked: Vec<(&str, &GapLocations<'_>)> =
+            by_callee.iter().map(|(k, v)| (*k, v)).collect();
+        ranked.sort_by(|a, b| b.1.len().cmp(&a.1.len()).then_with(|| a.0.cmp(b.0)));
+        let _ = writeln!(
+            out,
+            "Knowledge Gaps:     {} call(s) the engine has no fact for; flows through them",
+            by_callee.len()
+        );
+        let _ = writeln!(
+            out,
+            "                    were assumed to forward, not proven"
+        );
+        let cap = frensense_engine::telemetry::REPORT_SAMPLE;
+        for (callee, sites) in ranked.iter().take(cap) {
+            // One helper used in twenty places is one gap, so three sites show
+            // the call's shape without turning the summary into an inventory
+            // (`--explain` has them all).
+            let mut shown: Vec<String> = sites
+                .iter()
+                .take(3)
+                .map(|(f, l)| format!("{f}:{l}"))
+                .collect();
+            let more = sites.len().saturating_sub(shown.len());
+            if more > 0 {
+                shown.push(format!("+{more} more"));
+            }
+            let _ = writeln!(out, "  - {callee:<24} {}", shown.join(", "));
+        }
+        if ranked.len() > cap {
+            let _ = writeln!(
+                out,
+                "  (+{} more; `--explain` names every site)",
+                ranked.len() - cap
+            );
+        }
+        let _ = writeln!(
+            out,
+            "Teach a missing fact with a rule bundle: {BUNDLES_URL}"
+        );
+    }
+    Some(out)
 }
 
 /// Print the `--explain` coverage lists: every source file the scan did not
@@ -2293,5 +2354,75 @@ mod stage_report_tests {
                 "missing `{needle}` in:\n{text}"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod knowledge_gap_tests {
+    use super::*;
+    use crate::policy::{Coverage, UnresolvedSite};
+
+    fn coverage(unresolved: &[(&str, u32, &str)]) -> Coverage {
+        Coverage {
+            unresolved_sites: unresolved.len(),
+            unresolved_sample: unresolved
+                .iter()
+                .map(|(file, line, sink)| UnresolvedSite {
+                    file: (*file).to_string(),
+                    line: *line,
+                    sink: (*sink).to_string(),
+                })
+                .collect(),
+            ..Coverage::default()
+        }
+    }
+
+    /// An undecided site is named with its location: a count alone leaves the
+    /// reader nothing to open, which was the quiet half of this report.
+    #[test]
+    fn undecided_sites_are_listed_with_their_locations() {
+        let block = knowledge_gap_block(
+            &[],
+            &coverage(&[("a.py", 12, "conn.execute"), ("b.ts", 3, "eval")]),
+        )
+        .expect("undecided sites print a block");
+        assert!(
+            block.contains("Undecided Sinks:    2 sink site(s) reached no verdict"),
+            "{block}"
+        );
+        assert!(block.contains("a.py:12"), "{block}");
+        assert!(block.contains("b.ts:3"), "{block}");
+        assert!(
+            !block.contains("Knowledge Gaps"),
+            "no call section without gaps: {block}"
+        );
+        assert!(
+            !block.contains(BUNDLES_URL),
+            "the bundle teaches calls, not sites: {block}"
+        );
+    }
+
+    /// The block is a sample, not an inventory: a tree with dozens of
+    /// undecided sites lists the first `REPORT_SAMPLE` and counts the rest.
+    #[test]
+    fn the_undecided_list_is_bounded_and_counts_the_rest() {
+        let sites: Vec<(&str, u32, &str)> = (0..10).map(|i| ("app.py", i + 1, "execute")).collect();
+        let block = knowledge_gap_block(&[], &coverage(&sites)).expect("a block");
+        assert_eq!(
+            block.matches("  - app.py:").count(),
+            frensense_engine::telemetry::REPORT_SAMPLE,
+            "{block}"
+        );
+        assert!(
+            block.contains("(+2 more; `--explain` lists them)"),
+            "{block}"
+        );
+    }
+
+    /// A run that decided every site and assumed nothing prints nothing: the
+    /// summary's own lines already say the scan found nothing.
+    #[test]
+    fn a_scan_that_stopped_at_nothing_prints_no_block() {
+        assert!(knowledge_gap_block(&[], &Coverage::default()).is_none());
     }
 }

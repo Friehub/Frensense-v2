@@ -23,16 +23,18 @@ harness and keeps no changelog.
 
 ### Added
 
-- **A complete scan names the vocabulary it lacked.** When every source file
-  was analyzed and every sink site reached a verdict, a scan can still have
-  been silent because the walk met a call with no fact behind it. The text
-  report now ends with a `Knowledge Gaps` block: the callees the engine has no
-  fact for (busiest first, up to eight, with the sites that named them) and
-  the bundle download page, since a `.frc` rule bundle is what teaches them.
-  It is printed only for a complete, fully resolved scan in the text format,
-  so it never competes with the caveats that describe a partial one; the data
-  is `ScanResult::knowledge_gaps` (`frensense-engine` 0.16.0) and `--explain`
-  still names every site per finding.
+- **A finished scan says what it could not conclude.** The text report now
+  ends with two lists, printed by every complete scan whether or not it
+  decided every site. `Undecided Sinks` names the sink sites whose walk
+  reached no verdict, with file and line, instead of only counting them in a
+  caveat. `Knowledge Gaps` names the calls the engine has no fact for (the
+  walk flowed through them, assuming the result carries its arguments), then
+  the bundle download page, since a `.frc` rule bundle is what teaches a
+  missing fact. Both lists are capped at
+  `frensense-engine::telemetry::REPORT_SAMPLE` (8), the same bound the funnel
+  uses for its busiest unmatched callees, and `--explain` prints every
+  entry of both; the callee data is `ScanResult::knowledge_gaps`
+  (`frensense-engine` 0.16.0).
 
 ### Fixed
 

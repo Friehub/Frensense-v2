@@ -915,7 +915,7 @@ pub frensense_engine::scan::FileReport::path: alloc::string::String
 pub struct frensense_engine::scan::IncompleteFunction
 pub frensense_engine::scan::IncompleteFunction::file: alloc::string::String
 pub frensense_engine::scan::IncompleteFunction::function: alloc::string::String
-pub struct frensense_engine::scan::KnowledgeGap
+#[non_exhaustive] pub struct frensense_engine::scan::KnowledgeGap
 pub frensense_engine::scan::KnowledgeGap::callee: alloc::string::String
 pub frensense_engine::scan::KnowledgeGap::file: alloc::string::String
 pub frensense_engine::scan::KnowledgeGap::function: alloc::string::String
@@ -1053,6 +1053,7 @@ pub frensense_engine::telemetry::UnmatchedCallee::callee: alloc::string::String
 pub frensense_engine::telemetry::UnmatchedCallee::calls: usize
 impl frensense_engine::telemetry::UnmatchedCallee
 pub fn frensense_engine::telemetry::UnmatchedCallee::new(impl core::convert::Into<alloc::string::String>, usize) -> Self
+pub const frensense_engine::telemetry::REPORT_SAMPLE: usize
 pub const frensense_engine::telemetry::UNLOCATED_FINDING: &str
 pub struct frensense_engine::FileId(pub u32)
 pub const frensense_engine::VERSION: &str

@@ -23,6 +23,12 @@ what this crate does.
   describe the code, not missing vocabulary. Deduplicated by callee and site,
   so a complete scan can report what it could not conclude for want of a fact
   a rule bundle can teach.
+- **`telemetry::REPORT_SAMPLE`.** How many entries a human report samples
+  from a bounded list: the busiest unmatched callees
+  [`TaintFunnel::top_unmatched`](crate::telemetry::TaintFunnel::top_unmatched)
+  returns, and the first undecided sink sites the CLI summary lists. The
+  constant existed privately for the funnel; it is public now so the summary
+  reuses one explained bound instead of carrying a number of its own.
 
 ### Fixed
 

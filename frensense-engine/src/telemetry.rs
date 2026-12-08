@@ -197,9 +197,13 @@ pub struct TaintFunnel {
 /// in `not_a_sink`.
 const MISSED_CALLEE_TRACKED: usize = 32;
 
-/// Unmatched callees [`TaintFunnel::top_unmatched`] reports: the busiest
-/// handful, so a wide vocabulary does not print a page of one-call names.
-const MISSED_CALLEE_SAMPLE: usize = 8;
+/// How many entries a human report samples from a bounded list: the busiest
+/// unmatched callees [`TaintFunnel::top_unmatched`] returns, and the first
+/// undecided sink sites the CLI's summary lists. Bounded so a wide vocabulary
+/// or a large tree cannot turn a summary into an inventory; `--explain`
+/// prints every entry. Public so the surfaces share one bound instead of each
+/// carrying its own.
+pub const REPORT_SAMPLE: usize = 8;
 
 /// Busiest first; the name breaks ties so two reports of the same scan print
 /// the same order.
@@ -276,7 +280,7 @@ impl TaintFunnel {
     pub fn top_unmatched(&self) -> Vec<&UnmatchedCallee> {
         let mut top: Vec<&UnmatchedCallee> = self.unmatched_callees.iter().collect();
         top.sort_by(|a, b| busiest_first(a, b));
-        top.truncate(MISSED_CALLEE_SAMPLE);
+        top.truncate(REPORT_SAMPLE);
         top
     }
 
@@ -520,7 +524,7 @@ pub(crate) fn millis_since(start: std::time::Instant) -> u128 {
 #[cfg(test)]
 mod tests {
     use super::{
-        Cap, GraphSize, MISSED_CALLEE_SAMPLE, MISSED_CALLEE_TRACKED, ScanTelemetry, TaintFunnel,
+        Cap, GraphSize, MISSED_CALLEE_TRACKED, REPORT_SAMPLE, ScanTelemetry, TaintFunnel,
         drain_caps,
     };
 
@@ -608,7 +612,7 @@ mod tests {
         assert_eq!(wide.unmatched_callees.len(), MISSED_CALLEE_TRACKED);
         assert_eq!(
             wide.top_unmatched().len(),
-            MISSED_CALLEE_SAMPLE,
+            REPORT_SAMPLE,
             "the report keeps only the busiest handful"
         );
 
