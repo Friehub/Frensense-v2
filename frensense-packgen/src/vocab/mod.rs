@@ -10,7 +10,7 @@
 //! byte-identical through the whole migration.
 
 use crate::role_map::{
-    PropagatorRule, SanitizerKind, SinkLabel, is_predicate_guard, sink_role_for_label,
+    is_predicate_guard, sink_role_for_label, PropagatorRule, SanitizerKind, SinkLabel,
 };
 use frensense_engine::analysis::taint::facts::{LearnedFactEntry, PolicyRequirement, PolicyScope};
 

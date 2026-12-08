@@ -8,8 +8,8 @@
 use tree_sitter::Node;
 
 use crate::spec::{
-    Export, Import, ItemKind, LanguageSpec, ModuleItem, NodeRole, PackageCategory, TaintOrigin,
-    Visibility, node_text,
+    node_text, Export, Import, ItemKind, LanguageSpec, ModuleItem, NodeRole, PackageCategory,
+    TaintOrigin, Visibility,
 };
 
 // ── AST classification ────────────────────────────────────────────────────────

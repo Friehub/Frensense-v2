@@ -223,7 +223,11 @@ impl FactTable {
     /// reading). A package-qualified class scope follows the same recall-safe
     /// rule as `FactTable::sanitizer_fact_scoped` (crate-internal): it only
     /// fires once import resolution confirms its package.
-    pub(crate) fn sanitizer_classes(&self, call: &str, origin_package: Option<&str>) -> Vec<String> {
+    pub(crate) fn sanitizer_classes(
+        &self,
+        call: &str,
+        origin_package: Option<&str>,
+    ) -> Vec<String> {
         let mut classes: Vec<String> = Vec::new();
         for ((scope, scoped_call), fact) in &self.scoped_sanitizer_facts {
             if scoped_call != call || !class_scope_package_matches(fact, origin_package) {

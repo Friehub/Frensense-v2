@@ -18,8 +18,8 @@
 
 pub(crate) mod authz;
 pub(crate) mod guard_bypass;
-pub mod http_boundary;
 pub(crate) mod health;
+pub mod http_boundary;
 pub(crate) mod int_overflow;
 pub(crate) mod leak;
 pub(crate) mod learned;

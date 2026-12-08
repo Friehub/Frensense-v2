@@ -977,12 +977,13 @@ pub const BUNDLES_URL: &str = "https://frensense.friehub.cloud/bundles";
 /// the code. Printed for a text report only, and only by a scan that finished
 /// - a partial one has caveats that say more than this list would.
 ///
-/// Both lists are capped at [`REPORT_SAMPLE`]: the bound the funnel already
+/// Both lists are capped at [`frensense_engine::telemetry::REPORT_SAMPLE`]: the bound the funnel
+/// already
 /// uses for "the busiest handful of unmatched callees", applied here to the
 /// sites too, so one constant decides how much of either list a summary
 /// shows and neither can turn the block into an inventory. `--explain` prints
 /// every entry of both, and the coverage block keeps its own wider
-/// [`COVERAGE_SAMPLE`] for machine consumers.
+/// [`crate::policy::COVERAGE_SAMPLE`] for machine consumers.
 pub fn print_knowledge_gaps(
     gaps: &[frensense_engine::scan::KnowledgeGap],
     coverage: &Coverage,

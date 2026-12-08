@@ -664,7 +664,11 @@ pub fn join(evidence: &Evidence) -> Vec<crate::scan::LocatedChecker> {
                 },
                 params: Vec::new(),
                 span: request.span,
-                severity: "warning".to_string(),
+                // The severity ladder is the consumer's: an empty label makes
+                // the reporter keep the rule registry's level, so the engine
+                // holds no tier string (see `checks/leak`, and D4 in
+                // docs/ENGINE_PURITY_REFACTOR.md).
+                severity: String::new(),
                 provenance: crate::analysis::taint::facts::Provenance::Spec,
             },
             file: request.file.clone(),

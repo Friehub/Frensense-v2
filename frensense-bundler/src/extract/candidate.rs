@@ -425,10 +425,9 @@ pub fn fact_key(e: &LearnedFactEntry) -> (String, String) {
             "language_route_pattern".into(),
             format!("{language}:{pattern}"),
         ),
-        LearnedFactEntry::LanguageHttpClient { language, call } => (
-            "language_http_client".into(),
-            format!("{language}:{call}"),
-        ),
+        LearnedFactEntry::LanguageHttpClient { language, call } => {
+            ("language_http_client".into(), format!("{language}:{call}"))
+        }
         // Phase 6.5 structural vocabularies: pack-only whole-table
         // entries, keyed by their contents like the other table-shaped
         // facts.

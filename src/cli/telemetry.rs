@@ -22,7 +22,7 @@
 //! 1. **Counts are bare, samples are `_sample`.** A count is a `usize`; an
 //!    array of names is capped (`COVERAGE_SAMPLE`, `PARTIAL_SAMPLE`,
 //!    `SLOW_SAMPLE`, `REPORT_SAMPLE`) and says so in its key.
-//! 2. **Every path goes through [`PathPolicy`].** A report names the files it
+//! 2. **Every path goes through `PathPolicy`.** A report names the files it
 //!    could not analyze and the functions that cost the most time, so it
 //!    carries user paths and symbols by design. `FRENSENSE_TELEMETRY_PATHS`
 //!    chooses how much of a path a report keeps, because a profile attached to

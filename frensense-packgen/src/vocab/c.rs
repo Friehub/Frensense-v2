@@ -6,8 +6,8 @@
 //! `frensense-lang`'s `providers/c_lang.rs` (Phase 6.3c; lang's copy deleted in
 //! 6.3d - this static data is the sole source).
 
-use super::LanguageVocab;
 use super::call_last_segment;
+use super::LanguageVocab;
 use crate::role_map::{PropagatorRule, SanitizerKind};
 use crate::vocab::SinkSignatureTable;
 

@@ -407,9 +407,8 @@ pub(crate) fn is_route_registration(
     facts
         .and_then(|f| f.route_patterns.get(spec.fact_language()))
         .is_some_and(|pats| {
-            pats.iter().any(|p| {
-                callee_text.ends_with(p.trim_start_matches('@').trim_end_matches('('))
-            })
+            pats.iter()
+                .any(|p| callee_text.ends_with(p.trim_start_matches('@').trim_end_matches('(')))
         })
 }
 
@@ -418,7 +417,15 @@ pub(crate) fn is_route_registration(
 fn is_path_converter(part: &str) -> bool {
     matches!(
         part.trim().trim_start_matches('*'),
-        "int" | "str" | "float" | "path" | "uuid" | "any" | "slug" | "string" | "boolean"
+        "int"
+            | "str"
+            | "float"
+            | "path"
+            | "uuid"
+            | "any"
+            | "slug"
+            | "string"
+            | "boolean"
             | "decimal"
     )
 }
@@ -437,7 +444,8 @@ fn path_param_names(pattern: &str) -> Vec<String> {
             b':' => {
                 let start = i + 1;
                 let mut end = start;
-                while end < bytes.len() && (bytes[end].is_ascii_alphanumeric() || bytes[end] == b'_')
+                while end < bytes.len()
+                    && (bytes[end].is_ascii_alphanumeric() || bytes[end] == b'_')
                 {
                     end += 1;
                 }
@@ -515,7 +523,10 @@ fn nextjs_route_path(path: &str) -> Option<String> {
     let normalised = path.replace('\\', "/");
     let file = normalised.rsplit('/').next()?;
     let is_app_route = (normalised.starts_with("app/") || normalised.contains("/app/"))
-        && matches!(file, "route.ts" | "route.js" | "route.tsx" | "route.jsx" | "route.mjs");
+        && matches!(
+            file,
+            "route.ts" | "route.js" | "route.tsx" | "route.jsx" | "route.mjs"
+        );
     let is_pages_api = normalised.contains("/pages/api/");
     if !is_app_route && !is_pages_api {
         return None;
@@ -533,7 +544,9 @@ fn nextjs_route_path(path: &str) -> Option<String> {
         if let Some(open) = segment.find('[') {
             let rest = &segment[open + 1..];
             if let Some(close) = rest.find(']') {
-                let name = rest[..close].trim_start_matches('[').trim_start_matches("...");
+                let name = rest[..close]
+                    .trim_start_matches('[')
+                    .trim_start_matches("...");
                 if !name.is_empty() {
                     segments.push(format!(":{name}"));
                 }
@@ -554,7 +567,10 @@ fn nextjs_route_params(path: &str) -> Vec<String> {
     let normalised = path.replace('\\', "/");
     let file = normalised.rsplit('/').next().unwrap_or("");
     let is_app_route = (normalised.starts_with("app/") || normalised.contains("/app/"))
-        && matches!(file, "route.ts" | "route.js" | "route.tsx" | "route.jsx" | "route.mjs");
+        && matches!(
+            file,
+            "route.ts" | "route.js" | "route.tsx" | "route.jsx" | "route.mjs"
+        );
     let is_pages_api = normalised.contains("/pages/api/") && !is_app_route;
     if !is_app_route && !is_pages_api {
         return Vec::new();
@@ -571,7 +587,9 @@ fn nextjs_route_params(path: &str) -> Vec<String> {
         let Some(close) = rest.find(']') else {
             continue;
         };
-        let name = rest[..close].trim_start_matches('[').trim_start_matches("...");
+        let name = rest[..close]
+            .trim_start_matches('[')
+            .trim_start_matches("...");
         if !name.is_empty() {
             params.push(name.to_string());
         }
@@ -625,10 +643,7 @@ fn attach_route_params(
                 // The pattern is recorded whether or not it carries path
                 // parameters: the route join needs every served route, while
                 // taint only needs the parameterized ones.
-                if let Some(pattern) = arg_nodes
-                    .iter()
-                    .find_map(|a| route_literal(*a, source))
-                {
+                if let Some(pattern) = arg_nodes.iter().find_map(|a| route_literal(*a, source)) {
                     let params = path_param_names(&pattern);
                     let method = route_method_of(callee_text);
                     for a in &arg_nodes {
@@ -1311,10 +1326,7 @@ mod nextjs_route_tests {
             nextjs_route_params("app/files/[...path]/route.ts"),
             vec!["path"]
         );
-        assert_eq!(
-            nextjs_route_params("app/posts/[[id]]/route.ts"),
-            vec!["id"]
-        );
+        assert_eq!(nextjs_route_params("app/posts/[[id]]/route.ts"), vec!["id"]);
     }
 
     #[test]
