@@ -9,6 +9,19 @@ use crate::spec::PackageCategory;
 // ── Package knowledge ─────────────────────────────────────────────────────────
 
 pub(super) fn js_package_category(pkg: &str) -> Option<PackageCategory> {
+    // A scoped adapter package is the database driver it wraps, not the
+    // framework scope it lives in: `@nestjs/mongoose` is NoSQL, mongoose's
+    // sibling, while `@nestjs` itself is a HTTP framework. Sink facts are
+    // taught under these exact keys, so classifying them by scope made the
+    // sibling-package generalisation miss the driver the framework is
+    // wrapping (#241: `mongoose.find(..)` could not reach `find`).
+    match pkg {
+        "@nestjs/mongoose" => return Some(PackageCategory::NoSqlDatabase),
+        "@nestjs/typeorm" | "@nestjs/sequelize" | "@nestjs/knex" | "@nestjs/prisma" => {
+            return Some(PackageCategory::SqlDatabase);
+        }
+        _ => {}
+    }
     // Normalize: strip @scope prefix for lookup, handle sub-paths
     let base = pkg.split('/').next().unwrap_or(pkg);
     match base {

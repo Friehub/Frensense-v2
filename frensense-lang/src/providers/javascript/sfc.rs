@@ -362,3 +362,62 @@ mod tests {
         assert_eq!(&src[ranges[0].0..ranges[0].1], "\nkeep\n");
     }
 }
+
+/// First non-space index at or after `from`.
+pub(super) fn skip_spaces(bytes: &[u8], from: usize) -> Option<usize> {
+    let rest = bytes.get(from..)?;
+    let offset = rest.iter().position(|b| !b.is_ascii_whitespace())?;
+    Some(from + offset)
+}
+
+/// The non-whitespace span between `start` and `end`, if any.
+///
+/// Trimming matters because the engine overlays exactly the reported bytes and
+/// parses them as one expression: leading and trailing whitespace is fine, an
+/// empty span is not a write.
+pub(super) fn trimmed_span(bytes: &[u8], start: usize, end: usize) -> Option<(usize, usize)> {
+    let raw = bytes.get(start..end).unwrap_or_default();
+    let first = raw.iter().position(|b| !b.is_ascii_whitespace())?;
+    let last = raw.iter().rposition(|b| !b.is_ascii_whitespace())? + 1;
+    (first < last).then_some((start + first, start + last))
+}
+
+/// Whether `byte` can continue a directive or property name.
+pub(super) fn is_word_byte(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b':' | b'.')
+}
+
+/// What follows an attribute name in an SFC template.
+pub(super) enum AttrValue {
+    /// Not an attribute assignment: no `=`, or a value that is not braced, or an
+    /// empty braced value. The caller resumes scanning at the marker.
+    NotAnAssignment,
+    /// The buffer ended mid-parse; the caller stops scanning.
+    Truncated,
+    /// The trimmed expression span (if non-empty), and the index to resume at.
+    Braced(Option<(usize, usize)>, usize),
+}
+
+/// Read `= {expression}` after the attribute name ending at `marker_end`.
+///
+/// A static string value is not tainted and a bare attribute is a boolean
+/// property write with no markup, so only a braced expression is a value the
+/// engine can overlay and lower.
+pub(super) fn braced_attr_value(bytes: &[u8], marker_end: usize) -> AttrValue {
+    let Some(equals) = skip_spaces(bytes, marker_end) else {
+        return AttrValue::Truncated;
+    };
+    if bytes.get(equals) != Some(&b'=') {
+        return AttrValue::NotAnAssignment;
+    }
+    let Some(open) = skip_spaces(bytes, equals + 1) else {
+        return AttrValue::Truncated;
+    };
+    if bytes.get(open) != Some(&b'{') {
+        return AttrValue::NotAnAssignment;
+    }
+    let Some(close) = braced_end(bytes, open) else {
+        return AttrValue::Truncated;
+    };
+    AttrValue::Braced(trimmed_span(bytes, open + 1, close), close + 1)
+}

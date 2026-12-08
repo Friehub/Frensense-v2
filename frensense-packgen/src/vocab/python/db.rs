@@ -9,10 +9,12 @@
 /// Database sink signatures: (call, dangerous-arg-slots, binding_args_safe).
 /// `binding_safe: true` means the args are bound and not directly
 /// injectable.
-pub(crate) static PY_SINK_SIGNATURES: &[(&str, &[usize], bool)] = &[
-    // ── ORM finders: the identity argument decides which record is read,
-    //    so they are sinks and the relational check's trigger vocabulary at
-    //    once (Django, SQLAlchemy, MongoEngine spellings) ──
+use crate::vocab::SinkSignatureTable;
+
+pub(crate) static PY_SINK_SIGNATURES: SinkSignatureTable = &[
+    // ORM finders: the identity argument decides which record is read, so
+    // they are sinks and the relational check's trigger vocabulary at once
+    // (Django, SQLAlchemy, MongoEngine spellings).
     ("filter", &[0], false),
     ("filter_by", &[0], false),
     ("get_object_or_404", &[0], false),

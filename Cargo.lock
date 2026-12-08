@@ -117,7 +117,7 @@ dependencies = [
 
 [[package]]
 name = "frensense-bundler"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "bincode",
  "blake3",
@@ -177,7 +177,7 @@ dependencies = [
 
 [[package]]
 name = "frensense-packgen"
-version = "0.8.2"
+version = "0.8.3"
 dependencies = [
  "bincode",
  "frensense-bundler",

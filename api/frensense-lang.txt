@@ -615,6 +615,7 @@ pub fn frensense_lang::severity::checker_rule_cwe(&str) -> core::option::Option<
 pub fn frensense_lang::severity::checker_rule_tier(&str) -> frensense_lang::severity::RuleTier
 pub fn frensense_lang::severity::generic_rule_advisory(&str, &str, &str, u32) -> (frensense_lang::severity::Severity, alloc::string::String, alloc::string::String, alloc::string::String, &'static str)
 pub fn frensense_lang::severity::generic_rule_observation(&str, &str, &str, u32, &[(&'static str, alloc::string::String)]) -> alloc::string::String
+pub fn frensense_lang::severity::policy_violation_detail(&[(&'static str, alloc::string::String)]) -> core::option::Option<alloc::string::String>
 pub fn frensense_lang::severity::resolved_sink_class(frensense_lang::severity::SinkRole, core::option::Option<&str>, core::option::Option<&str>) -> core::option::Option<&'static str>
 pub fn frensense_lang::severity::sink_class(frensense_lang::severity::SinkRole, core::option::Option<&str>) -> core::option::Option<&'static str>
 pub fn frensense_lang::severity::sink_name_class(&str) -> core::option::Option<&'static str>

@@ -6,9 +6,10 @@
 //! `frensense-lang`'s `providers/rust_lang.rs` (Phase 6.3c; lang's copy deleted
 //! in 6.3d - this static data is the sole source).
 
-use super::LanguageVocab;
 use super::call_last_segment;
+use super::LanguageVocab;
 use crate::role_map::{PropagatorRule, SanitizerKind};
+use crate::vocab::SinkSignatureTable;
 
 fn rust_classify_sanitizer(call: &str) -> Option<SanitizerKind> {
     match call_last_segment(call) {
@@ -26,9 +27,31 @@ fn rust_classify_sanitizer(call: &str) -> Option<SanitizerKind> {
     }
 }
 
-pub(super) static RUST_SINK_SIGNATURES: &[(&str, &[usize], bool)] = &[
-    // ── ORM finders: SeaORM `find_by_id`, the Mongo driver `find_one`,
-    //    Diesel `find(pk)`. The key argument decides which record is read. ──
+/// HTTP client calls a Rust module issues requests with.
+static RUST_HTTP_CLIENTS: &[&str] = &[
+    "reqwest::get",
+    "reqwest::Client::get",
+    "Client::get",
+    "Client::post",
+    "hyper::Client",
+    "ureq::get",
+];
+
+static RUST_IDOR_IDENTITY_KEYS: &[&str] = &["id", "_id", "owner_id", "user_id", "tenant_id"];
+
+/// ORM finder/updater methods whose identity argument is request-shaped
+/// (SeaORM, the Mongo driver, Diesel). Deliberately not the whole query
+/// builder: `get`/`find` on a map or iterator is a collection read, and the
+/// relational check must stay silent on those.
+static RUST_IDOR_SINKS: &[(&str, &[&str])] = &[
+    ("find_by_id", RUST_IDOR_IDENTITY_KEYS),
+    ("find_one", RUST_IDOR_IDENTITY_KEYS),
+    ("find", RUST_IDOR_IDENTITY_KEYS),
+];
+
+pub(super) static RUST_SINK_SIGNATURES: SinkSignatureTable = &[
+    // ORM finders: SeaORM `find_by_id`, the Mongo driver `find_one`, Diesel
+    // `find(pk)`. The key argument decides which record is read.
     ("find_by_id", &[0], false),
     ("find_one", &[0], false),
     ("find", &[0], false),
@@ -420,30 +443,6 @@ pub(super) static RUST_SANITIZER_NAMES: &[&str] = &[
     "file_name",
 ];
 
-/// Identity payload keys a Rust finder call may carry. The same names the
-/// JS vocabulary uses, plus the `owner_id` spelling Rust schemas favour.
-/// HTTP client calls a Rust module issues requests with.
-static RUST_HTTP_CLIENTS: &[&str] = &[
-    "reqwest::get",
-    "reqwest::Client::get",
-    "Client::get",
-    "Client::post",
-    "hyper::Client",
-    "ureq::get",
-];
-
-static RUST_IDOR_IDENTITY_KEYS: &[&str] = &["id", "_id", "owner_id", "user_id", "tenant_id"];
-
-/// ORM finder/updater methods whose identity argument is request-shaped
-/// (SeaORM, the Mongo driver, Diesel). Deliberately not the whole query
-/// builder: `get`/`find` on a map or iterator is a collection read, and the
-/// relational check must stay silent on those.
-static RUST_IDOR_SINKS: &[(&str, &[&str])] = &[
-    ("find_by_id", RUST_IDOR_IDENTITY_KEYS),
-    ("find_one", RUST_IDOR_IDENTITY_KEYS),
-    ("find", RUST_IDOR_IDENTITY_KEYS),
-];
-
 pub(super) const RUST_VOCAB: LanguageVocab = LanguageVocab {
     language: "rust",
     ambiguous_verbs: crate::data::BOOTSTRAP_AMBIGUOUS_VERBS,
@@ -454,12 +453,12 @@ pub(super) const RUST_VOCAB: LanguageVocab = LanguageVocab {
     idor_sinks: RUST_IDOR_SINKS,
     source_patterns: RUST_SOURCE_PATTERNS,
     request_param_names: RUST_REQUEST_PARAM_NAMES,
-    benign_member_paths: &[],
     sanitizer_names: RUST_SANITIZER_NAMES,
     classify_sanitizer: rust_classify_sanitizer,
     propagators: RUST_PROPAGATORS,
     session_roots: &[],
     route_patterns: &[],
+    benign_member_paths: &[],
     http_clients: RUST_HTTP_CLIENTS,
     policies: &[],
 };

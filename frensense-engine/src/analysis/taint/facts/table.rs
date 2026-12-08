@@ -447,21 +447,12 @@ impl FactTable {
         }
         self.scoped_sources
             .extend(other.scoped_sources.iter().cloned());
-        // Provenance-ordered (Phase 5.3): learned checks accumulate with
-        // dedup on (rule, call), but the higher-ranked provenance wins the
-        // collision (Spec < Authored < Learned) and ties keep the existing
-        // entry, so merge is order-independent across provenance tiers.
-        for (c, prov) in &other.learned_checks {
-            upsert_by_provenance(&mut self.learned_checks, c.clone(), *prov, |a, b| {
-                a.rule == b.rule && a.call == b.call
-            });
-        }
-        // Policy facts order the same way, dedup on (rule, when_call).
-        for (p, prov) in &other.policy_facts {
-            upsert_by_provenance(&mut self.policy_facts, p.clone(), *prov, |a, b| {
-                a.rule == b.rule && a.when_call == b.when_call
-            });
-        }
+        merge_by_provenance_indexed(&mut self.learned_checks, &other.learned_checks, |check| {
+            (check.rule.clone(), check.call.clone())
+        });
+        merge_by_provenance_indexed(&mut self.policy_facts, &other.policy_facts, |policy| {
+            (policy.rule.clone(), policy.when_call.clone())
+        });
         // Memory contracts accumulate, with newer/learned contracts replacing older ones on collision.
         for mc in &other.memory_contracts {
             if let Some(existing) = self.memory_contracts.iter_mut().find(|c| c.name == mc.name) {

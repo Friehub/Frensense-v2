@@ -4,6 +4,7 @@ import AnnouncementBanner from './AnnouncementBanner.vue'
 import BlogIndex from './BlogIndex.vue'
 import DownloadStrip from './DownloadStrip.vue'
 import BenchmarkScorecard from './BenchmarkScorecard.vue'
+import RepoBenchmarks from './RepoBenchmarks.vue'
 import './custom.css'
 
 export default {
@@ -15,6 +16,7 @@ export default {
     app.component('BlogIndex', BlogIndex)
     app.component('DownloadStrip', DownloadStrip)
     app.component('BenchmarkScorecard', BenchmarkScorecard)
+    app.component('RepoBenchmarks', RepoBenchmarks)
 
     if (typeof window !== 'undefined') {
       const ensureMainLandmark = () => {

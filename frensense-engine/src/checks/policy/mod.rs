@@ -29,9 +29,9 @@ use super::learned::call_segments;
 use crate::analysis::taint::facts::{FactTable, PolicyFact, PolicyRequirement, PolicyScope};
 use crate::graph::module::PackageImport;
 use crate::ir::control::{self, DomSets};
-use crate::ir::function::FunctionIR;
+use crate::ir::function::{FunctionIR, Operand};
 
-use self::requirements::requirement_holds;
+use self::requirements::{requirement_evidence, requirement_holds};
 use self::triggers::trigger_sites;
 
 pub use self::requirements::guard_dominates_trigger_call;
@@ -225,36 +225,57 @@ pub(crate) fn check_program_scoped(
             };
             let val_info = crate::analysis::value::analyze(ir);
             // Collect every trigger call site in this function with its args.
-            for (bid, idx, args, arg_names, span) in
-                trigger_sites(ir, trigger_call, alias_maps.get(ir.name.as_str()))
-            {
+            for (bid, idx, callee, args, arg_names, span) in trigger_sites(
+                ir,
+                trigger_call,
+                alias_maps.get(ir.name.as_str()),
+                policy.package.as_deref(),
+                scope.and_then(|scope| scope.imports_for(ir.name.as_str())),
+            ) {
                 // A requirement violation is the finding, but a
                 // presence-only policy (`require` empty) alerts whenever
                 // the trigger call occurs at all: the corpus twins proved
                 // the call site itself is the vulnerability (the negative
                 // avoids the call, not a guard shape around it).
-                let satisfied = !policy.require.is_empty()
-                    && policy.require.iter().all(|req| {
-                        requirement_holds(
-                            req,
-                            ir,
-                            bid,
-                            idx,
-                            doms,
-                            &val_info,
-                            args,
-                            arg_names,
-                            segs,
-                            &module_segs,
-                            policy.scope,
-                        )
-                    });
+                //
+                // Every failed requirement contributes its evidence, not just
+                // the first, so the report can say which flag the call got
+                // wrong instead of stopping at `finding_kind=policy` (#243).
+                // Recording evidence is pure, so evaluation no longer needs
+                // to short-circuit.
+                let mut evidence: Vec<(&'static str, String)> = Vec::new();
+                for req in &policy.require {
+                    let holds = requirement_holds(
+                        req,
+                        ir,
+                        bid,
+                        idx,
+                        doms,
+                        &val_info,
+                        args,
+                        arg_names,
+                        segs,
+                        &module_segs,
+                        policy.scope,
+                    );
+                    if !holds {
+                        requirement_evidence(req, ir, args, arg_names, &val_info, &mut evidence);
+                    }
+                }
+                let satisfied = !policy.require.is_empty() && evidence.is_empty();
                 if !satisfied {
                     findings.push(CheckerFinding {
                         function: ir.name.clone(),
                         rule: policy.rule.clone(),
                         message: policy.message.clone(),
-                        params: Vec::new(),
+                        params: policy_finding_params(
+                            &callee,
+                            args,
+                            ir,
+                            &val_info,
+                            evidence,
+                            policy.cwe(),
+                        ),
                         span,
                         severity: policy.severity.clone(),
                         provenance: *policy_provenance,
@@ -264,4 +285,40 @@ pub(crate) fn check_program_scoped(
         }
     }
     findings
+}
+
+/// The structured observation parameters of one policy finding.
+///
+/// `finding_kind` stays because the reporting layer keys policy tiering on
+/// it. Everything else names what the finding is *about*, so no surface has
+/// to read `finding_kind=policy` and stop there: the callee as the source
+/// spelled it (`response.set_cookie`), the literal target the call names
+/// (`"sid"`), the evidence record of each failed requirement, and the rule's
+/// CWE. The wording is the consumer's (`frensense-lang`).
+fn policy_finding_params(
+    callee: &str,
+    args: &[Operand],
+    ir: &FunctionIR,
+    val_info: &crate::analysis::value::ValueInfo,
+    evidence: Vec<(&'static str, String)>,
+    cwe: Option<&'static str>,
+) -> Vec<(&'static str, String)> {
+    let mut params = vec![
+        ("finding_kind", "policy".to_string()),
+        ("policy_call", callee.to_string()),
+    ];
+    // What the call acts on: its first literal argument (the cookie name,
+    // the redirect target). Literals only - a value the engine cannot see is
+    // not something to quote back at the reader.
+    if let Some(target) = args
+        .iter()
+        .find_map(|a| requirements::extract_literal_string(a, ir, val_info))
+    {
+        params.push(("policy_target", target));
+    }
+    params.extend(evidence);
+    if let Some(cwe) = cwe {
+        params.push(("cwe", cwe.to_string()));
+    }
+    params
 }

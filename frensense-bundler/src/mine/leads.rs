@@ -14,6 +14,7 @@ use frensense_engine::analysis::taint::facts::{
 
 /// Where a lead came from, for the report.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum LeadSource {
     /// A library call named in an advisory, docs or a stub.
     Call,

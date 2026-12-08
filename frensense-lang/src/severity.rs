@@ -508,8 +508,12 @@ pub fn generic_rule_advisory(
         return (
             Severity::Warning,
             format!("Function `{function}` is too complex to review safely"),
-            format!("Excessive branching in `{function}` ({file}:{line}) hides defects and invites append-only fixes"),
-            format!("Split `{function}` into smaller functions along its independent branches; do not add new branches to it."),
+            format!(
+                "Excessive branching in `{function}` ({file}:{line}) hides defects and invites append-only fixes"
+            ),
+            format!(
+                "Split `{function}` into smaller functions along its independent branches; do not add new branches to it."
+            ),
             "health",
         );
     }
@@ -646,9 +650,117 @@ fn builtin_observation(rule: &str, params: &[(&'static str, String)]) -> Option<
     })
 }
 
+/// The call and the requirement a policy finding names, as one sentence.
+///
+/// A policy fact's authored message says why the class matters; only the
+/// finding's parameters know which call fired and what it got wrong
+/// (`set_cookie` without `secure`, a redirect target nothing validated).
+/// Rendering that here means the CLI, MCP, LSP and SARIF bodies cannot
+/// disagree about what a policy reacted to (#243).
+///
+/// `None` when the finding is not a policy finding (or a bundle predates the
+/// parameters, in which case there is nothing to name).
+#[must_use]
+pub fn policy_violation_detail(params: &[(&'static str, String)]) -> Option<String> {
+    let get = |key: &str| {
+        params
+            .iter()
+            .find(|(k, _)| *k == key)
+            .map(|(_, v)| v.as_str())
+            .filter(|v| !v.is_empty())
+    };
+    let call = get("policy_call")?;
+    let mut out = format!("Triggered by `{call}`");
+    if let Some(target) = get("policy_target") {
+        out.push_str(&format!(" (\"{target}\")"));
+    }
+    let unmet = unmet_requirements(params);
+    if unmet.is_empty() {
+        out.push('.');
+    } else {
+        out.push_str(&format!(": {}.", unmet.join("; ")));
+    }
+    Some(out)
+}
+
+/// One sentence per unmet-requirement record, in the order the engine
+/// recorded them. The engine opens a record with `policy_unmet` and attaches
+/// `policy_arg` / `policy_value` / `policy_expected` to it; the English lives
+/// here, because prose in `frensense-engine` is the debt its purity ratchet
+/// exists to stop.
+fn unmet_requirements(params: &[(&'static str, String)]) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut kind: Option<&str> = None;
+    let mut arg = "";
+    let mut value = "";
+    let mut expected = "";
+    for (key, v) in params {
+        match *key {
+            "policy_unmet" => {
+                if let Some(kind) = kind {
+                    out.push(requirement_sentence(kind, arg, value, expected));
+                }
+                kind = Some(v.as_str());
+                arg = "";
+                value = "";
+                expected = "";
+            }
+            "policy_arg" => arg = v.as_str(),
+            "policy_value" => value = v.as_str(),
+            "policy_expected" => expected = v.as_str(),
+            _ => {}
+        }
+    }
+    if let Some(kind) = kind {
+        out.push(requirement_sentence(kind, arg, value, expected));
+    }
+    out
+}
+
+/// The sentence for one unmet-requirement kind.
+fn requirement_sentence(kind: &str, arg: &str, value: &str, expected: &str) -> String {
+    match kind {
+        "named_arg_missing" => format!("`{arg}` is not set"),
+        "named_arg_value" => format!("`{arg}={value}` is not {}", value_list(expected)),
+        "named_arg_unprovable" => {
+            format!("`{arg}` does not provably carry {}", value_list(expected))
+        }
+        "banned_arg_value" => format!("`{arg}={value}` is one of {}", value_list(expected)),
+        "guard_call" => format!("`{arg}` does not run before the call"),
+        "require_call" => format!("none of {} runs before the call", value_list(arg)),
+        "not_call" => format!("`{arg}` is present in the same scope"),
+        "range_check" => {
+            format!("no comparison against a literal bound ({arg}) guards the arguments")
+        }
+        "banned_arg_literal" => format!("argument {arg} is one of {}", value_list(expected)),
+        "required_arg_literal" => {
+            format!("argument {arg} is not one of {}", value_list(expected))
+        }
+        "arg_key" => format!(
+            "the argument carries none of the object keys {}",
+            value_list(expected)
+        ),
+        other => format!("the `{other}` requirement is unmet"),
+    }
+}
+
+/// A `,`-joined engine value list as a readable, backticked list.
+fn value_list(joined: &str) -> String {
+    joined
+        .split(',')
+        .filter(|v| !v.is_empty())
+        .map(|v| format!("`{v}`"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 /// Fallback observation for a checker rule no template covers: the rule id,
 /// the location, and the finding's structured params, so learned bundle
 /// rule ids still render an informative body.
+///
+/// A policy finding renders [`policy_violation_detail`] instead: the raw
+/// `key=value` list would repeat the call and the failed requirement as
+/// metadata the reader has to decode.
 pub fn generic_rule_observation(
     rule: &str,
     function: &str,
@@ -656,6 +768,9 @@ pub fn generic_rule_observation(
     line: u32,
     params: &[(&'static str, String)],
 ) -> String {
+    if let Some(detail) = policy_violation_detail(params) {
+        return detail;
+    }
     let mut out = format!("{rule} violated in `{function}` at {file}:{line}");
     if !params.is_empty() {
         let kv: Vec<String> = params.iter().map(|(k, v)| format!("{k}={v}")).collect();

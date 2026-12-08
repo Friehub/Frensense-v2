@@ -9,6 +9,36 @@ A quick look at what changed in each release, written for everyone (no compiler 
 
 ---
 
+## 0.9.4 - Sinks That Know Where They Came From
+
+**A package-scoped sink now reports the class it was taught, more frameworks are recognized, and bundles install about twice as fast.**
+
+Frensense learns sinks per package: `mongoose.findOneAndUpdate` is a NoSQL sink because Mongoose says so, not because the method name looks dangerous. Those scoped rows could lose their class on the way in, so the finding appeared without knowing what it was - and a sanitizer taught for one class could not be matched against it. That is fixed, and the same pass made bundle installation roughly 47% faster on the 1,230-case OWASP Python run.
+
+- **Package-scoped sinks keep their class.** A scoped sink row installs with its own role instead of falling back to "other", so a NoSQL write under Mongoose reports as NoSQL and a class-scoped sanitizer can clear exactly that.
+- **Svelte, Angular and Next.js are better understood.** Svelte's `{@html}` helper and SvelteKit `setHeaders` are sinks, with the load/page accessors as sources; Angular components pick up `ActivatedRoute` snapshot and `ParamMap` values; Next.js adds the App Router `draftMode` and `useSelectedLayoutSegments` sources and the Pages Router `router.query`.
+- **Faster with a big bundle.** Learned facts are indexed instead of rescanned per insert, and bundle sanitizer/policy joins are built once per evaluation: the OWASP run with 5,000 learned facts fell from 389s to 207.5s with identical results.
+- **Policy and hygiene output are separate modes.** `--policy` reports only repository/corpus policy findings, with recorded provenance and a heuristic confidence score; `--hygiene` reports only health findings, including low-severity ones that the default warning floor used to hide.
+- **Bundle format 12.** An older bundle still loads unchanged; a bundle built by this release needs this release or newer.
+
+---
+
+## 0.9.3 - Scans You Can Audit
+
+**A scan now says what it read, what it skipped, and which values a component is handed, so a result can be checked instead of taken on faith.**
+
+A static analysis can only be judged by what it looked at. This release makes that visible: the machine-readable report describes itself, files the default rules skip are reported instead of vanishing, and Angular templates see the values their parents and call sites actually supply.
+
+- **The report explains the scan.** The `analysis` block now records the path that was scanned, that the collection happened locally, and how much of a path was kept, under its own schema version that changes when a key is added. A separate profile file, the JSON report and the MCP analysis block are now built by one component, so they agree field for field. `FRENSENSE_TELEMETRY_PATHS=absolute|relative|basename` chooses how much of a path is recorded; the default is unchanged.
+- **A text scan says what it records.** One line on stderr names the report payload and the redaction switch, silent under `--json`/`--sarif`/`--github` and when stderr is redirected. `docs/TELEMETRY.md` explains what is never sent anywhere and how to redact a profile before sharing it.
+- **Skipped files are part of the result.** Directories such as `build`, `vendor`, `out` and `cache`, large files and minified bundles were silently dropped, so a project could read as fully scanned with most of its code never read. Those files are now counted in `coverage.files_excluded`, a scan that skipped source is reported as `partial`, and `--include-dir <name>` or `--no-default-excludes` scans what the defaults skip.
+- **Angular templates see supplied values.** An `@Input()` set by `<app-hero [raw]="req.query.q">`, or a constructor property filled by `new HeroComponent(san, req.query.q)`, used to be lowered against its own benign default, so a real flaw stayed silent. Bindings and construction arguments now widen the scope the template is analysed with, and the chain is followed across more than one component level, while a constant binding and an unused component keep their safe default.
+- **Findings that cannot be located are counted.** A finding whose file was unknown was dropped without a trace in two places; it is now reported in `analysis.suppressed`, so a total never quietly disagrees with the list behind it.
+
+Reports change shape at `analysis.schema_version` 3: `timings` is now `phases`, `truncations` is `caps`, `coverage.files_scanned` is `coverage.files_analyzed`, and the sampled arrays say `*_sample` in their names.
+
+---
+
 ## 0.9.2 - Frensense Stops Calling Your Code Clean
 
 **A scan now reports what it found and what it covered, and never calls your code clean.**

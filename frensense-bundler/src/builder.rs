@@ -30,7 +30,7 @@ pub fn build_facts_bundle_with_trust(
     trust: BundleTrust,
 ) -> Result<(Vec<u8>, Vec<crate::fact_extract::LearnedFact>), String> {
     let families = group_families(corpus_dir)?;
-    eprintln!(
+    crate::output::errln!(
         "[facts] {} families grouped from {}",
         families.len(),
         corpus_dir.display()
@@ -77,7 +77,7 @@ pub fn build_facts_bundle_with_trust(
     // supports publishes nothing.
     let declared = crate::extract::facts_file::load(corpus_dir)?;
     if !declared.is_empty() {
-        eprintln!("[facts] {} declared fact(s) from facts.txt", declared.len());
+        crate::output::errln!("[facts] {} declared fact(s) from facts.txt", declared.len());
     }
 
     // The table is the gate's working set; the payload ships the entries.
@@ -100,17 +100,68 @@ pub fn build_facts_bundle_with_trust(
     verify_sanitizer_class_scope(&families, &published, &evidence)?;
 
     // Payload: one metadata pattern per family + the published facts.
+    let tables = payload_tables(&published, &families);
+    let (sanitizer_scopes, sanitizer_args) = sanitizer_tables(&published, &evidence);
+    let patterns = family_patterns(&families, &published);
+    warn_unshippable_by_trust(trust, &published);
+
+    let count = tables.entries.len().max(patterns.len()) as u32;
+    // Current payload version (`format::BUNDLE_VERSION`); its shape is the
+    // `BundlePayload` alias, so the writer and the reader cannot drift.
+    let payload = BundlePayload {
+        patterns,
+        learned_facts: tables.entries,
+        policy_pack: Vec::new(),
+        sanitizer_scopes,
+        policy_meta: tables.policy_meta,
+        sanitizer_args,
+        sink_base_kinds: Vec::new(),
+        sink_roles: tables.sink_roles,
+    };
+
+    // A corpus bundle is meant to be handed to other people's scanners, so it
+    // declares the engine series its families were replay-gated against.
+    // Bundles without the range still load (the strict vocabulary fingerprint
+    // is always checked), but a distribution that can say "this targets 0.9"
+    // should.
+    let engine = EngineRequirement::parse_triple(frensense_engine::VERSION).unwrap_or([0, 0, 0]);
+    let bytes = write_bundle_pinned_with_trust(
+        &payload,
+        count,
+        EngineRequirement::same_series(engine),
+        trust,
+    )?;
+    Ok((bytes, published))
+}
+
+/// The fact tables a payload ships beside its patterns.
+struct PayloadTables {
+    entries: Vec<LearnedFactEntry>,
+    policy_meta: Vec<crate::format::PolicyMeta>,
+    sink_roles: Vec<crate::format::SinkRoleScope>,
+}
+
+/// Build the payload's fact entries.
+///
+/// A learned sink is built neutral (`role: Other`, no label) and pack
+/// sanitizers are role-gated, so a sink shipped without a role is cut by
+/// nothing: the family whose negative proves `secure_filename` could never
+/// publish. The role comes from what the family declared - its `class:` or,
+/// failing that, its `cwe:` - the same pair the reporting path classifies by.
+fn payload_tables(
+    published: &[crate::fact_extract::LearnedFact],
+    families: &[crate::extract::Family],
+) -> PayloadTables {
     let mut entries: Vec<frensense_engine::analysis::taint::facts::LearnedFactEntry> =
         Vec::with_capacity(published.len());
     let mut policy_meta: Vec<crate::format::PolicyMeta> = Vec::new();
-    let (sanitizer_scopes, sanitizer_args) = sanitizer_tables(&published, &evidence);
     // A learned sink is built neutral (`role: Other`, no label) and pack
     // sanitizers are role-gated, so a sink shipped without a role is cut by
     // nothing: the family whose negative proves `secure_filename` could never
     // publish. The role comes from what the family declared - its `class:` or,
     // failing that, its `cwe:`, the same pair the reporting path classifies by.
     let mut sink_roles: Vec<crate::format::SinkRoleScope> = Vec::new();
-    for f in &published {
+    for f in published {
         let (call, package) = match &f.entry {
             LearnedFactEntry::Sink { call, package, .. }
             | LearnedFactEntry::LanguageSinkSlots { call, package, .. } => (call, package),
@@ -129,7 +180,7 @@ pub fn build_facts_bundle_with_trust(
                 .with_label(label),
         );
     }
-    for f in &published {
+    for f in published {
         // One entry per language in the fact's group: a `.js`-taught fact also
         // arms on `.ts`/`.tsx`, and a `.ts`-taught fact on `.js`/`.jsx`, so the
         // fixture's extension stops deciding which files the bundle covers.
@@ -156,13 +207,20 @@ pub fn build_facts_bundle_with_trust(
             }
         }
     }
+    PayloadTables {
+        entries,
+        policy_meta,
+        sink_roles,
+    }
+}
 
-    // Tier transparency: a non-certified bundle is filtered on load, so warn
-    // at build time when facts it just verified will not ship.
+/// Warn at build time when facts the gate just verified will not ship: a
+/// non-certified bundle is filtered on load by the trust tier's rules.
+fn warn_unshippable_by_trust(trust: BundleTrust, published: &[crate::fact_extract::LearnedFact]) {
     if !matches!(trust, BundleTrust::Certified) {
         let mut sanitizers = 0usize;
         let mut shippable = 0usize;
-        for f in &published {
+        for f in published {
             let package = match &f.entry {
                 LearnedFactEntry::Sanitizer { package, .. }
                 | LearnedFactEntry::LanguageSanitizer { package, .. } => package,
@@ -174,13 +232,23 @@ pub fn build_facts_bundle_with_trust(
             }
         }
         if shippable < sanitizers {
-            eprintln!(
+            crate::output::errln!(
                 "[facts] trust {trust:?}: {shippable}/{sanitizers} sanitizer facts ship; the rest lack a \
                  package/receiver scope the tier requires",
             );
         }
     }
+}
 
+/// One advisory pattern per family that published something, sorted by id for a
+/// deterministic payload.
+///
+/// A pattern is an advisory join: its metadata is attached to the findings its
+/// `rules` cause, and a family the gate taught nothing from causes none.
+fn family_patterns(
+    families: &[crate::extract::Family],
+    published: &[crate::fact_extract::LearnedFact],
+) -> Vec<BundlePattern> {
     // One advisory pattern per family, sorted by id for a deterministic
     // payload. Metadata comes from the family's `[frensense]` comment block
     // (parsed during grouping); families without a block ship all-None.
@@ -222,32 +290,5 @@ pub fn build_facts_bundle_with_trust(
             rules,
         });
     }
-
-    let count = entries.len().max(patterns.len()) as u32;
-    // Current payload version (`format::BUNDLE_VERSION`); its shape is the
-    // `BundlePayload` alias, so the writer and the reader cannot drift.
-    let payload = BundlePayload {
-        patterns,
-        learned_facts: entries,
-        policy_pack: Vec::new(),
-        sanitizer_scopes,
-        policy_meta,
-        sanitizer_args,
-        sink_base_kinds: Vec::new(),
-        sink_roles,
-    };
-
-    // A corpus bundle is meant to be handed to other people's scanners, so it
-    // declares the engine series its families were replay-gated against.
-    // Bundles without the range still load (the strict vocabulary fingerprint
-    // is always checked), but a distribution that can say "this targets 0.9"
-    // should.
-    let engine = EngineRequirement::parse_triple(frensense_engine::VERSION).unwrap_or([0, 0, 0]);
-    let bytes = write_bundle_pinned_with_trust(
-        &payload,
-        count,
-        EngineRequirement::same_series(engine),
-        trust,
-    )?;
-    Ok((bytes, published))
+    patterns
 }

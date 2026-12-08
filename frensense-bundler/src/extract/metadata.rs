@@ -10,6 +10,8 @@
 //! declaration can name a family's trigger), but nothing here knows about
 //! files, variants or language splits.
 
+use super::corpus_block::{parse_corpus_block, CorpusBlock, CorpusField};
+
 /// Advisory metadata from a positive's `[frensense]` comment block.
 ///
 /// Human-facing advisory text baked into the `.frc` as a `BundlePattern`;
@@ -150,76 +152,56 @@ impl FamilyMetadata {
     /// `key: value` lines inside it fill the fields. Only positives
     /// should carry the block, but parsing is variant-agnostic.
     pub fn parse(source: &str, ext: &str, head_lines: usize) -> Self {
+        let (block, _) = parse_corpus_block(source, ext, head_lines);
+        block.as_ref().map(Self::from_block).unwrap_or_default()
+    }
+
+    pub(crate) fn from_block(block: &CorpusBlock) -> Self {
         let mut meta = Self::default();
-        let mut in_block = false;
-        let mut previous: Option<usize> = None;
-        for (line_no, body) in comment_bodies(source, ext, head_lines) {
-            if body == "[frensense]" {
-                in_block = true;
-                previous = Some(line_no);
-                continue;
-            }
-            if !in_block {
-                continue;
-            }
-            // Code between two advisory lines ends the block; a comment line
-            // before it (a `<script>` opener above a Svelte block) does not.
-            if previous.is_some_and(|p| line_no != p + 1) {
-                break;
-            }
-            previous = Some(line_no);
-            let Some((key, value)) = body.split_once(':') else {
-                // Unknown line inside the block (e.g. `check-call:`) -
-                // other parsers consume it; skip here.
-                continue;
-            };
-            let value = value.trim();
-            if value.is_empty() {
-                continue;
-            }
-            match key.trim().to_ascii_lowercase().as_str() {
-                "observation" => meta.observation = Some(value.to_string()),
-                "impact" => meta.impact = Some(value.to_string()),
-                "improvement" => meta.improvement = Some(value.to_string()),
-                "cwe" => meta.cwe = Some(value.to_string()),
-                "cvss" => {
+        for (key, value, _) in &block.entries {
+            match CorpusField::from_key(key) {
+                Some(CorpusField::Observation) => meta.observation = Some(value.clone()),
+                Some(CorpusField::Impact) => meta.impact = Some(value.clone()),
+                Some(CorpusField::Improvement) => meta.improvement = Some(value.clone()),
+                Some(CorpusField::Cwe) => meta.cwe = Some(value.clone()),
+                Some(CorpusField::Cvss) => {
                     if let Ok(v) = value.parse::<f32>() {
                         meta.cvss = Some(v);
                     }
                 }
-                "owasp" => meta.owasp = Some(value.to_string()),
-                "severity" => meta.severity = Some(value.to_string()),
-                "check-rule" => meta.check_rule = Some(value.to_string()),
-                "wrap-max" => {
+                Some(CorpusField::Owasp) => meta.owasp = Some(value.clone()),
+                Some(CorpusField::Severity) => meta.severity = Some(value.clone()),
+                Some(CorpusField::CheckRule) => meta.check_rule = Some(value.clone()),
+                Some(CorpusField::WrapMax) => {
                     if let Ok(v) = value.parse::<u128>() {
                         meta.wrap_max = Some(v);
                     }
                 }
-                "unbounded-product" => {
+                Some(CorpusField::UnboundedProduct) => {
                     meta.unbounded_product = value.eq_ignore_ascii_case("true");
                 }
-                "package" => meta.package = Some(value.to_string()),
-                "class" => meta.class = Some(value.to_string()),
-                "purpose" => meta.purpose = Some(value.to_string()),
-                "tier" => meta.tier = Some(value.to_ascii_lowercase()),
-                "status" => meta.status = Some(value.to_ascii_lowercase()),
-                "policy" => {
+                Some(CorpusField::Package) => meta.package = Some(value.clone()),
+                Some(CorpusField::Class) => meta.class = Some(value.clone()),
+                Some(CorpusField::Purpose) => meta.purpose = Some(value.clone()),
+                Some(CorpusField::Tier) => meta.tier = Some(value.to_ascii_lowercase()),
+                Some(CorpusField::Status) => meta.status = Some(value.to_ascii_lowercase()),
+                Some(CorpusField::Policy) => {
                     meta.policy_authored = matches!(
                         value.to_ascii_lowercase().as_str(),
                         "authored" | "true" | "yes"
                     );
                 }
-                "source-call" => {
+                Some(CorpusField::SourceCall) => {
                     for name in split_csv_keys(value) {
                         if !meta.sources.contains(&name) {
                             meta.sources.push(name);
                         }
                     }
                 }
-                "propagator" => {
+                Some(CorpusField::Propagator) => {
                     for item in split_csv_keys(value) {
                         let (call, slots) = match item.split_once(':') {
-                            Some((call, slots)) => (call.to_string(), parse_slots(slots)),
+                            Some((call, slots)) => (call.to_string(), parse_slots(&slots)),
                             None => (item, Vec::new()),
                         };
                         if !call.is_empty() && !meta.propagators.iter().any(|(c, _)| *c == call) {
@@ -227,37 +209,37 @@ impl FamilyMetadata {
                         }
                     }
                 }
-                "origin" => meta.origin = Some(value.to_string()),
-                "sanitizer" => {
+                Some(CorpusField::Origin) => meta.origin = Some(value.clone()),
+                Some(CorpusField::Sanitizer) => {
                     for name in split_csv_keys(value) {
                         if !meta.sanitizers.contains(&name) {
                             meta.sanitizers.push(name);
                         }
                     }
                 }
-                "sanitized-args" => meta.sanitized_args = parse_slots(value),
-                "weak-call" => {
+                Some(CorpusField::SanitizedArgs) => meta.sanitized_args = parse_slots(value),
+                Some(CorpusField::WeakCall) => {
                     for name in split_csv_keys(value) {
                         if !meta.weak_calls.contains(&name) {
                             meta.weak_calls.push(name);
                         }
                     }
                 }
-                "expect" => {
+                Some(CorpusField::Expect) => {
                     for id in split_csv_keys(value) {
                         if !meta.expect.contains(&id) {
                             meta.expect.push(id);
                         }
                     }
                 }
-                "guard" => {
+                Some(CorpusField::Guard) => {
                     for g in split_csv_keys(value) {
                         if !meta.guards.contains(&g) {
                             meta.guards.push(g);
                         }
                     }
                 }
-                "require-arg-key" => {
+                Some(CorpusField::RequireArgKey) => {
                     let mut parts = value.split_whitespace();
                     match parts.next() {
                         Some("any") => {
@@ -280,7 +262,7 @@ impl FamilyMetadata {
                         None => {}
                     }
                 }
-                _ => {}
+                Some(CorpusField::CheckCall | CorpusField::Shape | CorpusField::Source) | None => {}
             }
         }
         meta
@@ -290,6 +272,7 @@ impl FamilyMetadata {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::extract::corpus_block::CORPUS_METADATA_HEADER_LINES;
 
     /// `sanitized-args:` names the argument slots a declared sanitizer
     /// validates; the list uses the same separators as `sanitizer:`.
@@ -297,7 +280,7 @@ mod tests {
     fn parse_sanitized_args() {
         let src =
             "// [frensense]\n// sanitizer: check\n// sanitized-args: 1, 2\n\nexport const x = 1;\n";
-        let meta = FamilyMetadata::parse(src, "ts", 30);
+        let meta = FamilyMetadata::parse(src, "ts", CORPUS_METADATA_HEADER_LINES);
         assert_eq!(meta.sanitizers, vec!["check".to_string()]);
         assert_eq!(meta.sanitized_args, vec![1, 2]);
     }
@@ -307,7 +290,7 @@ mod tests {
     #[test]
     fn parse_sanitized_args_ignores_junk_and_duplicates() {
         let src = "// [frensense]\n// sanitized-args: 0 slot 0\n\nexport const x = 1;\n";
-        let meta = FamilyMetadata::parse(src, "ts", 30);
+        let meta = FamilyMetadata::parse(src, "ts", CORPUS_METADATA_HEADER_LINES);
         assert_eq!(meta.sanitized_args, vec![0]);
     }
 }

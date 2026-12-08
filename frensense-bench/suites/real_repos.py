@@ -27,6 +27,7 @@ import json
 import os
 import subprocess
 import sys
+from datetime import datetime, timezone
 from typing import Optional, Tuple
 from pathlib import Path
 
@@ -120,6 +121,56 @@ def scan(repo: PinnedRepo, cache: Path, binary: Path, timeout: int) -> dict:
     return meta
 
 
+def public_summary(rows: list[dict], generated_at: str) -> dict:
+    """The shape the docs page reads, small enough to fetch on every visit."""
+    return {
+        "meta": {
+            "suite": "real-repos",
+            "generated_at": generated_at,
+            "frensense_commit": _frensense_commit(),
+            "repos_toml": "frensense-bench/repos.toml",
+        },
+        "totals": {
+            "repos": len(rows),
+            "files": sum(r["files"] for r in rows),
+            "findings": sum(r["advisories"] for r in rows),
+            "wall_s": round(sum(r["wall_s"] for r in rows), 1),
+            "timeouts": sum(1 for r in rows if r.get("timeout")),
+        },
+        "repos": [
+            {
+                "name": r["name"],
+                "lang": r["lang"],
+                "commit": r["commit"],
+                "files": r["files"],
+                "wall_s": r["wall_s"],
+                "peak_rss_mb": r.get("peak_rss_mb"),
+                "advisories": r["advisories"],
+                "by_rule": r["by_rule"],
+                "status": "timeout" if r.get("timeout") else f"exit {r['exit']}",
+            }
+            for r in rows
+        ],
+    }
+
+
+def _frensense_commit() -> str:
+    """The commit being measured, so a published row is traceable."""
+    for var in ("GITHUB_SHA",):
+        value = os.environ.get(var)
+        if value:
+            return value[:12]
+    try:
+        return subprocess.run(
+            ["git", "-C", str(ROOT), "rev-parse", "--short=12", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+    except Exception:
+        return "unknown"
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--prepare", action="store_true", help="clone the pinned repositories")
@@ -130,6 +181,12 @@ def main() -> int:
     ap.add_argument("--cache", type=Path, default=DEFAULT_CACHE)
     ap.add_argument("--timeout", type=int, default=600, help="per-repository cap, seconds")
     ap.add_argument("--max-rss-mb", type=float, default=None, help="fail (exit 4) when any scan peaks above this many MB")
+    ap.add_argument(
+        "--summary",
+        type=Path,
+        default=None,
+        help="write the published summary JSON (per-repo time, memory, findings)",
+    )
     args = ap.parse_args()
     if not (args.prepare or args.run):
         ap.error("pass --prepare and/or --run")
@@ -181,6 +238,12 @@ def main() -> int:
                 f"| {row['name']} | {row['lang']} | {row['files']} | "
                 f"{row['wall_s']}s | {rss} | {row['advisories']} ({top}) | {status} |"
             )
+        if args.summary is not None:
+            generated_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            summary = public_summary(rows, generated_at)
+            args.summary.parent.mkdir(parents=True, exist_ok=True)
+            args.summary.write_text(json.dumps(summary, indent=1) + "\n", encoding="utf-8")
+            print(f"\nsummary written: {args.summary}")
         if args.max_rss_mb is not None:
             over = [r for r in rows if (r.get("peak_rss_mb") or 0) > args.max_rss_mb]
             for row in over:

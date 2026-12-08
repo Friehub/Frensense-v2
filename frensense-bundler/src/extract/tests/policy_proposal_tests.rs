@@ -33,12 +33,12 @@ fn banned_call_co_occurrence_proposes_notcall_policy() {
     write(
         &dir,
         "ban_positive.ts",
-        "// check-call: evaluate\nfunction run() { evaluate(request); shellExec(request); }\n",
+        "// [frensense]\n// check-call: evaluate\nfunction run() { evaluate(request); shellExec(request); }\n",
     );
     write(
         &dir,
         "ban_negative.ts",
-        "// check-call: evaluate\nfunction run() { evaluate(request); }\n",
+        "function run() { evaluate(request); }\n",
     );
     let families = group_families(dir.path()).unwrap();
     let (config, table) = builtin();
@@ -85,12 +85,12 @@ fn cross_function_enforcement_proposes_requirecall_module_policy() {
     write(
         &dir,
         "xfn_positive.ts",
-        "// check-call: evaluate\nfunction run() { evaluate(request); }\n",
+        "// [frensense]\n// check-call: evaluate\nfunction run() { evaluate(request); }\n",
     );
     write(
         &dir,
         "xfn_negative.ts",
-        "// check-call: evaluate\nfunction enforcePolicy() { return 1; }\nfunction run() { evaluate(request); }\n",
+        "function enforcePolicy() { return 1; }\nfunction run() { evaluate(request); }\n",
     );
     let families = group_families(dir.path()).unwrap();
     let (config, table) = builtin();
@@ -224,12 +224,12 @@ fn policy_facts_survive_bundle_roundtrip() {
     write(
         &dir,
         "ban_positive.ts",
-        "// check-call: evaluate\nfunction run() { evaluate(request); shellExec(request); }\n",
+        "// [frensense]\n// check-call: evaluate\nfunction run() { evaluate(request); shellExec(request); }\n",
     );
     write(
         &dir,
         "ban_negative.ts",
-        "// check-call: evaluate\nfunction run() { evaluate(request); }\n",
+        "function run() { evaluate(request); }\n",
     );
     let (bytes, published) = crate::builder::build_facts_bundle(dir.path()).unwrap();
     let loaded = crate::format::load_bundle(&bytes).unwrap();

@@ -14,6 +14,20 @@ use crate::role_map::{
 };
 use frensense_engine::analysis::taint::facts::{LearnedFactEntry, PolicyRequirement, PolicyScope};
 
+/// One package-scoped sink row: `(call, package, label, dangerous slots)`.
+pub(crate) type PackageSinkRow = (&'static str, &'static str, SinkLabel, &'static [usize]);
+/// A table of [`PackageSinkRow`]s, as a pack ships it.
+pub(crate) type PackageSinkTable = &'static [PackageSinkRow];
+/// One language sink signature: `(call, dangerous slots, bound args safe)`.
+pub(crate) type SinkSignatureRow = (&'static str, &'static [usize], bool);
+/// A table of [`SinkSignatureRow`]s, as a pack ships it.
+pub(crate) type SinkSignatureTable = &'static [SinkSignatureRow];
+/// One IDOR sink: `(call, names of the arguments that carry the object id)`.
+pub(crate) type IdorSinkRow = (&'static str, &'static [&'static str]);
+/// A table of [`IdorSinkRow`]s, as a pack ships it.
+pub(crate) type IdorSinkTable = &'static [IdorSinkRow];
+
+mod bare_sinks;
 mod c;
 mod go;
 mod javascript;
@@ -48,9 +62,9 @@ pub(crate) struct LanguageVocab {
     /// Package-scoped framework sinks (dotted call, package, label):
     /// facts installed under (package, call) so a call only counts as a
     /// sink when import-origin resolution names the package.
-    pub package_scoped_sinks: &'static [(&'static str, &'static str, SinkLabel)],
-    pub sink_signatures: &'static [(&'static str, &'static [usize], bool)],
-    pub idor_sinks: &'static [(&'static str, &'static [&'static str])],
+    pub package_scoped_sinks: PackageSinkTable,
+    pub sink_signatures: SinkSignatureTable,
+    pub idor_sinks: IdorSinkTable,
     pub source_patterns: &'static [&'static str],
     pub request_param_names: &'static [&'static str],
     /// Member paths under a request object that carry framework plumbing
@@ -149,15 +163,28 @@ pub(crate) fn entries_for_static(v: &'static LanguageVocab) -> Vec<LearnedFactEn
         });
     }
     // Package-scoped framework sinks: package-qualified LanguageSinkSlots
-    // entries (slot data synthesized as all-args dangerous) so packets
-    // matching by lowered facts get the exact (package, call) binding.
-    for (call, package, _label) in v.package_scoped_sinks {
+    // entries so packets matching by lowered facts get the exact
+    // (package, call) binding. Each row is followed by its own role/label
+    // entry: a scoped row has no universal `LanguageSink` twin to inherit a
+    // role from, so without it every scoped sink installed as `Other` and
+    // its finding lost its class.
+    for (call, package, label, slots) in v.package_scoped_sinks {
         entries.push(LearnedFactEntry::LanguageSinkSlots {
             language: language.clone(),
             call: (*call).to_string(),
             package: Some((*package).to_string()),
-            dangerous_args: std::collections::BTreeSet::new(),
+            dangerous_args: slots.iter().copied().collect(),
             binding_args_safe: false,
+        });
+        entries.push(LearnedFactEntry::LanguageSinkScopedRole {
+            language: language.clone(),
+            call: (*call).to_string(),
+            package: (*package).to_string(),
+            role: format!(
+                "{}:{}",
+                sink_role_name(sink_role_for_label(*label)),
+                label.slug()
+            ),
         });
     }
     for (call, slots, binding_safe) in v.sink_signatures {
@@ -293,6 +320,59 @@ pub(crate) fn entries_for_static(v: &'static LanguageVocab) -> Vec<LearnedFactEn
 
 /// Every vocabulary, in the pack's emission order (sorted by language
 /// name): c, go, javascript, python, rust, typescript.
+/// Sink roles and labels for every package-scoped row (#237).
+///
+/// A scoped sink installs from a slots entry, which has no role field, so its
+/// role is recovered from the universal table - and a scoped row with no
+/// universal twin recovers nothing: it lands as `SinkRole::Other` with no
+/// label, and the reporting gate drops every finding on it (`navigateTo`,
+/// `NextResponse.json`, `$fetch`, 21 of the 33 JS rows). The bundle's v11 side
+/// table exists for exactly this shape (a learned sink installed neutral), so
+/// the pack publishes its scoped rows there too.
+/// Declared policy metadata: the tier each policy says it belongs to (#243).
+///
+/// `PolicySpec.tier` was dead: it was read only by a test, never emitted, and
+/// the scanner fell back to a two-entry hardcoded match, so every default-pack
+/// policy was `Stable` no matter what it declared. The v8 `policy_meta` table
+/// is where a tier rides, and the runner already stamps what it finds there.
+pub(crate) fn default_policy_meta() -> Vec<frensense_bundler::format::PolicyMeta> {
+    let mut out: Vec<frensense_bundler::format::PolicyMeta> = Vec::new();
+    for v in all_vocab() {
+        for p in v.policies.iter() {
+            if out.iter().any(|m| m.rule == p.rule) {
+                continue;
+            }
+            out.push(frensense_bundler::format::PolicyMeta::new(
+                p.rule,
+                p.tier.as_str(),
+                "active",
+            ));
+        }
+    }
+    out
+}
+
+pub(crate) fn default_sink_roles() -> Vec<frensense_bundler::format::SinkRoleScope> {
+    let mut out: Vec<frensense_bundler::format::SinkRoleScope> = Vec::new();
+    for v in all_vocab() {
+        for (call, package, label, _slots) in v.package_scoped_sinks {
+            let mut scope = frensense_bundler::format::SinkRoleScope::new(
+                *call,
+                Some((*package).to_string()),
+                sink_role_for_label(*label).tag(),
+            );
+            scope.label = Some(label.slug().to_string());
+            if !out
+                .iter()
+                .any(|s| s.call == scope.call && s.package == scope.package)
+            {
+                out.push(scope);
+            }
+        }
+    }
+    out
+}
+
 pub(crate) fn all_vocab() -> Vec<&'static LanguageVocab> {
     vec![
         c::vocab(),
@@ -335,6 +415,27 @@ mod tier_tests {
             rules.iter().any(|r| r == "cookie_httponly_missing"),
             "hygiene rule should be emitted for profile selection: {rules:?}"
         );
+    }
+
+    /// Every shipped policy owns its CWE through a rule card (#243).
+    ///
+    /// A policy's class is rule identity, not report-time guesswork: the
+    /// card registry is where a rule's id, title and CWE live, and the
+    /// scanner stamps the card's CWE onto the finding. A policy added
+    /// without a card would report with no CWE at all, so this fails before
+    /// the pack can ship it.
+    #[test]
+    fn every_policy_has_a_rule_card_with_a_cwe() {
+        for p in all_vocab().into_iter().flat_map(|v| v.policies.iter()) {
+            let card = frensense_lang::rule_card::checker_card(p.rule)
+                .unwrap_or_else(|| panic!("policy `{}` has no rule card", p.rule));
+            assert!(
+                !card.cwe.is_empty(),
+                "policy `{}` card `{}` names no CWE",
+                p.rule,
+                card.id
+            );
+        }
     }
 
     /// Every policy declares a tier.

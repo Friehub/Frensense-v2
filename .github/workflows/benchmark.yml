@@ -20,6 +20,9 @@ jobs:
   benchmark:
     name: Run Vulnerability Recall Benchmark
     runs-on: ubuntu-latest
+    # OWASP is minutes; the pinned repositories are the long part, and the cap
+    # keeps one wedged scan from holding the job for hours.
+    timeout-minutes: 180
     permissions:
       contents: write
       pull-requests: write
@@ -85,6 +88,18 @@ jobs:
           "
           cat benchmark-public.json | head -40
 
+      - name: Run real-repository benchmark
+        run: |
+          set -o pipefail
+          python3 frensense-bench/real_repos.py --prepare --run --timeout 900 \
+            --summary benchmark-repos-public.json | tee benchmark-repos.md
+          {
+            echo ""
+            echo "## Real codebases"
+            echo ""
+            cat benchmark-repos.md
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Upload Benchmark Scorecard Artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -93,6 +108,8 @@ jobs:
             benchmark_report.md
             benchmark_scorecard.json
             benchmark-public.json
+            benchmark-repos-public.json
+            benchmark-repos.md
 
       - name: Store and Publish Benchmark Results
         uses: benchmark-action/github-action-benchmark@d48d326b4ca9ba73ca0cd0d59f108f9e02a381c7 # v1.20.4
@@ -110,6 +127,8 @@ jobs:
           mkdir -p benchmark-site
           # The Benchmarks docs page loads this file from /benchmarks/benchmark.json.
           cp benchmark-public.json benchmark-site/benchmark.json
+          # ...and this one from /benchmarks/repos.json.
+          cp benchmark-repos-public.json benchmark-site/repos.json
 
       - name: Deploy benchmark data (gh-pages /benchmarks)
         if: github.ref == 'refs/heads/main'

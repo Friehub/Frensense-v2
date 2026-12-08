@@ -2,9 +2,53 @@
 // Copyright (c) 2024-2026 Friehub
 // Use in proprietary products without GPL obligations needs a separate license: https://friehub.cloud/licensing
 use super::checker_advisory;
+use super::policy_violation_detail;
 
 fn observation(rule: &str, params: &[(&'static str, String)]) -> String {
     checker_advisory(None, rule, "handler", "a.ts", 7, params).5
+}
+
+/// A policy finding's observation names the call, its target and the failed
+/// requirement instead of dumping `finding_kind=policy` at the reader (#243).
+#[test]
+fn policy_params_render_as_the_trigger_and_its_failed_requirement() {
+    let params = [
+        ("finding_kind", "policy".to_string()),
+        ("policy_call", "response.set_cookie".to_string()),
+        ("policy_target", "sid".to_string()),
+        ("policy_unmet", "named_arg_missing".to_string()),
+        ("policy_arg", "secure".to_string()),
+        ("policy_expected", "true".to_string()),
+    ];
+    assert_eq!(
+        policy_violation_detail(&params).as_deref(),
+        Some(r#"Triggered by `response.set_cookie` ("sid"): `secure` is not set."#)
+    );
+    assert_eq!(
+        observation("cookie_secure_missing", &params),
+        r#"Triggered by `response.set_cookie` ("sid"): `secure` is not set."#
+    );
+}
+
+/// A presence-only policy has no failed requirement to name, so the detail
+/// names the call alone rather than inventing an argument.
+#[test]
+fn presence_only_policy_detail_names_the_call_alone() {
+    let params = [
+        ("finding_kind", "policy".to_string()),
+        ("policy_call", "redirect".to_string()),
+    ];
+    assert_eq!(
+        policy_violation_detail(&params).as_deref(),
+        Some("Triggered by `redirect`.")
+    );
+}
+
+/// A non-policy finding has no detail; its observation stays the rule id and
+/// params the template already rendered.
+#[test]
+fn non_policy_findings_have_no_detail() {
+    assert_eq!(policy_violation_detail(&[("callee", "md5".into())]), None);
 }
 
 #[test]

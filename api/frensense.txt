@@ -135,9 +135,9 @@ pub frensense::cli::reporting::SkippedLanguage::files: usize
 pub frensense::cli::reporting::SkippedLanguage::language: alloc::string::String
 pub const frensense::cli::reporting::BUNDLES_URL: &str
 pub const frensense::cli::reporting::UNSUPPORTED_SAMPLE: usize
-pub fn frensense::cli::reporting::bundle_rule_index(&frensense_bundler::format::types::LoadedBundle) -> alloc::string::String
+pub fn frensense::cli::reporting::bundle_rule_index(&frensense_bundler::format::types::payload::LoadedBundle) -> alloc::string::String
 pub fn frensense::cli::reporting::compare_baseline(&[frensense::Advisory], &str) -> frensense::Result<bool>
-pub fn frensense::cli::reporting::explain_learned_rule(&str, &[(&str, &frensense_bundler::format::types::LoadedBundle)]) -> core::option::Option<alloc::string::String>
+pub fn frensense::cli::reporting::explain_learned_rule(&str, &[(&str, &frensense_bundler::format::types::payload::LoadedBundle)]) -> core::option::Option<alloc::string::String>
 pub fn frensense::cli::reporting::explain_rule(&str) -> core::option::Option<alloc::string::String>
 pub fn frensense::cli::reporting::format_hidden_summary(frensense_lang::severity::RuleTier, usize) -> alloc::string::String
 pub fn frensense::cli::reporting::json_report_with_coverage(&[frensense::Advisory], &[frensense_engine::scan::IncompleteFunction], core::option::Option<&frensense_engine::telemetry::ScanTelemetry>, &[frensense::engine::files::UnsupportedSourceFile], core::option::Option<&frensense::policy::Coverage>) -> serde_json::value::Value
@@ -232,10 +232,10 @@ pub fn frensense::cli::NoopObserver::progress(&mut self, &str, usize, usize, cor
 impl frensense::cli::ScanObserver for frensense::cli::ProgressReporter
 pub fn frensense::cli::ProgressReporter::progress(&mut self, &str, usize, usize, core::option::Option<&str>, usize)
 pub fn frensense::cli::announce_telemetry(&str, bool)
-pub fn frensense::cli::bundle_rule_index(&frensense_bundler::format::types::LoadedBundle) -> alloc::string::String
+pub fn frensense::cli::bundle_rule_index(&frensense_bundler::format::types::payload::LoadedBundle) -> alloc::string::String
 pub fn frensense::cli::compare_baseline(&[frensense::Advisory], &str) -> frensense::Result<bool>
 pub fn frensense::cli::configure_engine(&mut frensense::engine::project::Engine, &frensense::cli::CliOptions)
-pub fn frensense::cli::explain_learned_rule(&str, &[(&str, &frensense_bundler::format::types::LoadedBundle)]) -> core::option::Option<alloc::string::String>
+pub fn frensense::cli::explain_learned_rule(&str, &[(&str, &frensense_bundler::format::types::payload::LoadedBundle)]) -> core::option::Option<alloc::string::String>
 pub fn frensense::cli::explain_rule(&str) -> core::option::Option<alloc::string::String>
 pub fn frensense::cli::format_hidden_summary(frensense_lang::severity::RuleTier, usize) -> alloc::string::String
 pub fn frensense::cli::format_rss(u64) -> alloc::string::String

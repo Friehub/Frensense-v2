@@ -42,9 +42,10 @@ pool.query({ ...req.body, sql: "SELECT 1" });
 #[test]
 fn object_literal_via_variable_propagates() {
     let src = r#"
-export function varFind (req: any, db: any) {
+import mongoose from "mongoose";
+export function varFind (req: any) {
 const f = { _id: req.body.name };
-db.collection.findOne(f);
+mongoose.collection.findOne(f);
 }
 "#;
     assert_eq!(scan_count(src), 1, "obj-literal taint lost through var");
@@ -67,8 +68,9 @@ pool.query("SELECT * FROM t WHERE id = " + req.body.name, { ...req.body });
 #[test]
 fn find_is_a_sink() {
     let src = r#"
-export function directFind (req: any, db: any) {
-db.collection.find({ _id: req.body.name });
+import mongoose from "mongoose";
+export function directFind (req: any) {
+mongoose.collection.find({ _id: req.body.name });
 }
 "#;
     assert_eq!(scan_count(src), 1, "find missing from sink table");

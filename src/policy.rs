@@ -88,9 +88,9 @@ pub fn apply(
     apply_with_profile(advisories, min_confidence, severity_floor, Profile::Default).0
 }
 
-/// Apply the reporting floor, active scan profile, and optional hygiene flag:
-/// drop advisories below `min_confidence`, under `severity_floor`, or excluded
-/// by `profile` (unless `enable_hygiene` is true and `a.tier == RuleTier::Hygiene`).
+/// Apply the reporting floor and active scan profile, with `enable_hygiene`
+/// selecting a health-only result mode. In health-only mode, non-hygiene
+/// advisories are excluded even if the active profile would normally include them.
 /// Returns the surviving advisories and the count of hidden findings by tier.
 #[must_use]
 pub fn apply_with_profile_and_hygiene(
@@ -119,15 +119,91 @@ pub fn apply_with_profile_and_hygiene_counted(
     severity_floor: Option<Severity>,
     profile: Profile,
     enable_hygiene: bool,
-) -> (Vec<Advisory>, BTreeMap<RuleTier, usize>, usize, usize) {
+) -> PolicyOutcome {
+    let hygiene_severity_floor = if severity_floor == Some(Severity::Warning)
+        && (enable_hygiene || profile == Profile::Strict)
+    {
+        Some(Severity::Info)
+    } else {
+        severity_floor
+    };
+    apply_with_profile_and_hygiene_counted_with_floor(
+        advisories,
+        min_confidence,
+        severity_floor,
+        hygiene_severity_floor,
+        severity_floor,
+        profile,
+        enable_hygiene,
+    )
+}
+
+pub(crate) fn apply_with_profile_and_hygiene_counted_with_floor(
+    advisories: Vec<Advisory>,
+    min_confidence: f64,
+    severity_floor: Option<Severity>,
+    hygiene_severity_floor: Option<Severity>,
+    policy_severity_floor: Option<Severity>,
+    profile: Profile,
+    enable_hygiene: bool,
+) -> PolicyOutcome {
+    apply_with_profile_modes_counted(
+        advisories,
+        min_confidence,
+        SeverityFloors {
+            security: severity_floor,
+            hygiene: hygiene_severity_floor,
+            policy: policy_severity_floor,
+        },
+        profile,
+        enable_hygiene,
+        false,
+    )
+}
+
+/// What a filtering pass hands back: the surviving advisories, the count it
+/// hid per tier, and the counts that fell below the confidence and severity
+/// floors.
+pub(crate) type PolicyOutcome = (Vec<Advisory>, BTreeMap<RuleTier, usize>, usize, usize);
+
+/// The severity floors a run reports at, one per report mode.
+///
+/// They always travel together - the ordinary security floor, the health floor
+/// (lowered so `--hygiene` is not hidden by the warning default) and the policy
+/// floor - so they arrive as one value instead of three positional arguments.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct SeverityFloors {
+    pub(crate) security: Option<Severity>,
+    pub(crate) hygiene: Option<Severity>,
+    pub(crate) policy: Option<Severity>,
+}
+
+pub(crate) fn apply_with_profile_modes_counted(
+    advisories: Vec<Advisory>,
+    min_confidence: f64,
+    floors: SeverityFloors,
+    profile: Profile,
+    enable_hygiene: bool,
+    enable_policy: bool,
+) -> PolicyOutcome {
     let mut kept = Vec::new();
     let mut hidden_by_tier = BTreeMap::new();
     let mut below_confidence = 0;
     let mut below_severity = 0;
 
     for a in advisories {
-        let tier_allowed =
-            profile.includes_tier(a.tier) || (enable_hygiene && a.tier == RuleTier::Hygiene);
+        // `policy_finding` is the marker a policy conclusion carries; the
+        // plain `policy` tag is also every built-in checker card's family
+        // name, so selecting on it here hid checker findings from a normal
+        // scan (`--policy` was the only way to see a weak hash).
+        let is_policy = a.tags.iter().any(|tag| tag == "policy_finding");
+        let tier_allowed = if is_policy {
+            enable_policy
+        } else if enable_hygiene {
+            a.tier == RuleTier::Hygiene
+        } else {
+            profile.includes_tier(a.tier)
+        };
         if !tier_allowed {
             *hidden_by_tier.entry(a.tier).or_insert(0) += 1;
             continue;
@@ -136,7 +212,14 @@ pub fn apply_with_profile_and_hygiene_counted(
             below_confidence += 1;
             continue;
         }
-        if !severity_floor.is_none_or(|floor| a.severity.meets_threshold(floor)) {
+        let effective_severity_floor = if is_policy {
+            floors.policy.or(floors.security)
+        } else if a.tier == RuleTier::Hygiene {
+            floors.hygiene.or(floors.security)
+        } else {
+            floors.security
+        };
+        if !effective_severity_floor.is_none_or(|floor| a.severity.meets_threshold(floor)) {
             below_severity += 1;
             continue;
         }
@@ -357,307 +440,5 @@ impl Coverage {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use frensense_engine::analysis::forward::SinkAlert;
-    use frensense_lang::severity::SinkRole;
-    use std::path::Path;
-
-    fn finding(
-        label: Option<&str>,
-        role: SinkRole,
-        class: FindingClass,
-        verdict: BackwardVerdict,
-    ) -> SinkFinding {
-        SinkFinding::builder()
-            .function("handler")
-            .sink("count")
-            .verdict(verdict)
-            .finding_class(class)
-            .role(role)
-            .label(label.map(str::to_string))
-            .alert(Some(SinkAlert {
-                sink: "count".to_string(),
-                slot: 0,
-                function: "handler".to_string(),
-                class,
-            }))
-            .build()
-    }
-
-    #[test]
-    fn unclassified_sink_class_is_not_reported() {
-        // No label, no role that pins a class: the report would only say
-        // "untrusted data reaches a sensitive operation".
-        assert!(!reports_finding(&finding(
-            None,
-            SinkRole::Other,
-            FindingClass::Injection,
-            BackwardVerdict::Vulnerable,
-        )));
-        assert!(!reports_finding(&finding(
-            Some("other"),
-            SinkRole::Other,
-            FindingClass::Injection,
-            BackwardVerdict::Vulnerable,
-        )));
-        // Bare Execution spans command/SQL/code: generic "injection".
-        assert!(!reports_finding(&finding(
-            None,
-            SinkRole::Execution,
-            FindingClass::Injection,
-            BackwardVerdict::Vulnerable,
-        )));
-    }
-
-    #[test]
-    fn classified_sinks_still_report() {
-        for (label, role) in [
-            (Some("ssrf"), SinkRole::Execution),
-            (Some("traversal"), SinkRole::Resource),
-            (None, SinkRole::Xss),
-        ] {
-            assert!(
-                reports_finding(&finding(
-                    label,
-                    role,
-                    FindingClass::Injection,
-                    BackwardVerdict::Vulnerable,
-                )),
-                "{label:?}/{role:?} names a class and must report"
-            );
-        }
-        // Idor is its own class (CWE-639) even without a sink label.
-        assert!(reports_finding(&finding(
-            None,
-            SinkRole::Other,
-            FindingClass::Idor,
-            BackwardVerdict::Vulnerable,
-        )));
-    }
-
-    #[test]
-    fn verdict_and_alert_still_gate_first() {
-        assert!(!reports_finding(&finding(
-            Some("sql"),
-            SinkRole::Execution,
-            FindingClass::Injection,
-            BackwardVerdict::Unknown,
-        )));
-    }
-
-    fn mock_advisory(tier: RuleTier, severity: Severity) -> Advisory {
-        Advisory::bare(
-            "test_finding",
-            severity,
-            crate::FileId(1),
-            Path::new("test.py"),
-            "test observation",
-        )
-        .with_tier(tier)
-        .with_confidence(1.0)
-    }
-
-    #[test]
-    fn default_profile_hides_hygiene_and_tracks_count() {
-        let advisories = vec![
-            mock_advisory(RuleTier::Stable, Severity::Warning),
-            mock_advisory(RuleTier::Hygiene, Severity::Warning),
-            mock_advisory(RuleTier::Hygiene, Severity::Warning),
-        ];
-
-        let (reported, hidden) = apply_with_profile(advisories, 0.0, None, Profile::Default);
-        assert_eq!(reported.len(), 1);
-        assert_eq!(reported[0].tier, RuleTier::Stable);
-        assert_eq!(hidden.get(&RuleTier::Hygiene), Some(&2));
-        assert_eq!(hidden.get(&RuleTier::Stable), None);
-    }
-
-    #[test]
-    fn strict_profile_includes_hygiene() {
-        let advisories = vec![
-            mock_advisory(RuleTier::Stable, Severity::Warning),
-            mock_advisory(RuleTier::Hygiene, Severity::Warning),
-        ];
-
-        let (reported, hidden) = apply_with_profile(advisories, 0.0, None, Profile::Strict);
-        assert_eq!(reported.len(), 2);
-        assert!(hidden.is_empty());
-    }
-
-    #[test]
-    fn recommended_profile_includes_beta_only() {
-        let advisories = vec![
-            mock_advisory(RuleTier::Stable, Severity::Warning),
-            mock_advisory(RuleTier::Beta, Severity::Warning),
-            mock_advisory(RuleTier::Experimental, Severity::Warning),
-            mock_advisory(RuleTier::Hygiene, Severity::Warning),
-        ];
-
-        let (reported, hidden) = apply_with_profile(advisories, 0.0, None, Profile::Recommended);
-        assert_eq!(reported.len(), 2);
-        assert_eq!(hidden.get(&RuleTier::Experimental), Some(&1));
-        assert_eq!(hidden.get(&RuleTier::Hygiene), Some(&1));
-    }
-
-    #[test]
-    fn hygiene_flag_enables_hygiene_without_experimental() {
-        let advisories = vec![
-            mock_advisory(RuleTier::Stable, Severity::Warning),
-            mock_advisory(RuleTier::Beta, Severity::Warning),
-            mock_advisory(RuleTier::Experimental, Severity::Warning),
-            mock_advisory(RuleTier::Hygiene, Severity::Warning),
-        ];
-
-        let (reported, hidden) =
-            apply_with_profile_and_hygiene(advisories, 0.0, None, Profile::Default, true);
-        assert_eq!(reported.len(), 2);
-        assert_eq!(reported[0].tier, RuleTier::Stable);
-        assert_eq!(reported[1].tier, RuleTier::Hygiene);
-        assert_eq!(hidden.get(&RuleTier::Beta), Some(&1));
-        assert_eq!(hidden.get(&RuleTier::Experimental), Some(&1));
-        assert_eq!(hidden.get(&RuleTier::Hygiene), None);
-    }
-
-    use std::sync::atomic::{AtomicUsize, Ordering};
-
-    static NEXT_DIR: AtomicUsize = AtomicUsize::new(0);
-
-    /// Scan a throwaway directory through the real `Engine`, so the fixture
-    /// exercises the same fact tables the product does.
-    fn coverage_for(files: &[(&str, &str)]) -> Coverage {
-        let n = NEXT_DIR.fetch_add(1, Ordering::Relaxed);
-        let dir =
-            std::env::temp_dir().join(format!("frensense-coverage-{}-{n}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).expect("mkdir");
-        for (name, source) in files {
-            std::fs::write(dir.join(name), source).expect("write fixture");
-        }
-        let mut engine = crate::Engine::new();
-        engine.run(&dir).expect("scan");
-        let coverage = engine.take_coverage();
-        let _ = std::fs::remove_dir_all(&dir);
-        coverage
-    }
-
-    const SINK: &str = "from flask import request\nimport os\n\n\ndef handler():\n    os.system(request.args.get(\"cmd\"))\n";
-
-    #[test]
-    fn a_file_with_a_sink_is_recognized() {
-        let coverage = coverage_for(&[("sink.py", SINK)]);
-        assert!(coverage.recognized_anything(), "{coverage:?}");
-        assert_eq!(coverage.files_found, 1);
-        assert_eq!(coverage.files_analyzed, 1);
-        assert_eq!(coverage.files_with_sink_sites, 1);
-        assert_eq!(coverage.files_without_sink_sites, 0);
-        assert!(coverage.no_sink_files.is_empty());
-        assert!(coverage.sink_sites >= 1);
-    }
-
-    #[test]
-    fn a_file_without_a_sink_is_named_as_unrecognized() {
-        let coverage = coverage_for(&[
-            ("sink.py", SINK),
-            ("models.py", "class User:\n    name: str = \"\"\n"),
-        ]);
-        assert_eq!(coverage.files_found, 2);
-        assert_eq!(coverage.files_analyzed, 2);
-        assert_eq!(coverage.files_with_sink_sites, 1);
-        assert_eq!(coverage.files_without_sink_sites, 1);
-        assert!(
-            coverage
-                .no_sink_files
-                .iter()
-                .all(|p| p.ends_with("models.py")),
-            "{coverage:?}"
-        );
-    }
-
-    #[test]
-    fn a_sanitized_sink_still_counts_as_recognized() {
-        // Recognition is not detection: the engine inspected this sink and
-        // decided no attacker source reaches it. That is a conclusion, and
-        // the file must not be reported as blind.
-        let coverage = coverage_for(&[(
-            "sanitized.py",
-            "import os\n\n\ndef handler():\n    os.system(\"echo hi\")\n",
-        )]);
-        assert!(coverage.recognized_anything(), "{coverage:?}");
-        assert_eq!(coverage.files_without_sink_sites, 0);
-    }
-
-    #[test]
-    fn an_unsupported_language_is_counted_but_not_scanned() {
-        // The denominator: a 1-of-2 scan must not report itself as 1/1.
-        let coverage = coverage_for(&[("sink.py", SINK), ("worker.rb", "puts 'hello'\n")]);
-        assert_eq!(coverage.files_found, 2, "{coverage:?}");
-        assert_eq!(coverage.files_analyzed, 1);
-        assert_eq!(coverage.files_unsupported, 1);
-        assert_eq!(coverage.files_not_analyzed(), 1);
-    }
-
-    #[test]
-    fn merge_unions_samples_and_sums_counts() {
-        let mut a = Coverage {
-            files_found: 1,
-            files_analyzed: 1,
-            files_with_sink_sites: 1,
-            sink_sites: 2,
-            ..Coverage::default()
-        };
-        let b = Coverage {
-            files_found: 2,
-            files_analyzed: 1,
-            files_failed: 1,
-            files_without_sink_sites: 1,
-            no_sink_files: vec!["b.py".into()],
-            unresolved_sites: 1,
-            unresolved_sample: vec![UnresolvedSite {
-                file: "b.py".into(),
-                line: 3,
-                sink: "eval".into(),
-            }],
-            ..Coverage::default()
-        };
-        a.merge(b);
-        assert_eq!(a.files_found, 3);
-        assert_eq!(a.files_analyzed, 2);
-        assert_eq!(a.files_not_analyzed(), 1);
-        assert_eq!(a.sink_sites, 2);
-        assert_eq!(a.files_without_sink_sites, 1);
-        assert_eq!(a.no_sink_files, vec!["b.py".to_string()]);
-        assert!(!a.fully_resolved());
-    }
-    /// #172: files the exclusion rules skipped join the denominator and count
-    /// as not analyzed; dependency directories are listed but not counted.
-    #[test]
-    fn excluded_source_files_count_as_not_analyzed() {
-        let excluded = vec![
-            ExcludedPath {
-                path: "p/cache".into(),
-                reason: "dir:cache".into(),
-                source_files: Some(4),
-            },
-            ExcludedPath {
-                path: "p/big.py".into(),
-                reason: "size>500k".into(),
-                source_files: Some(1),
-            },
-            ExcludedPath {
-                path: "p/node_modules".into(),
-                reason: "dir:node_modules".into(),
-                source_files: None,
-            },
-        ];
-        let detail = Exclusions::from_paths(&excluded);
-        let coverage = coverage_for(&[("a.py", "x = 1\n")]).with_excluded(&excluded);
-        assert_eq!(coverage.files_excluded(), 5);
-        assert_eq!(coverage.files_not_analyzed(), 5);
-        assert_eq!(coverage.files_found, 6);
-        assert_eq!(detail.files_excluded, 5);
-        assert_eq!(detail.by_reason.len(), 3);
-        assert_eq!(detail.sample.len(), 3);
-        assert_eq!(detail.sample[2].reason, "dir:node_modules");
-    }
-}
+#[path = "policy/tests.rs"]
+mod tests;

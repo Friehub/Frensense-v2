@@ -6,121 +6,8 @@
 
 use super::*;
 
-/// The pack keys provider knowledge per dialect (JavaScript's own section,
-/// TypeScript plus its SFC dialects in another), but a *learned* fact is a
-/// statement about a call shape in shared syntax. A bundle taught from a `.js`
-/// family armed on `.js`/`.jsx`/`.mjs` and not on `.ts`/`.tsx`; the same corpus
-/// copied to `.ts` did the reverse. Publishing the fact once per group member
-/// is what makes the language key an implementation detail instead of a gate.
-///
-/// Unscoped entries, and languages with no group, come back unchanged (one
-/// element).
-#[must_use]
-pub fn distribute_fact_language(entry: &LearnedFactEntry) -> Vec<LearnedFactEntry> {
-    let Some(language) = entry_language(entry) else {
-        return vec![entry.clone()];
-    };
-    let group = frensense_lang::fact_language_group(language);
-    if group.is_empty() {
-        return vec![entry.clone()];
-    }
-    group.iter().map(|l| retarget_language(entry, l)).collect()
-}
-
-/// Clone a language-keyed entry under another language key. Unscoped entries
-/// (which have no key to move) are cloned as they are.
-fn retarget_language(entry: &LearnedFactEntry, language: &str) -> LearnedFactEntry {
-    let language = language.to_string();
-    match entry {
-        LearnedFactEntry::LanguageSink { call, role, .. } => LearnedFactEntry::LanguageSink {
-            language,
-            call: call.clone(),
-            role: role.clone(),
-        },
-        LearnedFactEntry::LanguageSinkGlobalOnly { call, .. } => {
-            LearnedFactEntry::LanguageSinkGlobalOnly {
-                language,
-                call: call.clone(),
-            }
-        }
-        LearnedFactEntry::LanguageSinkSlots {
-            call,
-            package,
-            dangerous_args,
-            binding_args_safe,
-            ..
-        } => LearnedFactEntry::LanguageSinkSlots {
-            language,
-            call: call.clone(),
-            package: package.clone(),
-            dangerous_args: dangerous_args.clone(),
-            binding_args_safe: *binding_args_safe,
-        },
-        LearnedFactEntry::LanguageIdorSink { call, keys, .. } => {
-            LearnedFactEntry::LanguageIdorSink {
-                language,
-                call: call.clone(),
-                keys: keys.clone(),
-            }
-        }
-        LearnedFactEntry::LanguageSource {
-            pattern, package, ..
-        } => LearnedFactEntry::LanguageSource {
-            language,
-            pattern: pattern.clone(),
-            package: package.clone(),
-        },
-        LearnedFactEntry::LanguageSanitizer {
-            call,
-            package,
-            kind,
-            guard_style,
-            ..
-        } => LearnedFactEntry::LanguageSanitizer {
-            language,
-            call: call.clone(),
-            package: package.clone(),
-            kind: kind.clone(),
-            guard_style: *guard_style,
-        },
-        LearnedFactEntry::LanguagePropagator {
-            call,
-            tainted_arg,
-            tainted_receiver,
-            ..
-        } => LearnedFactEntry::LanguagePropagator {
-            language,
-            call: call.clone(),
-            tainted_arg: *tainted_arg,
-            tainted_receiver: *tainted_receiver,
-        },
-        LearnedFactEntry::LanguageSessionRoot { root, .. } => {
-            LearnedFactEntry::LanguageSessionRoot {
-                language,
-                root: root.clone(),
-            }
-        }
-        LearnedFactEntry::LanguageRoutePattern { pattern, .. } => {
-            LearnedFactEntry::LanguageRoutePattern {
-                language,
-                pattern: pattern.clone(),
-            }
-        }
-        LearnedFactEntry::LanguageHttpClient { call, .. } => {
-            LearnedFactEntry::LanguageHttpClient {
-                language,
-                call: call.clone(),
-            }
-        }
-        LearnedFactEntry::LanguageAmbiguousVerbs { values, .. } => {
-            LearnedFactEntry::LanguageAmbiguousVerbs {
-                language,
-                values: values.clone(),
-            }
-        }
-        other => other.clone(),
-    }
-}
+mod distribution;
+pub use distribution::distribute_fact_language;
 
 /// Install language-keyed default-pack knowledge (Phase 6.2) into the scan's
 /// `TaintConfig` and `FactTable` together, filtered to the scan's languages
@@ -237,6 +124,32 @@ fn install_language_group(
             _ => None,
         })
         .collect();
+    // Roles the same group declares for its package-scoped rows, keyed by
+    // (package, call). Pre-scanned because the slot fact installs the
+    // signature and the role entry classifies it: a scoped row has no
+    // universal twin to inherit a role from, so resolving through the
+    // universal table alone left it `Other`.
+    let mut scoped_roles = rustc_hash::FxHashMap::default();
+    for entry in group {
+        if let LearnedFactEntry::LanguageSinkScopedRole {
+            call,
+            package,
+            role,
+            ..
+        } = entry
+        {
+            scoped_roles
+                .entry((package.as_str(), call.as_str()))
+                .or_insert_with(|| {
+                    (
+                        crate::analysis::taint::role::sink_role_from_name(role),
+                        crate::analysis::taint::role::sink_label_slug_from_role_str(role)
+                            .map(String::from),
+                    )
+                });
+        }
+    }
+
     for e in group {
         match e {
             LearnedFactEntry::LanguageSinkGlobalOnly { call, .. } => {
@@ -249,6 +162,7 @@ fn install_language_group(
                 if let Some(sig) = facts.sink_signatures.get_mut(call.as_str()) {
                     sig.global_only = true;
                 }
+
                 if last != call
                     && let Some(sig) = facts.sink_signatures.get_mut(last)
                 {
@@ -340,10 +254,22 @@ fn install_language_group(
                 binding_args_safe,
                 ..
             } => {
+                // The row's own role wins: a package-scoped row has no
+                // universal twin to inherit from, so resolving exclusively
+                // through `sink_signatures` installed it as `Other` and the
+                // finding reported without its class (and no role-gated
+                // sanitizer could reach it). The universal twin stays the
+                // fallback for a scoped row that narrows a bare sink.
                 let (role, label) = facts
                     .sink_signatures
                     .get(call.as_str())
                     .map(|s| (s.role, s.label.clone()))
+                    .or_else(|| {
+                        let pkg = package.as_deref()?;
+                        scoped_roles
+                            .get(&(pkg, call.as_str()))
+                            .map(|(role, label)| (*role, label.clone()))
+                    })
                     .unwrap_or_default();
                 let entry = SinkSignature {
                     call: call.clone(),
@@ -413,11 +339,6 @@ fn install_language_group(
                         }
                     }
                 }
-                // Role/label carry into the scoped design too: above the
-                // (role, label) lookup consulted the universal table only;
-                // package-scoped entries without a universal sibling keep
-                // the default role (Other) unless a bundle sources the same
-                // call.'s role separately.
             }
             LearnedFactEntry::LanguageIdorSink { call, keys, .. } => {
                 let last = call.rsplit('.').next().unwrap_or(call).to_string();
@@ -427,6 +348,20 @@ fn install_language_group(
                     facts.idor_keys.insert(k.clone());
                 }
                 let owned: Vec<String> = keys.clone();
+                // Package-scoped finders (#242): `findOne`/`find`/`updateOne`
+                // are no longer declared bare, so the signature the walker
+                // arms with is the scoped one. The identity keys are a
+                // property of the call name (which payload shape answers
+                // "which record"), and `predicates` reads them off the
+                // signature it matched, so they must land there too,
+                // otherwise the scoped sink skips the IDOR shape gate and
+                // silently drops every identity payload.
+                for sig in facts.scoped_sink_signatures.values_mut() {
+                    let sig_last = sig.call.rsplit('.').next().unwrap_or(sig.call.as_str());
+                    if sig.call == *call || sig_last == last {
+                        sig.idor_keys = owned.clone();
+                    }
+                }
                 if let Some(sig) = facts.sink_signatures.get_mut(call) {
                     sig.idor_keys = owned.clone();
                 }
@@ -439,10 +374,20 @@ fn install_language_group(
             LearnedFactEntry::LanguageSource {
                 pattern, package, ..
             } => {
-                if let Some(pkg) = package {
-                    facts.scoped_sources.insert((pkg.clone(), pattern.clone()));
+                // A package-scoped source must not widen to the whole
+                // language: `only @acme/request's params` would otherwise seed
+                // every file, which is the over-approximating half of #239 (a
+                // taught fact that looks scoped and isn't). Until the reader
+                // lands, record it where it can be inspected and keep the
+                // language-wide set for unqualified entries only.
+                match package {
+                    Some(pkg) => {
+                        facts.scoped_sources.insert((pkg.clone(), pattern.clone()));
+                    }
+                    None => {
+                        config.sources.insert(pattern.clone());
+                    }
                 }
-                config.sources.insert(pattern.clone());
             }
             LearnedFactEntry::LanguageSanitizer {
                 call,
@@ -487,16 +432,20 @@ fn install_language_group(
             LearnedFactEntry::LanguageSessionRoot { root, .. } => {
                 facts.session_roots.insert(root.clone());
             }
+            LearnedFactEntry::LanguageHttpClient { call, .. } => {
+                facts.http_clients.insert(call.clone());
+            }
             LearnedFactEntry::LanguageRoutePattern { language, pattern } => {
                 let slot = facts.route_patterns.entry(language.clone()).or_default();
                 if !slot.contains(pattern) {
                     slot.push(pattern.clone());
                 }
             }
-            LearnedFactEntry::LanguageHttpClient { call, .. } => {
-                facts.http_clients.insert(call.clone());
-            }
             _ => {}
         }
     }
 }
+
+#[cfg(test)]
+#[path = "language/tests.rs"]
+mod tests;

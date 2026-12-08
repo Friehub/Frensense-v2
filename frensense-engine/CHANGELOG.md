@@ -201,45 +201,32 @@ what this crate does.
 
 ## [0.11.0]
 
-### Breaking
+### Changed
 
-- **The engine publishes only what a frontend calls.** Thirty-six public
-  items had no reference in any workspace crate, doctest or documented
-  consumer, so they leave the surface: `pub(crate)` where the engine itself
-  still uses them, `cfg(test)` where only the tests do, deleted where no
-  caller is left. Every documented entry point (`scan`, `harness`,
-  `analysis::taint::engine`, `checks`, `graph`, `ir::function`,
-  `frensense-lang` re-exports) is unchanged. AGENTS.md §7.1 asks for
-  narrowing rather than a `#[doc(hidden)]` re-export, and a narrowed surface
-  takes the middle number.
+- **Large fact, graph, and test modules are split by responsibility.**
+  Learned-fact wire types, identity extraction, and table application now live
+  separately; module-path resolution and call-graph construction are isolated
+  from their graph data types. The oversized taint and package-origin test
+  files are grouped by behavior. These were ratchet hotspots, and the changes
+  preserve finding behavior, serialized variant order, and public paths.
+- **Large learned-fact tables install without repeated linear dedup scans.**
+  Bundle policy/check candidates previously searched all already-installed
+  facts for every insert, and sanitizer qualification walked every installed
+  sanitizer for each fact; language-scoped sink roles were likewise searched
+  for every sink slot. Indexed batch insertion and keyed scope/role lookup keep
+  bundle application proportional to facts and scopes while preserving
+  provenance precedence and sanitizer isolation. Across both bundle and
+  engine-side changes, the 1,230-case OWASP Python run with 5,000 learned
+  facts fell from 389s to 207.5s (about 47% faster) with identical scan
+  results.
+- **Package-qualified policy triggers now reject ambiguous bare call origins.**
+  A policy carrying `package: Some(...)` requires the trigger call to be
+  resolved through the file's import table or an exact qualified package
+  prefix. This prevents an unrelated local call that merely shares a learned
+  bare method name from firing a framework policy. Learned policy/check facts
+  also identify themselves in result parameters so consumer reporting can
+  separate policy output from security and health output.
 
-### Removed
-
-- `analysis::taint::engine::CutSite`, and the `SinkFindingBuilder` setters
-  `sink_span`, `cut_sites` and `suppressions`.
-- `FactTable::{add_class_scoped_sanitizer, is_sink_call_scoped,
-  propagator_blocks_receiver, qualify_sink_base_kinds, qualify_sink_role,
-  sanitizer_classes}`.
-- `LearnedFactEntry::apply` (`apply_with` with an explicit `Provenance` is
-  the remaining path), `Value::{interval, join}`.
-- `ir::TEMPLATE_SINK_CALL`, `ir::function::{Phi, Instruction::dest}`,
-  `ir::function::BasicBlock::phis`, and the `LoweringContext` grammar
-  queries `is_cast`, `is_template_string`, `is_destructuring_pattern`,
-  `is_pair_pattern`, `is_pair_entry`, `is_ternary_straight_line`,
-  `is_declaration_assignment`, `is_property_kind`, `visit_unary_op`.
-- `scan::{prepare, PreparedProgram::files, ProgramBuilder::add_file}`
-  (`prepare_with_facts` is the entry point that stays).
-- `checks::memory_summary::MemorySummaryRegistry::{consumes_params,
-  return_capacity, returns_fresh}`.
-- `debug_flags::{DebugFlags::get, rss_kb}` and the `dbg_trace!` macro export.
-- `telemetry::PARTIAL_SAMPLE`.
-
-Three items stay public because something public still exposes them:
-`analysis::value::Value` through `ValueInfo::values`,
-`ir::function::AllocationKind` through `Instruction::Allocate`, and
-`analysis::taint::facts::fact_vocabulary_fingerprint`, the token a bundle
-producer has to agree on (narrowing it would leave
-`fact_vocabulary_canonical` unused).
 
 ## [0.10.0]
 

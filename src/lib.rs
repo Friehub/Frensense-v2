@@ -49,6 +49,11 @@ pub struct Advisory {
     pub file_id: FileId,
     pub file_path: String,
     pub severity: Severity,
+    /// Evidence score used by optional confidence filtering. This is not a
+    /// calibrated probability. Checker findings use a heuristic score by
+    /// knowledge provenance (`Spec` = `0.95`, `Authored` = `0.90`, `Learned`
+    /// = `0.75`); a taint finding with a proved flow uses `1.0`. Severity
+    /// expresses impact if the finding is valid, not confidence.
     pub confidence: f64,
     pub observation: String,
     pub impact: String,
@@ -160,6 +165,12 @@ impl Advisory {
         self
     }
 
+    /// Sets the evidence score used by optional confidence filtering.
+    ///
+    /// Expected values are in the inclusive `0.0..=1.0` range. The score is
+    /// heuristic, not a calibrated probability; it is independent of
+    /// severity and rule tier. The scanner applies confidence filtering only
+    /// when a consumer explicitly configures a non-zero threshold.
     pub fn with_confidence(mut self, v: f64) -> Self {
         self.confidence = v;
         self

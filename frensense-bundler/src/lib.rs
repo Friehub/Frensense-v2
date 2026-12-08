@@ -21,6 +21,7 @@ pub mod fact_extract;
 pub mod format;
 pub mod lint;
 pub mod mine;
+pub mod output;
 mod parallel;
 pub mod pipeline;
 mod sanitizer_qualification;

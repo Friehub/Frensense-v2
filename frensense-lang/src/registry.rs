@@ -241,7 +241,7 @@ pub fn all_specs() -> impl Iterator<Item = &'static dyn LanguageSpec> {
 
 // ── Tests ────────────────────────────────────────────────────────────────────
 
-// The toy spec answers with the TypeScript grammar so the tests need no
+// The stub specs answer with the TypeScript grammar so the tests need no
 // grammar crate of their own; that is why they are feature-gated on it.
 #[cfg(all(test, feature = "typescript"))]
 mod tests {
@@ -253,15 +253,37 @@ mod tests {
     use crate::spec::{Import, LanguageSpec, NodeRole, PackageCategory, TaintOrigin};
 
     /// A downstream provider: a language this crate has never heard of.
-    struct ToySpec;
+    ///
+    /// Every analysis hook is an empty stub, so a registry test states only the
+    /// name and extensions it is about. The grammar is the TypeScript one
+    /// because these tests are gated on that feature and bring no grammar of
+    /// their own.
+    struct StubSpec {
+        name: &'static str,
+        extensions: &'static [&'static str],
+    }
 
-    impl LanguageSpec for ToySpec {
+    impl StubSpec {
+        const TOY: Self = Self {
+            name: "toy",
+            extensions: &["toy"],
+        };
+
+        /// Claims a long suffix (`component.html`), so it must beat a plain
+        /// `.html` matcher without claiming `public/index.html`.
+        const COMPOUND: Self = Self {
+            name: "compound",
+            extensions: &["component.html"],
+        };
+    }
+
+    impl LanguageSpec for StubSpec {
         fn name(&self) -> &'static str {
-            "toy"
+            self.name
         }
 
         fn extensions(&self) -> &'static [&'static str] {
-            &["toy"]
+            self.extensions
         }
 
         fn tree_sitter_language(&self) -> tree_sitter::Language {
@@ -308,7 +330,7 @@ mod tests {
     #[test]
     fn an_owned_registry_takes_a_downstream_spec() {
         let mut reg = LanguageRegistry::new();
-        reg.register(Arc::new(ToySpec));
+        reg.register(Arc::new(StubSpec::TOY));
 
         assert_eq!(
             reg.for_extension("toy").map(|spec| spec.name()),
@@ -324,42 +346,8 @@ mod tests {
 
     #[test]
     fn the_longest_registered_suffix_wins() {
-        struct CompoundSpec;
-        impl LanguageSpec for CompoundSpec {
-            fn name(&self) -> &'static str {
-                "compound"
-            }
-            fn extensions(&self) -> &'static [&'static str] {
-                &["component.html"]
-            }
-            fn tree_sitter_language(&self) -> tree_sitter::Language {
-                crate::providers::javascript::TypeScriptSpec.tree_sitter_language()
-            }
-            fn classify(&self, _kind: &str) -> NodeRole {
-                NodeRole::Other
-            }
-            fn wrap_region(&self, code: &str) -> String {
-                code.to_owned()
-            }
-            fn import_node_kinds(&self) -> &'static [&'static str] {
-                &[]
-            }
-            fn extract_imports(&self, _root: Node<'_>, _source: &str) -> Vec<Import> {
-                Vec::new()
-            }
-            fn package_category(&self, _package: &str) -> Option<PackageCategory> {
-                None
-            }
-            fn classify_param_taint(
-                &self,
-                _name: Option<&str>,
-                _type_annotation: Option<&str>,
-            ) -> Option<TaintOrigin> {
-                None
-            }
-        }
         let mut reg = LanguageRegistry::new();
-        reg.register(Arc::new(CompoundSpec));
+        reg.register(Arc::new(StubSpec::COMPOUND));
         assert_eq!(
             reg.for_path(std::path::Path::new("src/app/hero.component.html"))
                 .map(|s| s.name()),
@@ -378,7 +366,7 @@ mod tests {
         let built_in = reg.for_extension("ts").is_some();
         assert!(built_in, "the default specs are present");
 
-        reg.register(Arc::new(ToySpec));
+        reg.register(Arc::new(StubSpec::TOY));
         assert!(reg.for_extension("toy").is_some());
         assert!(reg.for_extension("ts").is_some(), "built-ins survive");
     }
@@ -386,7 +374,7 @@ mod tests {
     #[test]
     fn a_local_registry_does_not_change_the_global_one() {
         let mut reg = LanguageRegistry::with_default_specs();
-        reg.register(Arc::new(ToySpec));
+        reg.register(Arc::new(StubSpec::TOY));
 
         assert!(reg.for_extension("toy").is_some());
         assert!(

@@ -59,9 +59,9 @@ echo -e "\n${BLUE}[3/12] Enforcing style (rustfmt)...${NC}"
 cargo fmt --all -- --check
 echo -e "${GREEN}OK Formatting is correct${NC}"
 
-echo -e "\n${BLUE}[4/12] Engine rustdoc (broken/private intra-doc links are errors)...${NC}"
-RUSTDOCFLAGS="-D rustdoc::broken_intra_doc_links -D rustdoc::private_intra_doc_links" cargo doc -p frensense-engine --all-features --no-deps
-echo -e "${GREEN}OK Engine rustdoc passed${NC}"
+echo -e "\n${BLUE}[4/12] Workspace rustdoc (broken/private intra-doc links are errors)...${NC}"
+RUSTDOCFLAGS="-D rustdoc::broken_intra_doc_links -D rustdoc::private_intra_doc_links" cargo doc --no-deps --all-features -p frensense -p frensense-engine -p frensense-lang -p frensense-bundler
+echo -e "${GREEN}OK Workspace rustdoc passed${NC}"
 
 echo -e "\n${BLUE}[5/12] Unused dependency check (cargo-machete)...${NC}"
 cargo machete --with-metadata frensense-engine frensense-lang frensense-bundler frensense-packgen frensense-devtools

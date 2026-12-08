@@ -83,7 +83,7 @@ pub fn fact_vocabulary_fingerprint() -> u64 {
 /// When this value changes, so does every published bundle's compatibility:
 /// bump `BUNDLE_VERSION`, regenerate the default pack, and rebuild any
 /// corpus bundle. `docs/FORMATS.md` carries the same rule in prose.
-pub const FACT_VOCABULARY_FINGERPRINT: u64 = 0x919e_1f23_5453_1d3e;
+pub const FACT_VOCABULARY_FINGERPRINT: u64 = 0x8749_2ee6_8d3e_583d;
 
 /// Call-name decorators that libraries append to a base operation to name a
 /// sibling in the same family: adm-zip's `extractAllTo` / `extractAllToAsync`,
@@ -139,11 +139,11 @@ mod tests {
         // Constructing the highest-index variant: its `wire_index()` is the
         // count of variants, so a new arm in that exhaustive match fails
         // this assertion until VARIANT_TAGS grows too.
-        let last = LearnedFactEntry::IntegerOverflowUnboundedRule {
-            rule: String::new(),
-            wrap_threshold: 0,
-            severity: String::new(),
-            message: String::new(),
+        let last = LearnedFactEntry::LanguageSinkScopedRole {
+            language: String::new(),
+            call: String::new(),
+            package: String::new(),
+            role: String::new(),
         };
         assert_eq!(
             LearnedFactEntry::VARIANT_TAGS.len(),

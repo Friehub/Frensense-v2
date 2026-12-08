@@ -48,8 +48,9 @@ use crate::spec::TemplateBinding;
 
 use super::family::{JsDialect, JsFamily};
 use super::sfc::{
-    blank_scripts, braced_end, comment_ranges, complement, find_bytes, in_ranges,
-    script_body_ranges, starts_with_ci,
+    blank_scripts, braced_attr_value, braced_end, comment_ranges, complement, find_bytes,
+    in_ranges, is_word_byte, script_body_ranges, skip_spaces, starts_with_ci, trimmed_span,
+    AttrValue,
 };
 use super::sfc_bindings::assigned_bindings;
 
@@ -65,7 +66,7 @@ const BIND: &[u8] = b"bind:";
 /// A `.svelte` component whose script blocks are parsed with the TypeScript/TSX
 /// grammar after its `preprocess` blanks the markup in place.
 ///
-/// Registered by [`LanguageRegistry::with_default_specs`]; consumers normally
+/// Registered by [`LanguageRegistry::with_default_specs`](crate::registry::LanguageRegistry::with_default_specs); consumers normally
 /// reach it through the registry rather than constructing it.
 #[derive(Debug)]
 #[non_exhaustive]
@@ -178,53 +179,21 @@ fn prop_writes(
         // `innerHTML` must be followed by an `=` and a braced expression:
         // a static string value is not tainted, and a bare attribute is a
         // boolean property write with no markup.
-        let Some(equals) = skip_spaces(bytes, marker_end) else {
-            break;
-        };
-        if bytes.get(equals) != Some(&b'=') {
-            i = marker_end;
-            continue;
+        match braced_attr_value(bytes, marker_end) {
+            AttrValue::NotAnAssignment => {
+                i = marker_end;
+                continue;
+            }
+            AttrValue::Truncated => break,
+            AttrValue::Braced(span, next) => {
+                if let Some(span) = span {
+                    writes.push(span);
+                }
+                i = next;
+            }
         }
-        let Some(open) = skip_spaces(bytes, equals + 1) else {
-            break;
-        };
-        if bytes.get(open) != Some(&b'{') {
-            i = marker_end;
-            continue;
-        }
-        let Some(close) = braced_end(bytes, open) else {
-            break;
-        };
-        if let Some((start, end)) = trimmed_span(bytes, open + 1, close) {
-            writes.push((start, end));
-        }
-        i = close + 1;
     }
     writes
-}
-
-/// The non-whitespace span between `start` and `end`, if any.
-///
-/// Trimming matters because the engine overlays exactly the reported bytes
-/// and parses them as one expression: leading/trailing whitespace is fine,
-/// but an empty span is not a write.
-fn trimmed_span(bytes: &[u8], start: usize, end: usize) -> Option<(usize, usize)> {
-    let raw = bytes.get(start..end).unwrap_or_default();
-    let first = raw.iter().position(|b| !b.is_ascii_whitespace())?;
-    let last = raw.iter().rposition(|b| !b.is_ascii_whitespace())? + 1;
-    (first < last).then_some((start + first, start + last))
-}
-
-/// First non-space index at or after `from`.
-fn skip_spaces(bytes: &[u8], from: usize) -> Option<usize> {
-    let rest = bytes.get(from..)?;
-    let offset = rest.iter().position(|b| !b.is_ascii_whitespace())?;
-    Some(from + offset)
-}
-
-/// Whether `byte` can continue an identifier/property name.
-fn is_word_byte(byte: u8) -> bool {
-    byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b':' | b'.')
 }
 
 /// Whether the token at `pos` starts at a word boundary.

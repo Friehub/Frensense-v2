@@ -12,7 +12,18 @@
 /// Includes dense-driver name variants (sqlx-style) so `db.Query` (any
 /// package) and `xx.Query` (sqlx export) arm the same fact under either
 /// import origin.
-pub(crate) static GO_SINK_SIGNATURES: &[(&str, &[usize], bool)] = &[
+use crate::vocab::{PackageSinkTable, SinkSignatureTable};
+
+pub(crate) static GO_SINK_SIGNATURES: SinkSignatureTable = &[
+    // http.Redirect(w, r, url, code): the redirect target is slot 2. Left on
+    // the name-only all-args layout, the ResponseWriter in slot 0 counted as
+    // a target, so every library that writes a redirect read as an open
+    // redirect (gin's `render.Redirect.Render`, its `redirectRequest`).
+    ("Redirect", &[2], false),
+    // (*template.Template).ExecuteTemplate(w, name, data): the template *name*
+    // (slot 1) is the template-injection surface; the writer is the output and
+    // `data` is the substitution payload.
+    ("ExecuteTemplate", &[1], false),
     // GORM record finders: First/Take/Last/Delete take the destination at
     // slot 0 and the key condition at slot 1.
     ("First", &[1], false),
@@ -37,15 +48,6 @@ pub(crate) static GO_SINK_SIGNATURES: &[(&str, &[usize], bool)] = &[
     ("Select", &[1], true),
     // D1 (Cloudflare Workers Go-style bindings)
     ("prepare", &[0], true),
-    // `http.Redirect(w, r, url, code)`: the redirect target is slot 2. Left on
-    // the name-only all-args layout, the ResponseWriter in slot 0 counted as
-    // a target, so every library that writes a redirect read as an open
-    // redirect (gin's `render.Redirect.Render`, its `redirectRequest`).
-    ("Redirect", &[2], false),
-    // `(*template.Template).ExecuteTemplate(w, name, data)`: the template
-    // *name* (slot 1) is the template-injection surface; the writer is the
-    // output and `data` is the substitution payload.
-    ("ExecuteTemplate", &[1], false),
 ];
 
 /// Remaining Go sink names (transport + os + deserialization + log leak),
@@ -105,11 +107,31 @@ pub(crate) static GO_SINK_NAMES: &[(&str, crate::role_map::SinkLabel)] = &[
 /// their origin gives the walker the all-args slot layout for the actual
 /// `net/http` package while `db.Get` keeps the sqlx rule. `(dotted call,
 /// package, label)`.
-pub(crate) static GO_PACKAGE_SCOPED_SINKS: &[(&str, &str, crate::role_map::SinkLabel)] = &[
-    ("http.Get", "net/http", crate::role_map::SinkLabel::Ssrf),
-    ("http.Post", "net/http", crate::role_map::SinkLabel::Ssrf),
-    ("http.Head", "net/http", crate::role_map::SinkLabel::Ssrf),
-    ("http.Do", "net/http", crate::role_map::SinkLabel::Ssrf),
+pub(crate) static GO_PACKAGE_SCOPED_SINKS: PackageSinkTable = &[
+    (
+        "http.Get",
+        "net/http",
+        crate::role_map::SinkLabel::Ssrf,
+        &[0],
+    ),
+    (
+        "http.Post",
+        "net/http",
+        crate::role_map::SinkLabel::Ssrf,
+        &[0],
+    ),
+    (
+        "http.Head",
+        "net/http",
+        crate::role_map::SinkLabel::Ssrf,
+        &[0],
+    ),
+    (
+        "http.Do",
+        "net/http",
+        crate::role_map::SinkLabel::Ssrf,
+        &[0],
+    ),
 ];
 
 /// Sanitizer classification for Go.

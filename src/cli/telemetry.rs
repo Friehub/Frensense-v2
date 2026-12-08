@@ -31,7 +31,7 @@
 //! [`crate::identity::producer`] identifies the build; [`TELEMETRY_SCHEMA_VERSION`]
 //! versions this payload independently of the report envelope. A new field is
 //! additive; a rename or a semantic change moves the version, and
-//! [`tests::the_payload_keys_are_committed`] fails until the committed key list
+//! `tests::the_payload_keys_are_committed` fails until the committed key list
 //! is updated with it.
 
 use std::path::Path;
@@ -278,7 +278,7 @@ pub(crate) fn profile_document(
     })
 }
 
-/// Write [`profile_document`] to `path`.
+/// Write `profile_document` to `path`.
 ///
 /// # Errors
 ///
