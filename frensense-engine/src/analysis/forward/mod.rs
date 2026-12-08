@@ -14,32 +14,41 @@
 //!
 //! ## Bottom-up analysis order
 //!
-//! The call graph is topologically sorted **leaves first** (DFS post-order).
-//! Each function is processed exactly once, in that order:
+//! The call graph is condensed into strongly connected components, and a
+//! component is summarised only after every component it calls. Tarjan's
+//! completion order is a leaves-first topological order of that condensation.
+//! Outside a cycle each function is processed exactly once:
 //!
 //! 1. Analyse the function's own SVFG, treating callees as black boxes.
 //! 2. Where a callee already has a summary, apply it (relational: "if argument
 //!    slot `s` is tainted, the return value becomes tainted").
 //! 3. Produce a `TaintSummary` and cache it.
 //!
-//! Because callees are summarised before callers, every function is analysed
-//! exactly once, for a corpus with shared utility libraries, the summary is
-//! computed once and applied at every call site (the key corpus-scale
-//! optimisation from the 4.2 spec).
+//! A component's members are inputs to each other's summaries, so the component
+//! is iterated to a fixpoint rather than summarised in one pass: a single pass
+//! leaves whichever member the DFS emitted first holding a `false` that its
+//! sibling disproved one round later. Members of a cycle are then marked
+//! `partial`.
+//!
+//! Because callees are summarised before callers, a corpus's shared utility
+//! libraries are analysed once and applied at every call site (the key
+//! corpus-scale optimisation from the 4.2 spec).
 //!
 //! ## Pass-through suppression
 //!
 //! The single-function SVFG contains conservative `arg-use → dest-def`
 //! pass-through edges for *every* call (sound when the callee is unknown).
-//! When a callee is known **and** its summary is available, those edges are
-//! suppressed for that call site and replaced by the callee's summary, this
-//! is strictly more precise (a sanitising callee no longer leaks taint through
-//! a local pass-through edge) and matches "apply the callee's summary rather
-//! than inlining its analysis".
+//! When a call site's callees **all** have a complete summary, those edges are
+//! suppressed there and replaced by the callee's summary, this is strictly more
+//! precise (a sanitising callee no longer leaks taint through a local
+//! pass-through edge) and matches "apply the callee's summary rather than
+//! inlining its analysis".
 //!
-//! For callees inside reference cycles (where no summary exists yet), the
-//! local pass-through edges are kept: the analysis stays sound (may
-//! over-approximate) while the SVFG cross-edges still carry exact flow.
+//! The edge stays when a callee has no summary, or when its summary is
+//! `partial` (a member of a cycle). A summary is an under-approximation, so it
+//! may add taint at a call site but never delete the sound over-approximation:
+//! dropping that edge would trade a flow the analysis proved for a flow it
+//! merely stopped looking for.
 //!
 //! ## Result artifacts
 //!
@@ -63,6 +72,8 @@ pub(crate) mod edges;
 pub(crate) mod predicates;
 /// Per-function summaries used to cut or pass taint across calls.
 pub(crate) mod summaries;
+#[cfg(test)]
+mod summaries_tests;
 
 pub(crate) use bindings::*;
 pub use predicates::SinkAlert;
@@ -104,8 +115,12 @@ pub struct ProgramSvfg<'a> {
     /// Deterministic order: sorted by function name.
     pub functions: Vec<FunctionEntry<'a>>,
     func_index: FxHashMap<String, usize>,
-    /// DFS post-order (leaves first) over the call graph.
+    /// DFS post-order (leaves first) over the call graph, flattened from
+    /// [`ProgramSvfg::scc_members`].
     pub topological_order: Vec<usize>,
+    /// Call-graph strongly connected components, in the order their summaries
+    /// are computed: every component appears after the components it calls.
+    scc_members: Vec<Vec<usize>>,
     /// `(caller_fn, from_node) → [(callee_fn, to_node)]`, sorted & deduped.
     /// Parameter edges: ActualArg → FormalParam. Return edges: FormalRet → ActualRet.
     pub cross_edges: FxHashMap<(usize, NodeKey), Vec<(usize, NodeKey)>>,
@@ -199,6 +214,7 @@ impl<'a> ProgramSvfg<'a> {
             functions,
             func_index,
             topological_order: Vec::new(),
+            scc_members: Vec::new(),
             cross_edges: FxHashMap::default(),
             suppressed: FxHashSet::default(),
             callgraph: CallGraph::default(),
