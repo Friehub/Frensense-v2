@@ -960,6 +960,81 @@ pub fn print_explain(
     }
 }
 
+/// Where `.frc` rule bundles are downloaded, quoted by the knowledge-gap
+/// summary so the reader's next step is one line rather than a search.
+pub const BUNDLES_URL: &str = "https://frensense.friehub.cloud/bundles";
+
+/// Callees listed in the knowledge-gap summary: enough to recognize the
+/// vocabulary a project leans on, bounded so the block stays a summary.
+const MAX_GAP_CALLEES: usize = 8;
+
+/// Print the knowledge-gap summary: the calls a complete, fully resolved scan
+/// had to assume behaviour for because neither the built-in vocabulary nor a
+/// loaded bundle has a fact for them.
+///
+/// The scan already reported what it found; this states what it could not
+/// conclude, and why the reason is a missing fact rather than the code. It is
+/// printed for a text report only, and only when the analysis is complete - a
+/// partial scan has caveats that say more than this list would.
+pub fn print_knowledge_gaps(gaps: &[frensense_engine::scan::KnowledgeGap]) {
+    use std::fmt::Write as _;
+    if gaps.is_empty() {
+        return;
+    }
+    let mut by_callee: std::collections::BTreeMap<&str, std::collections::BTreeSet<(&str, u32)>> =
+        std::collections::BTreeMap::new();
+    for g in gaps {
+        by_callee
+            .entry(g.callee.as_str())
+            .or_default()
+            .insert((g.file.as_str(), g.line));
+    }
+    // Busiest callee first: the call used in the most places is the one whose
+    // missing fact costs the scan the most, and a repo can name dozens.
+    let mut ranked: Vec<(&str, &std::collections::BTreeSet<(&str, u32)>)> =
+        by_callee.iter().map(|(k, v)| (*k, v)).collect();
+    ranked.sort_by(|a, b| b.1.len().cmp(&a.1.len()).then_with(|| a.0.cmp(b.0)));
+    let mut out = String::new();
+    let _ = writeln!(out);
+    let _ = writeln!(
+        out,
+        "Knowledge Gaps:     {} call(s) the engine has no fact for; flows through them",
+        by_callee.len()
+    );
+    let _ = writeln!(
+        out,
+        "                    were assumed to forward, not proven"
+    );
+    for (callee, sites) in ranked.iter().take(MAX_GAP_CALLEES) {
+        // Three sites per callee: enough to see where it is used, bounded so
+        // a widely called helper cannot push the URL off the screen.
+        let mut shown: Vec<String> = sites
+            .iter()
+            .take(3)
+            .map(|(f, l)| format!("{f}:{l}"))
+            .collect();
+        let more = sites.len().saturating_sub(shown.len());
+        if more > 0 {
+            shown.push(format!("+{more} more"));
+        }
+        let _ = writeln!(out, "  - {callee:<24} {}", shown.join(", "));
+    }
+    if ranked.len() > MAX_GAP_CALLEES {
+        let _ = writeln!(
+            out,
+            "  (+{} more; `--explain` names every site)",
+            ranked.len() - MAX_GAP_CALLEES
+        );
+    }
+    let _ = writeln!(
+        out,
+        "Teach a missing fact with a rule bundle: {BUNDLES_URL}"
+    );
+    // One write: the block cannot interleave with progress output.
+    use std::io::Write as _;
+    let _ = write!(std::io::stdout(), "{out}");
+}
+
 /// Print the `--explain` coverage lists: every source file the scan did not
 /// analyze (and why), the analyzed files where no sink site was recognized,
 /// and the sink sites that reached no verdict.

@@ -19,12 +19,25 @@ Sections below `0.8.0` predate that split and are the combined release
 narrative of the tagged binaries. `frensense-devtools` is an unpublished
 harness and keeps no changelog.
 
-## [0.9.4]
+## [0.9.5]
+
+### Added
+
+- **A complete scan names the vocabulary it lacked.** When every source file
+  was analyzed and every sink site reached a verdict, a scan can still have
+  been silent because the walk met a call with no fact behind it. The text
+  report now ends with a `Knowledge Gaps` block: the callees the engine has no
+  fact for (busiest first, up to eight, with the sites that named them) and
+  the bundle download page, since a `.frc` rule bundle is what teaches them.
+  It is printed only for a complete, fully resolved scan in the text format,
+  so it never competes with the caveats that describe a partial one; the data
+  is `ScanResult::knowledge_gaps` (`frensense-engine` 0.16.0) and `--explain`
+  still names every site per finding.
 
 ### Fixed
 
 Three false negatives reported with exact reproducers are closed
-(`frensense-engine` 0.16.0, `frensense-lang` 0.10.0).
+(`frensense-engine` 0.16.0, `frensense-lang` 0.10.1).
 
 - **A tuple assignment binds each name to its own element.** `a, b = q, "x"`
   gave both names the last element, so a query built from `a` went unreported

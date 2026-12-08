@@ -133,6 +133,7 @@ pub fn frensense::cli::ScanStatus::compute(&frensense_engine::telemetry::ScanTel
 pub struct frensense::cli::reporting::SkippedLanguage
 pub frensense::cli::reporting::SkippedLanguage::files: usize
 pub frensense::cli::reporting::SkippedLanguage::language: alloc::string::String
+pub const frensense::cli::reporting::BUNDLES_URL: &str
 pub const frensense::cli::reporting::UNSUPPORTED_SAMPLE: usize
 pub fn frensense::cli::reporting::bundle_rule_index(&frensense_bundler::format::types::LoadedBundle) -> alloc::string::String
 pub fn frensense::cli::reporting::compare_baseline(&[frensense::Advisory], &str) -> frensense::Result<bool>
@@ -144,6 +145,7 @@ pub fn frensense::cli::reporting::json_report_with_coverage_and_exclusions(&[fre
 pub fn frensense::cli::reporting::json_report_with_skips(&[frensense::Advisory], &[frensense_engine::scan::IncompleteFunction], core::option::Option<&frensense_engine::telemetry::ScanTelemetry>, &[frensense::engine::files::UnsupportedSourceFile]) -> serde_json::value::Value
 pub fn frensense::cli::reporting::print_explain(&[frensense::explain::ExplainRecord], &alloc::collections::btree::map::BTreeMap<frensense_lang::severity::RuleTier, usize>)
 pub fn frensense::cli::reporting::print_explain_coverage(&frensense::policy::Coverage, &[frensense::engine::files::UnsupportedSourceFile], core::option::Option<&frensense_engine::telemetry::ScanTelemetry>)
+pub fn frensense::cli::reporting::print_knowledge_gaps(&[frensense_engine::scan::KnowledgeGap])
 pub fn frensense::cli::reporting::print_results_with_coverage(&[frensense::Advisory], &[frensense_engine::scan::IncompleteFunction], core::option::Option<&frensense_engine::telemetry::ScanTelemetry>, &[frensense::engine::files::UnsupportedSourceFile], core::option::Option<&frensense::policy::Coverage>, &str, &std::path::Path, core::option::Option<core::time::Duration>, core::option::Option<&std::path::Path>) -> frensense::Result<()>
 pub fn frensense::cli::reporting::print_results_with_coverage_and_exclusions(&[frensense::Advisory], &[frensense_engine::scan::IncompleteFunction], core::option::Option<&frensense_engine::telemetry::ScanTelemetry>, &[frensense::engine::files::UnsupportedSourceFile], core::option::Option<&frensense::policy::Coverage>, &str, &std::path::Path, core::option::Option<core::time::Duration>, core::option::Option<&std::path::Path>, &frensense::policy::Exclusions) -> frensense::Result<()>
 pub fn frensense::cli::reporting::print_scan_banner(&std::path::Path, core::option::Option<&std::path::Path>, core::option::Option<&str>, core::option::Option<&std::path::Path>)
@@ -220,6 +222,7 @@ pub fn frensense::cli::ProgressReporter::progress(&mut self, &str, usize, usize,
 pub struct frensense::cli::SkippedLanguage
 pub frensense::cli::SkippedLanguage::files: usize
 pub frensense::cli::SkippedLanguage::language: alloc::string::String
+pub const frensense::cli::BUNDLES_URL: &str
 pub const frensense::cli::POLL_INTERVAL: core::time::Duration
 pub const frensense::cli::UNSUPPORTED_SAMPLE: usize
 pub trait frensense::cli::ScanObserver: core::marker::Send
@@ -246,6 +249,7 @@ pub fn frensense::cli::parse_options(&[alloc::string::String]) -> core::result::
 pub fn frensense::cli::peak_rss_kb() -> u64
 pub fn frensense::cli::print_explain(&[frensense::explain::ExplainRecord], &alloc::collections::btree::map::BTreeMap<frensense_lang::severity::RuleTier, usize>)
 pub fn frensense::cli::print_explain_coverage(&frensense::policy::Coverage, &[frensense::engine::files::UnsupportedSourceFile], core::option::Option<&frensense_engine::telemetry::ScanTelemetry>)
+pub fn frensense::cli::print_knowledge_gaps(&[frensense_engine::scan::KnowledgeGap])
 pub fn frensense::cli::print_results_with_coverage(&[frensense::Advisory], &[frensense_engine::scan::IncompleteFunction], core::option::Option<&frensense_engine::telemetry::ScanTelemetry>, &[frensense::engine::files::UnsupportedSourceFile], core::option::Option<&frensense::policy::Coverage>, &str, &std::path::Path, core::option::Option<core::time::Duration>, core::option::Option<&std::path::Path>) -> frensense::Result<()>
 pub fn frensense::cli::print_results_with_coverage_and_exclusions(&[frensense::Advisory], &[frensense_engine::scan::IncompleteFunction], core::option::Option<&frensense_engine::telemetry::ScanTelemetry>, &[frensense::engine::files::UnsupportedSourceFile], core::option::Option<&frensense::policy::Coverage>, &str, &std::path::Path, core::option::Option<core::time::Duration>, core::option::Option<&std::path::Path>, &frensense::policy::Exclusions) -> frensense::Result<()>
 pub fn frensense::cli::print_scan_banner(&std::path::Path, core::option::Option<&std::path::Path>, core::option::Option<&str>, core::option::Option<&std::path::Path>)
@@ -302,6 +306,7 @@ pub fn frensense::engine::project::Engine::take_excluded(&mut self) -> alloc::ve
 pub fn frensense::engine::project::Engine::take_explain(&mut self) -> alloc::vec::Vec<frensense::explain::ExplainRecord>
 pub fn frensense::engine::project::Engine::take_hidden_by_tier(&mut self) -> alloc::collections::btree::map::BTreeMap<frensense_lang::severity::RuleTier, usize>
 pub fn frensense::engine::project::Engine::take_incomplete(&mut self) -> alloc::vec::Vec<frensense_engine::scan::IncompleteFunction>
+pub fn frensense::engine::project::Engine::take_knowledge_gaps(&mut self) -> alloc::vec::Vec<frensense_engine::scan::KnowledgeGap>
 pub fn frensense::engine::project::Engine::take_skipped_unsupported(&mut self) -> alloc::vec::Vec<frensense::engine::files::UnsupportedSourceFile>
 pub fn frensense::engine::project::Engine::take_telemetry(&mut self) -> frensense_engine::telemetry::ScanTelemetry
 impl frensense::engine::project::Engine
@@ -331,6 +336,7 @@ pub fn frensense::engine::project::Engine::take_excluded(&mut self) -> alloc::ve
 pub fn frensense::engine::project::Engine::take_explain(&mut self) -> alloc::vec::Vec<frensense::explain::ExplainRecord>
 pub fn frensense::engine::project::Engine::take_hidden_by_tier(&mut self) -> alloc::collections::btree::map::BTreeMap<frensense_lang::severity::RuleTier, usize>
 pub fn frensense::engine::project::Engine::take_incomplete(&mut self) -> alloc::vec::Vec<frensense_engine::scan::IncompleteFunction>
+pub fn frensense::engine::project::Engine::take_knowledge_gaps(&mut self) -> alloc::vec::Vec<frensense_engine::scan::KnowledgeGap>
 pub fn frensense::engine::project::Engine::take_skipped_unsupported(&mut self) -> alloc::vec::Vec<frensense::engine::files::UnsupportedSourceFile>
 pub fn frensense::engine::project::Engine::take_telemetry(&mut self) -> frensense_engine::telemetry::ScanTelemetry
 impl frensense::engine::project::Engine
@@ -558,6 +564,7 @@ pub fn frensense::engine::project::Engine::take_excluded(&mut self) -> alloc::ve
 pub fn frensense::engine::project::Engine::take_explain(&mut self) -> alloc::vec::Vec<frensense::explain::ExplainRecord>
 pub fn frensense::engine::project::Engine::take_hidden_by_tier(&mut self) -> alloc::collections::btree::map::BTreeMap<frensense_lang::severity::RuleTier, usize>
 pub fn frensense::engine::project::Engine::take_incomplete(&mut self) -> alloc::vec::Vec<frensense_engine::scan::IncompleteFunction>
+pub fn frensense::engine::project::Engine::take_knowledge_gaps(&mut self) -> alloc::vec::Vec<frensense_engine::scan::KnowledgeGap>
 pub fn frensense::engine::project::Engine::take_skipped_unsupported(&mut self) -> alloc::vec::Vec<frensense::engine::files::UnsupportedSourceFile>
 pub fn frensense::engine::project::Engine::take_telemetry(&mut self) -> frensense_engine::telemetry::ScanTelemetry
 impl frensense::engine::project::Engine

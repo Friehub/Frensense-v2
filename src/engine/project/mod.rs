@@ -54,6 +54,10 @@ pub struct Engine {
     pub(crate) only_rules: Option<std::collections::BTreeSet<String>>,
     /// Silent-finding records from the most recent `run` (when `explain`).
     pub(crate) explain_records: Vec<crate::explain::ExplainRecord>,
+    /// Calls the most recent `run` had no fact for, from the silent findings'
+    /// cut sites. Collected whether or not `--explain` is set: a scan that
+    /// traced every flow must be able to name the vocabulary it lacked.
+    pub(crate) knowledge_gaps: Vec<frensense_engine::scan::KnowledgeGap>,
     /// Functions the per-function work budget pushed into the degraded
     /// (flow-insensitive) form, accumulated across `run` calls and surfaced
     /// via [`Engine::take_incomplete`] so the report can list them under
@@ -99,6 +103,7 @@ impl Engine {
             only_rules: None,
             collect_options: crate::engine::files::CollectOptions::default(),
             explain_records: Vec::new(),
+            knowledge_gaps: Vec::new(),
             analysis_incomplete: Vec::new(),
             skipped_unsupported: Vec::new(),
             hidden_by_tier: std::collections::BTreeMap::new(),
@@ -176,6 +181,13 @@ impl Engine {
     #[must_use]
     pub fn take_explain(&mut self) -> Vec<crate::explain::ExplainRecord> {
         std::mem::take(&mut self.explain_records)
+    }
+
+    /// Take the calls the most recent `run` had no fact for, so a complete
+    /// scan can name what it could not conclude for want of vocabulary.
+    #[must_use]
+    pub fn take_knowledge_gaps(&mut self) -> Vec<frensense_engine::scan::KnowledgeGap> {
+        std::mem::take(&mut self.knowledge_gaps)
     }
 
     /// Take the functions analyzed in degraded form because their

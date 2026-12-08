@@ -798,6 +798,7 @@ fn main() -> Result<()> {
     let mut progress = frensense::cli::ProgressReporter::new(show_progress);
 
     let mut explain_records = Vec::new();
+    let mut knowledge_gaps: Vec<frensense_engine::scan::KnowledgeGap> = Vec::new();
     let mut hidden_by_tier = std::collections::BTreeMap::new();
     let mut incomplete: Vec<frensense_engine::scan::IncompleteFunction> = Vec::new();
     let mut skipped_unsupported: Vec<frensense::engine::files::UnsupportedSourceFile> = Vec::new();
@@ -830,6 +831,7 @@ fn main() -> Result<()> {
                 all.extend(e2.run_observed(f, &mut progress)?);
                 incomplete.extend(e2.take_incomplete());
                 skipped_unsupported.extend(e2.take_skipped_unsupported());
+                knowledge_gaps.extend(e2.take_knowledge_gaps());
                 telemetry.merge(e2.take_telemetry());
                 coverage.merge(e2.take_coverage());
                 excluded_paths.extend(e2.take_excluded());
@@ -861,6 +863,7 @@ fn main() -> Result<()> {
             all.extend(engine.run_observed(p, &mut progress)?);
             incomplete.extend(engine.take_incomplete());
             skipped_unsupported.extend(engine.take_skipped_unsupported());
+            knowledge_gaps.extend(engine.take_knowledge_gaps());
             telemetry.merge(engine.take_telemetry());
             coverage.merge(engine.take_coverage());
             excluded_paths.extend(engine.take_excluded());
@@ -917,6 +920,18 @@ fn main() -> Result<()> {
         options.output_path.as_deref(),
         &exclusions,
     )?;
+
+    // A scan that traced every flow can still have assumed behaviour for a
+    // call it has no fact for. That is the report's remaining blind spot, and
+    // a rule bundle is what closes it, so it is stated once - only for a
+    // complete, fully resolved scan, whose caveats would otherwise say more.
+    if !is_machine_format
+        && status == frensense::cli::ScanStatus::Complete
+        && coverage.fully_resolved()
+        && coverage.files_not_analyzed() == 0
+    {
+        frensense::cli::reporting::print_knowledge_gaps(&knowledge_gaps);
+    }
 
     if let Some(path) = &options.profile_output {
         println!(

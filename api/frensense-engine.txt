@@ -915,6 +915,11 @@ pub frensense_engine::scan::FileReport::path: alloc::string::String
 pub struct frensense_engine::scan::IncompleteFunction
 pub frensense_engine::scan::IncompleteFunction::file: alloc::string::String
 pub frensense_engine::scan::IncompleteFunction::function: alloc::string::String
+pub struct frensense_engine::scan::KnowledgeGap
+pub frensense_engine::scan::KnowledgeGap::callee: alloc::string::String
+pub frensense_engine::scan::KnowledgeGap::file: alloc::string::String
+pub frensense_engine::scan::KnowledgeGap::function: alloc::string::String
+pub frensense_engine::scan::KnowledgeGap::line: u32
 pub struct frensense_engine::scan::LocatedChecker
 pub frensense_engine::scan::LocatedChecker::column: u32
 pub frensense_engine::scan::LocatedChecker::end_line: u32
@@ -958,6 +963,9 @@ pub frensense_engine::scan::ScanResult::http_boundary: frensense_engine::checks:
 pub frensense_engine::scan::ScanResult::located: alloc::vec::Vec<frensense_engine::scan::LocatedFinding>
 pub frensense_engine::scan::ScanResult::located_checker: alloc::vec::Vec<frensense_engine::scan::LocatedChecker>
 pub frensense_engine::scan::ScanResult::telemetry: frensense_engine::telemetry::ScanTelemetry
+impl frensense_engine::scan::ScanResult
+pub fn frensense_engine::scan::ScanResult::knowledge_gaps(&self) -> alloc::vec::Vec<frensense_engine::scan::KnowledgeGap>
+pub fn frensense_engine::scan::knowledge_gaps(&[frensense_engine::scan::LocatedCutSite]) -> alloc::vec::Vec<frensense_engine::scan::KnowledgeGap>
 pub fn frensense_engine::scan::prepare_with_facts(&[(alloc::string::String, alloc::string::String, alloc::string::String)], core::option::Option<&frensense_engine::analysis::taint::facts::FactTable>) -> core::result::Result<frensense_engine::scan::PreparedProgram, alloc::string::String>
 pub fn frensense_engine::scan::scan(&[(alloc::string::String, alloc::string::String, alloc::string::String)], &frensense_engine::analysis::taint::config::TaintConfig, &frensense_engine::analysis::taint::facts::FactTable) -> frensense_engine::scan::ScanResult
 pub fn frensense_engine::scan::scan_file(&str, &str, &str, &frensense_engine::analysis::taint::config::TaintConfig, &frensense_engine::analysis::taint::facts::FactTable) -> frensense_engine::scan::ScanResult

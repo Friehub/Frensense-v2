@@ -58,6 +58,7 @@ impl Engine {
         self.analysis_incomplete.clear();
         self.hidden_by_tier.clear();
         self.explain_records.clear();
+        self.knowledge_gaps.clear();
         self.skipped_unsupported.clear();
 
         let collected =
@@ -456,6 +457,11 @@ impl Engine {
                 {
                     not_reportable += 1;
                 }
+                // Independent of --explain: a silent argument that reached a
+                // call the engine has no fact for is a knowledge gap, and a
+                // complete scan names them in its summary.
+                self.knowledge_gaps
+                    .extend(frensense_engine::scan::knowledge_gaps(&loc.cut_sites));
                 // --explain: record every silent sink argument so users can
                 // see where the engine looked and stayed quiet (why).
                 if self.explain

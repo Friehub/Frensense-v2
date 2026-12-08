@@ -12,6 +12,18 @@ what this crate does.
 
 ## [0.16.0]
 
+### Added
+
+- **`ScanResult::knowledge_gaps`, `scan::knowledge_gaps`, `scan::KnowledgeGap`.**
+  A fully traced scan's remaining blind spot, in one list: the callees the
+  backward walk met with no analysed body and no vocabulary fact, where it
+  either flowed through the call (assuming the result carries its arguments)
+  or stopped at it. Only the `passed-through` and `external-call` cut sites
+  count - a global, a parameter with no caller and a pointer dereference
+  describe the code, not missing vocabulary. Deduplicated by callee and site,
+  so a complete scan can report what it could not conclude for want of a fact
+  a rule bundle can teach.
+
 ### Fixed
 
 - **A tuple assignment binds each name to its own element.** `a, b = q, "x"`
