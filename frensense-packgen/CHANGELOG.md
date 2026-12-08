@@ -20,6 +20,15 @@ There is no semver contract here (nothing is published, and
 
 ### Changed
 
+- **HTTP clients, benign request members, route patterns, and cross-language
+  IDOR vocabulary in the default pack.** Added `LanguageVocab::http_clients`
+  (`LanguageHttpClient` entries for Python, Rust, Go, and JS/TS),
+  `LanguageVocab::benign_member_paths` (`HintKind::BenignMember` for Express
+  framework plumbing such as `req.app`/`req.next`), Flask/FastAPI/Go router
+  registration patterns, and Python/Rust/Go IDOR finder sinks plus
+  `request.user` / `g.user` / `current_user` auth-guard hints. Narrowed
+  `http.Redirect` (slot 2), `ExecuteTemplate` (slot 1), and `setPrototypeOf`
+  (slot 1) sink signatures, and removed `argv` from `C_SOURCE_PATTERNS`.
 - **Framework facts for Svelte, Angular, and Next.js, scoped to the JS/TS
   packs.** A new `vocab/javascript/svelte.rs` adds the `set_inner_html` sink
   from `svelte/internal` and `svelte/internal/client` (slot 1, the compiler's

@@ -9,6 +9,20 @@ A quick look at what changed in each release, written for everyone (no compiler 
 
 ---
 
+## 0.9.5 - Honest Unknowns, Object-Level Authz, and Route Contracts
+
+**Finished scans now list what they could not conclude, object-level authorization checks cover four languages, and client calls are checked against served routes.**
+
+A scan that finishes without crashing can still leave dangerous calls unresolved or cross third-party helpers it was never taught. Instead of burying those gaps behind a count, 0.9.5 surfaces them at the end of every complete report, adds checks for missing ownership proofs and mismatched frontend/backend routes, and closes several false-negative and false-positive gaps in Python, Go, Rust, JS/TS, and C.
+
+- **Every finished scan names what it could not conclude.** Complete text reports now end with `Undecided Sinks` (the sink sites whose walk reached no verdict, with file and line) and `Knowledge Gaps` (calls the engine had no fact for and assumed pass-through), with paths printed relative to the scan target and capped at 8 entries in summaries (`--explain` prints all).
+- **Object-level authorization checks (BOLA / IDOR, CWE-639 & CWE-863).** Flags request-keyed record lookups in Python, Rust, Go, and JS/TS that lack an owner-scoped query or ownership guard, and flags guards that compare an owner field against another request-controlled value.
+- **Cross-runtime HTTP route contract checks (`Hygiene` tier).** Joins client HTTP requests (literal URLs, constructed/interpolated paths, `{ url }` SDK options objects, and mounted router prefixes) against served routes across Express, NestJS, Next.js, Flask/FastAPI, and Go routers (`gin`, `echo`, `chi`, `fiber`) in the same scan.
+- **Route path parameters act as taint sources.** Path parameters declared on Flask/FastAPI, Express, NestJS, Next.js, and Go handlers now carry taint into the handler body.
+- **More accurate Python, C, and Go analysis.** Tuple unpacking (`a, b = q, "x"`), returned tuples, and Python comprehensions (`[f(q) for ...]`) preserve taint; short-circuit `&&` / `||` operators with side effects lower as conditional branches (eliminating false leak and double-free reports in C); `argv` no longer triggers C source noise; framework plumbing reads (`req.app`) no longer taint downstream sinks; `http.Redirect`, `ExecuteTemplate`, and `setPrototypeOf` target only their attacker-controlled slots; mutually recursive calls retain conservative pass-through edges; and method-receiver findings print `(receiver)` instead of a raw sentinel number.
+
+---
+
 ## 0.9.4 - Sinks That Know Where They Came From
 
 **A package-scoped sink now reports the class it was taught, more frameworks are recognized, and bundles install about twice as fast.**

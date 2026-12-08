@@ -36,6 +36,23 @@ harness and keeps no changelog.
   uses for its busiest unmatched callees, and `--explain` prints every
   entry of both; the callee data is `ScanResult::knowledge_gaps`
   (`frensense-engine` 0.16.0).
+- **Object-level authorization checks (`check.authz-object-access`,
+  `check.authz-object-access-contradicted`).** Flags request-keyed object
+  finder loads lacking an ownership check or owner-scoped query (CWE-639 /
+  CWE-862), and ownership checks that compare the record's owner against
+  another caller-controlled request field (CWE-863), across Python, Rust, Go,
+  and JS/TS (`frensense-engine` 0.12.0 / 0.14.0, `frensense-lang` 0.10.1).
+- **Cross-runtime HTTP route boundary check
+  (`check.http-boundary-unmatched-route`, `Hygiene` tier).** Merges served
+  routes, router mount prefixes, and client HTTP requests across every
+  language in a project scan and reports client requests (literal paths,
+  constructed/interpolated URLs, and `{ url }` options objects) that match no
+  served handler (CWE-436; `frensense-engine` 0.12.0 / 0.13.0, `frensense-lang`
+  0.10.1).
+- **Route-declared path parameters are taint sources.** Path parameters on
+  Express, NestJS, Next.js, Flask/FastAPI, and Go (`gin`/`echo`/`chi`/`fiber`)
+  route handlers now seed taint for their handler bodies (`frensense-engine`
+  0.12.0).
 
 ### Fixed
 
@@ -59,6 +76,14 @@ Three false negatives reported with exact reproducers are closed
   goes through the one label the other surfaces already use: `(receiver)` or
   `(arg 3)`. The JSON `arg_slot` is unchanged, and `arg` beside it is the
   label.
+- **Short-circuit control flow, slot scoping, and C/Go false-positive fixes.**
+  Short-circuit `&&` / `||` operands with side effects lower as conditional
+  branches (removing false leak and double-free reports such as in zlib),
+  `argv` is no longer a C taint source, `http.Redirect` / `ExecuteTemplate` /
+  `setPrototypeOf` narrow to their attacker-controlled slots, framework
+  plumbing reads (`req.app`, `req.next`) stop carrying request taint, and
+  mutually recursive call-graph cycles retain conservative pass-through edges
+  (`frensense-engine` 0.14.0–0.16.0).
 
 On the CVE corpus the release reports 157 findings over 152 cases (was 160):
 two `check.authz-object-access` findings on non-query comprehension lines

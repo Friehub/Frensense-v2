@@ -32,6 +32,15 @@ what this crate does.
 
 ### Fixed
 
+- **Call-graph cycles keep their pass-through edges.** The summary pass
+  previously ran once in DFS post-order and suppressed conservative
+  `arg -> result` pass-through edges as soon as any callee had a summary, so
+  a cycle member could hold a stale `false` while a sibling had none and let a
+  caller delete a sound over-approximation. `ProgramSvfg` now condenses the
+  call graph into strongly connected components (iterative Tarjan), iterates
+  each component to a bounded fixpoint, marks cycle members
+  `TaintSummary::partial`, and suppresses pass-through edges only when every
+  resolved callee has a complete (non-partial) summary.
 - **A tuple assignment binds each name to its own element.** `a, b = q, "x"`
   lowered the whole right side once and bound the same value to both targets,
   so both names read the last element (`"x"`) and `a` never carried `q`. Every
@@ -51,6 +60,20 @@ what this crate does.
   `qs = ["SELECT " + q for _ in range(2)]`). The comprehension now binds its
   `for` clause targets and builds a one-element array from the element
   expression. The JavaScript `.map` form of the same issue is not fixed.
+
+### Removed
+
+Narrowed internal helpers and intermediate DTOs from the public surface (since
+`0.11.0`) to what frontends actually call:
+
+- `analysis::taint::engine::{CutSite, SinkFindingBuilder::{cut_sites, sink_span, suppressions}}`
+  and `analysis::value::Value::{interval, join}`
+- `checks::memory_summary::MemorySummaryRegistry::{consumes_params, return_capacity, returns_fresh}`
+- `debug_flags::{DebugFlags::get, rss_kb}` and `dbg_trace!`
+- `ir::{TEMPLATE_SINK_CALL, function::{BasicBlock::phis, Instruction::dest, Phi}, lowering::context::LoweringContext}`
+- `scan::{PreparedProgram::files, ProgramBuilder::add_file, prepare}`
+- `telemetry::PARTIAL_SAMPLE`
+- `analysis::taint::facts::FactTable::{add_class_scoped_sanitizer, is_sink_call_scoped, propagator_blocks_receiver, qualify_sink_base_kinds, qualify_sink_role, sanitizer_classes}`
 
 ## [0.15.0]
 

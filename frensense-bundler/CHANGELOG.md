@@ -15,7 +15,12 @@ artifact compatibility.
 
 ### Format
 
-- **`BUNDLE_VERSION` is now 12.** The fact vocabulary gained the trailing
+- **`BUNDLE_VERSION` is now 13 (updated from 12).** Added `LanguageHttpClient`
+  (wire index 43) and `HintKind::BenignMember` (hint index 10) to the fact
+  vocabulary, updated `extract::candidate::fact_key` with a
+  `language_http_client` key, and regenerated the embedded
+  `frensense-default.frc` asset.
+- **`BUNDLE_VERSION` 12.** The fact vocabulary gained the trailing
   `LanguageSinkScopedRole` variant (`language_sink_scoped_role`), which fixes
   package-scoped sink rows installing as `Other`: a scoped row has no universal
   `LanguageSink` twin to inherit a role from, so `mongoose.findOneAndUpdate`
