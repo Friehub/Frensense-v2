@@ -56,8 +56,12 @@ VOCAB_FILE = (
     / "facts"
     / "vocabulary.rs"
 )
-FRC_FILE = ROOT / "frensense-bundler" / "src" / "format" / "frc.rs"
+FRC_FILE = ROOT / "frensense-bundler" / "src" / "format" / "frc" / "header.rs"
 BUNDLER_CHANGELOG = ROOT / "frensense-bundler" / "CHANGELOG.md"
+SVFG_ARTIFACT_FILE = (
+    ROOT / "frensense-engine" / "src" / "graph" / "svfg" / "artifact.rs"
+)
+ENGINE_CHANGELOG = ROOT / "frensense-engine" / "CHANGELOG.md"
 
 # `pub const FACT_VOCABULARY_FINGERPRINT: u64 = 0x4994_27a8_ed94_e470;`
 VOCAB_RE = re.compile(
@@ -65,14 +69,18 @@ VOCAB_RE = re.compile(
 )
 # `pub const BUNDLE_VERSION: u32 = 7;`
 BUNDLE_RE = re.compile(r"BUNDLE_VERSION[^=]*=\s*(\d+)")
+# `pub const IR_FINGERPRINT: u64 = 0x7b63_84dc_d567_cff3;`
+IR_FP_RE = re.compile(r"IR_FINGERPRINT[^=]*=\s*(0x[0-9a-fA-F_]+|\d+)")
+# `pub const SVFG_SCHEMA_VERSION: u16 = 1;`
+SVFG_VER_RE = re.compile(r"SVFG_SCHEMA_VERSION[^=]*=\s*(\d+)")
 
 
 def read_text(path: Path) -> str:
     return path.read_text(encoding="utf-8")
 
 
-def parse_constants() -> tuple[str, int]:
-    """Return (fingerprint as normalized hex string, bundle version)."""
+def parse_constants() -> tuple[str, int, str, int]:
+    """Return (vocab_fp, bundle_version, svfg_ir_fp, svfg_schema_version)."""
     vocab_src = read_text(VOCAB_FILE)
     m = VOCAB_RE.search(vocab_src)
     if not m:
@@ -83,12 +91,25 @@ def parse_constants() -> tuple[str, int]:
     m = BUNDLE_RE.search(frc_src)
     if not m:
         raise SystemExit(f"ERROR: BUNDLE_VERSION not found in {FRC_FILE}")
-    return fingerprint, int(m.group(1))
+    bundle_version = int(m.group(1))
+
+    svfg_src = read_text(SVFG_ARTIFACT_FILE)
+    m = IR_FP_RE.search(svfg_src)
+    if not m:
+        raise SystemExit(f"ERROR: IR_FINGERPRINT not found in {SVFG_ARTIFACT_FILE}")
+    svfg_ir_fp = hex(int(m.group(1).replace("_", ""), 0))
+
+    m = SVFG_VER_RE.search(svfg_src)
+    if not m:
+        raise SystemExit(f"ERROR: SVFG_SCHEMA_VERSION not found in {SVFG_ARTIFACT_FILE}")
+    svfg_schema_version = int(m.group(1))
+
+    return fingerprint, bundle_version, svfg_ir_fp, svfg_schema_version
 
 
-def changelog_mentions(value: str) -> bool:
-    """Whether the bundler changelog textually acknowledges `value`."""
-    return value in read_text(BUNDLER_CHANGELOG)
+def changelog_mentions(value: str, path: Path = BUNDLER_CHANGELOG) -> bool:
+    """Whether `path` textually acknowledges `value`."""
+    return value in read_text(path)
 
 
 def git_diff_has_change(path: Path) -> bool:
@@ -120,10 +141,12 @@ def main() -> int:
     parser.add_argument("--verbose", action="store_true", help="show parsed values")
     args = parser.parse_args()
 
-    fingerprint, bundle_version = parse_constants()
+    fingerprint, bundle_version, svfg_ir_fp, svfg_schema_version = parse_constants()
     current = {
         "fact_vocabulary_fingerprint": fingerprint,
         "bundle_version": bundle_version,
+        "svfg_ir_fingerprint": svfg_ir_fp,
+        "svfg_schema_version": svfg_schema_version,
     }
 
     if args.update:
@@ -144,6 +167,8 @@ def main() -> int:
         print(f"  fingerprint:        {fingerprint}")
         print(f"  bundle version:     {bundle_version}")
         print(f"  changelog mentions bundle version: {changelog_mentions(str(bundle_version))}")
+        print(f"  svfg ir fp:         {svfg_ir_fp}")
+        print(f"  svfg schema ver:    {svfg_schema_version}")
 
     failed = False
 
@@ -186,6 +211,34 @@ def main() -> int:
             f"note bundle_version {base_bv} -> {bundle_version} without a "
             f"vocabulary change (layout-only bump) - confirm it is intended."
         )
+
+    # Invariant 3: a moved SVFG IR fingerprint implies a moved SVFG schema version
+    # and a changelog entry in frensense-engine/CHANGELOG.md.
+    base_svfg_fp = baseline.get("svfg_ir_fingerprint")
+    base_svfg_ver = baseline.get("svfg_schema_version")
+    if base_svfg_fp is not None and svfg_ir_fp != base_svfg_fp:
+        if svfg_schema_version == base_svfg_ver:
+            print(
+                f"FAIL svfg_schema_moved: IR_FINGERPRINT {base_svfg_fp} -> {svfg_ir_fp} "
+                f"but SVFG_SCHEMA_VERSION is still {svfg_schema_version}. Bump "
+                f"SVFG_SCHEMA_VERSION in frensense-engine/src/graph/svfg/artifact.rs."
+            )
+            failed = True
+        else:
+            print(
+                f"ok   svfg_schema_moved: {base_svfg_fp} -> {svfg_ir_fp} "
+                f"with SVFG_SCHEMA_VERSION {base_svfg_ver} -> {svfg_schema_version}"
+            )
+            if not changelog_mentions("SVFG_SCHEMA_VERSION", ENGINE_CHANGELOG):
+                print(
+                    "FAIL engine_changelog_stale: SVFG_SCHEMA_VERSION bump not "
+                    "acknowledged in frensense-engine/CHANGELOG.md."
+                )
+                failed = True
+    elif base_svfg_fp is not None:
+        print(f"ok   svfg_ir: unchanged ({svfg_ir_fp})")
+    else:
+        print(f"ok   svfg_ir: first run ({svfg_ir_fp})")
 
     if failed:
         print(

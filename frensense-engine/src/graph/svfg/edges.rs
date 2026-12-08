@@ -10,7 +10,7 @@
 use crate::ir::function::*;
 
 use super::positional::{PositionalLists, mutates_receiver_object};
-use super::{NodeKey, SvfgBuilder, keyed::keyed_load_field, keyed::keyed_store_field};
+use super::{EdgeClass, NodeKey, SvfgBuilder, keyed::keyed_load_field, keyed::keyed_store_field};
 
 impl<'a> SvfgBuilder<'a> {
     /// Pass 3: field-sensitive heap edges.
@@ -59,8 +59,11 @@ impl<'a> SvfgBuilder<'a> {
                     if let Some((store_block, store_idx, src_var)) = *answer
                         && let Some((_, _, dest_key)) = Self::heap_load_site(block_id, idx, instr)
                     {
-                        self.graph
-                            .add_edge(NodeKey::instr(store_block, store_idx, src_var), dest_key);
+                        self.graph.add_typed_edge(
+                            NodeKey::instr(store_block, store_idx, src_var),
+                            dest_key,
+                            EdgeClass::Heap,
+                        );
                     }
                     continue;
                 }
@@ -75,7 +78,8 @@ impl<'a> SvfgBuilder<'a> {
                     if !self.may_alias_cached(*sbase, base) {
                         continue;
                     }
-                    self.graph.add_edge(*src_use_key, load_dest_key);
+                    self.graph
+                        .add_typed_edge(*src_use_key, load_dest_key, EdgeClass::Heap);
                 }
             }
         }

@@ -12,7 +12,7 @@ publish = false
 workspace = true
 
 [dependencies]
-frensense-engine = { path = "../frensense-engine", version = "0.16.0", features = ["serialize"] }
+frensense-engine = { path = "../frensense-engine", version = "0.17.0", features = ["serialize"] }
 frensense-lang = { path = "../frensense-lang", version = "0.10.1" }
 rustc-hash = "1.1"
 tree-sitter = "0.23"

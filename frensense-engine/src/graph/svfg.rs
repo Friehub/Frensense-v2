@@ -63,10 +63,16 @@ use crate::graph::heap::PointsToAnalysis;
 use crate::ir::function::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 
+pub mod artifact;
+mod artifact_codec;
 mod edges;
 mod keyed;
 mod positional;
+#[cfg(test)]
+mod tests;
 mod uses;
+#[cfg(feature = "serialize")]
+mod wire;
 
 pub(crate) use keyed::is_keyed_library_read;
 use keyed::keyed_load_field;
@@ -103,7 +109,7 @@ impl NodeKey {
 
     /// The instruction this node defines or uses, or `None` for phi nodes,
     /// parameter sentinels and out-of-range indices.
-    pub(crate) fn instruction<'a>(&self, ir: &'a FunctionIR) -> Option<&'a Instruction> {
+    pub fn instruction<'a>(&self, ir: &'a FunctionIR) -> Option<&'a Instruction> {
         ir.blocks
             .get(&self.block)?
             .instructions
@@ -129,6 +135,11 @@ impl NodeKey {
 pub const RECEIVER_ARG_INDEX: usize = usize::MAX;
 
 /// What role a node plays for its variable.
+///
+/// Consumers only read `NodeKind` values produced by the engine. Adding a new
+/// variant is additive, while adding fields to an existing variant is breaking,
+/// so new per-node roles belong in new variants.
+#[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
 pub enum NodeKind {
@@ -156,13 +167,42 @@ pub enum NodeKind {
     FormalRet,
 }
 
+/// Semantic role of a directed SVFG edge.
+///
+/// Exported by [`SvfgArtifact`](artifact::SvfgArtifact) and queryable on
+/// [`Svfg::edge_class`] so consumers can distinguish def-use, intra-instruction,
+/// memory, heap, buffer-builtin, and interprocedural edges without reading
+/// engine internals.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
+pub enum EdgeClass {
+    /// SSA definition-to-use edge (`def(v) -> use(J, v)` or phi incoming).
+    DefUse,
+    /// Intra-instruction operand-to-definition or container-store edge.
+    IntraInstr,
+    /// Memory-state pass-through edge (`mem_in -> mem_out`).
+    Mem,
+    /// Field- or element-sensitive heap edge (`store.src -> load.dest`).
+    Heap,
+    /// C buffer-manipulation builtin mutation edge (`src -> later dst read`).
+    BufferBuiltin,
+    /// Interprocedural call argument edge (`ActualArg -> FormalParam`).
+    ParamIn,
+    /// Interprocedural return edge (`FormalRet -> ActualRet`).
+    ParamOut,
+    /// Interprocedural method receiver edge.
+    Receiver,
+    /// Call-site pass-through edge suppressed by a complete callee summary.
+    Suppressed,
+}
+
 // ---------------------------------------------------------------------------
 // Node
 // ---------------------------------------------------------------------------
 
 /// A single node in the SVFG.
-#[derive(Debug, Clone)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SvfgNode {
     /// Identity of the node.
     pub key: NodeKey,
@@ -196,35 +236,57 @@ impl SvfgNode {
 
 /// The Sparse Value-Flow Graph for a single function.
 ///
-/// Build it with `SvfgBuilder::build`, then query it with the helper
-/// methods.
-#[derive(Debug, Default, Clone)]
+/// Equality on `Svfg` is structural and independent of hash-map/hash-set
+/// iteration order.
+///
+/// # Examples
+///
+/// ```
+/// use std::collections::{HashSet, VecDeque};
+/// use frensense_engine::analysis::forward::ProgramSvfg;
+/// use frensense_engine::analysis::taint::config::TaintConfig;
+/// use frensense_engine::graph::svfg::{NodeKey, NodeKind};
+/// use frensense_engine::harness::lower_source;
+/// use frensense_engine::ir::function::FunctionIR;
+/// use rustc_hash::FxHashMap;
+///
+/// let fns = lower_source("ex.ts", "export function f(x: any) { return sink(x); }", "ts").unwrap();
+/// let irs: FxHashMap<String, &FunctionIR> = fns.iter().map(|(k, v)| (k.clone(), v)).collect();
+/// let prog = ProgramSvfg::new(&irs, &TaintConfig::default());
+/// let entry = prog.functions.iter().find(|f| f.name == "f").unwrap();
+/// let svfg = &entry.svfg;
+///
+/// let start = svfg
+///     .nodes()
+///     .find(|n| matches!(n.kind, NodeKind::FormalParam) && entry.ir.parameters.contains(&n.key.var))
+///     .map(|n| n.key)
+///     .unwrap();
+///
+/// let mut seen = HashSet::from([start]);
+/// let mut queue = VecDeque::from([start]);
+/// let mut reached_sink_arg = false;
+/// while let Some(cur) = queue.pop_front() {
+///     if let Some(node) = svfg.node(&cur)
+///         && matches!(node.kind, NodeKind::ActualArg { .. })
+///         && cur.instruction(entry.ir).is_some()
+///     {
+///         reached_sink_arg = true;
+///         break;
+///     }
+///     for next in svfg.successors(&cur) {
+///         if seen.insert(next) {
+///             queue.push_back(next);
+///         }
+///     }
+/// }
+/// assert!(reached_sink_arg);
+/// ```
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Svfg {
     /// All nodes, keyed by their [`NodeKey`].
-    pub nodes: FxHashMap<NodeKey, SvfgNode>,
-}
-
-// Custom serde impls (task 4.5): serde_json cannot use struct-typed map keys
-// ("key must be a string"), so the node map serialises as a *sorted* list of
-// `(NodeKey, SvfgNode)` pairs, which is also byte-deterministic for the
-// corpus store's content hashing.
-#[cfg(feature = "serialize")]
-impl serde::Serialize for Svfg {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut v: Vec<(&NodeKey, &SvfgNode)> = self.nodes.iter().collect();
-        v.sort_by_key(|(k, _)| (k.block.0, k.instr_idx, k.var.0));
-        v.serialize(serializer)
-    }
-}
-
-#[cfg(feature = "serialize")]
-impl<'de> serde::Deserialize<'de> for Svfg {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let v = Vec::<(NodeKey, SvfgNode)>::deserialize(deserializer)?;
-        Ok(Self {
-            nodes: v.into_iter().collect(),
-        })
-    }
+    pub(crate) nodes: FxHashMap<NodeKey, SvfgNode>,
+    /// Semantic class for each `(from, to)` edge.
+    pub(crate) edge_classes: FxHashMap<(NodeKey, NodeKey), EdgeClass>,
 }
 
 impl Svfg {
@@ -234,20 +296,72 @@ impl Svfg {
         self.nodes.get(key)
     }
 
-    /// Number of value-flow edges leaving every node in this function's
-    /// graph, for the scan telemetry's graph size.
-    pub(crate) fn edge_count(&self) -> usize {
+    /// Iterates over every node in this function's SVFG (in arbitrary map order).
+    pub fn nodes(&self) -> impl Iterator<Item = &SvfgNode> + '_ {
+        self.nodes.values()
+    }
+
+    /// Number of nodes in this function's graph.
+    pub fn node_count(&self) -> usize {
+        self.nodes.len()
+    }
+
+    /// Directed value-flow edges leaving `key`. Returns an empty iterator if
+    /// `key` is not in the graph.
+    ///
+    /// Note: a per-function `Svfg` includes conservative call-site pass-through
+    /// edges; interprocedural consumers that want summary-suppressed edges
+    /// should consult [`ProgramSvfg`](crate::analysis::forward::ProgramSvfg).
+    pub fn successors(&self, key: &NodeKey) -> impl Iterator<Item = NodeKey> + '_ {
+        self.nodes
+            .get(key)
+            .into_iter()
+            .flat_map(|n| n.successors.iter().copied())
+    }
+
+    /// Directed value-flow edges entering `key`. Returns an empty iterator if
+    /// `key` is not in the graph.
+    ///
+    /// Note: a per-function `Svfg` includes conservative call-site pass-through
+    /// edges that [`ProgramSvfg`](crate::analysis::forward::ProgramSvfg) may
+    /// suppress when every resolved callee has a complete summary.
+    pub fn predecessors(&self, key: &NodeKey) -> impl Iterator<Item = NodeKey> + '_ {
+        self.nodes
+            .get(key)
+            .into_iter()
+            .flat_map(|n| n.predecessors.iter().copied())
+    }
+
+    /// Number of value-flow edges leaving every node in this function's graph.
+    pub fn edge_count(&self) -> usize {
         self.nodes.values().map(|n| n.successors.len()).sum()
     }
 
-    /// Add a directed edge `from → to`. O(1); dedup via hash set.
-    fn add_edge(&mut self, from: NodeKey, to: NodeKey) {
+    /// Semantic class of the directed edge `from -> to`, or `None` if the edge
+    /// is not present in this graph.
+    pub fn edge_class(&self, from: &NodeKey, to: &NodeKey) -> Option<EdgeClass> {
+        self.edge_classes.get(&(*from, *to)).copied()
+    }
+
+    /// Add a directed edge `from → to` with an explicit [`EdgeClass`].
+    pub(crate) fn add_typed_edge(&mut self, from: NodeKey, to: NodeKey, class: EdgeClass) {
+        let mut added = false;
         if let Some(f) = self.nodes.get_mut(&from) {
             f.successors.insert(to);
+            added = true;
         }
         if let Some(t) = self.nodes.get_mut(&to) {
             t.predecessors.insert(from);
+            added = true;
         }
+        if added {
+            self.edge_classes.entry((from, to)).or_insert(class);
+        }
+    }
+
+    /// Add a directed edge `from → to` defaulting to [`EdgeClass::DefUse`].
+    fn add_edge(&mut self, from: NodeKey, to: NodeKey) {
+        self.add_typed_edge(from, to, EdgeClass::DefUse);
     }
 
     /// Ensure a node exists; insert it if missing. Returns `true` if a *new*
@@ -407,7 +521,7 @@ impl<'a> SvfgBuilder<'a> {
                 });
 
                 // a) Operand uses: def(v) → use(J, v) → def(J, w) for each defined w.
-                for use_var in Self::instruction_uses(instr) {
+                for use_var in uses::instruction_uses(instr) {
                     let use_key = NodeKey::instr(block_id, idx, use_var);
 
                     // A field read whose base is a fresh allocation is a
@@ -443,7 +557,8 @@ impl<'a> SvfgBuilder<'a> {
                     }
                     for &def_var in &defs {
                         let def_key = NodeKey::instr(block_id, idx, def_var);
-                        self.graph.add_edge(use_key, def_key);
+                        self.graph
+                            .add_typed_edge(use_key, def_key, EdgeClass::IntraInstr);
                     }
                 }
 
@@ -466,8 +581,11 @@ impl<'a> SvfgBuilder<'a> {
                     && let Operand::Var(sv) = src
                     && let Some(base_def) = self.allocation_def(*base)
                 {
-                    self.graph
-                        .add_edge(NodeKey::instr(block_id, idx, *sv), base_def);
+                    self.graph.add_typed_edge(
+                        NodeKey::instr(block_id, idx, *sv),
+                        base_def,
+                        EdgeClass::IntraInstr,
+                    );
                 }
 
                 if let Instruction::CallVirtual {
@@ -492,8 +610,11 @@ impl<'a> SvfgBuilder<'a> {
                     if let Some(base_def) = target {
                         for arg in args {
                             if let Operand::Var(sv) = arg {
-                                self.graph
-                                    .add_edge(NodeKey::instr(block_id, idx, *sv), base_def);
+                                self.graph.add_typed_edge(
+                                    NodeKey::instr(block_id, idx, *sv),
+                                    base_def,
+                                    EdgeClass::IntraInstr,
+                                );
                             }
                         }
                     }
@@ -516,7 +637,8 @@ impl<'a> SvfgBuilder<'a> {
                     self.graph.ensure_node(mem_in_key, NodeKind::InstrUse);
                     self.connect_def_to_use(mem_in, mem_in_key);
                     let mem_out_key = NodeKey::instr(block_id, idx, mem_out);
-                    self.graph.add_edge(mem_in_key, mem_out_key);
+                    self.graph
+                        .add_typed_edge(mem_in_key, mem_out_key, EdgeClass::Mem);
                 }
 
                 // c) Call-site interprocedural attachment points.
@@ -648,8 +770,11 @@ impl<'a> SvfgBuilder<'a> {
                             continue;
                         };
                         if self.may_alias_cached(*written_dst, *arg_var) {
-                            self.graph
-                                .add_edge(*src_use, NodeKey::instr(block_id, idx, *arg_var));
+                            self.graph.add_typed_edge(
+                                *src_use,
+                                NodeKey::instr(block_id, idx, *arg_var),
+                                EdgeClass::BufferBuiltin,
+                            );
                         }
                     }
                 }
@@ -848,92 +973,6 @@ impl<'a> SvfgBuilder<'a> {
         } else {
             self.graph.ensure_node(key, make_kind());
         }
-    }
-
-    // -----------------------------------------------------------------------
-    // Pure functions: extract defs / uses from each instruction variant.
-    // These mirror `SSABuilder::get_instruction_dests` / `replace_uses` but
-    // return owned lists rather than mutating in place.
-    // -----------------------------------------------------------------------
-
-    fn instruction_uses(instr: &Instruction) -> Vec<VarId> {
-        let mut v: Vec<VarId> = Vec::with_capacity(4);
-
-        let push_op = |op: &Operand, v: &mut Vec<VarId>| {
-            if let Operand::Var(var) = op {
-                v.push(*var);
-            }
-        };
-
-        match instr {
-            Instruction::Assign { src, .. }
-            | Instruction::Cast { src, .. }
-            | Instruction::UnaryOp { src, .. } => push_op(src, &mut v),
-
-            Instruction::BinaryOp { lhs, rhs, .. } => {
-                push_op(lhs, &mut v);
-                push_op(rhs, &mut v);
-            }
-
-            Instruction::LoadField {
-                mem_in: _, base, ..
-            } => {
-                v.push(*base);
-            }
-
-            Instruction::StoreField { base, src, .. } => {
-                v.push(*base);
-                push_op(src, &mut v);
-            }
-
-            Instruction::LoadElement { base, index, .. } => {
-                v.push(*base);
-                push_op(index, &mut v);
-            }
-
-            Instruction::StoreElement {
-                base, index, src, ..
-            } => {
-                v.push(*base);
-                push_op(index, &mut v);
-                push_op(src, &mut v);
-            }
-
-            Instruction::LoadGlobal { .. } => {}
-
-            Instruction::StoreGlobal { src, .. } => push_op(src, &mut v),
-
-            Instruction::CallStatic { args, .. } => {
-                args.iter().for_each(|a| push_op(a, &mut v));
-            }
-
-            Instruction::CallVirtual { receiver, args, .. } => {
-                push_op(receiver, &mut v);
-                args.iter().for_each(|a| push_op(a, &mut v));
-            }
-
-            Instruction::CallPointer { func_ptr, args, .. } => {
-                push_op(func_ptr, &mut v);
-                args.iter().for_each(|a| push_op(a, &mut v));
-            }
-
-            Instruction::Allocate { .. } => {}
-
-            Instruction::AddressOf { src, .. } => v.push(*src),
-
-            Instruction::Dereference { ptr, .. } => push_op(ptr, &mut v),
-
-            Instruction::ExtractValue { tuple, .. } => push_op(tuple, &mut v),
-
-            Instruction::Await { promise, .. } => push_op(promise, &mut v),
-
-            Instruction::Yield { src, .. } => {
-                if let Some(s) = src {
-                    push_op(s, &mut v);
-                }
-            }
-        }
-        v
     }
 
     /// The def node of the allocation that `var` resolves to through

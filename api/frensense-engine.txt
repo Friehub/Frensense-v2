@@ -691,7 +691,84 @@ impl frensense_engine::debug_flags::DebugFlags
 pub fn frensense_engine::debug_flags::DebugFlags::install_from(impl core::ops::function::Fn(&'static str) -> core::option::Option<std::ffi::os_str::OsString>)
 pub mod frensense_engine::graph
 pub mod frensense_engine::graph::svfg
-pub enum frensense_engine::graph::svfg::NodeKind
+pub mod frensense_engine::graph::svfg::artifact
+#[non_exhaustive] pub enum frensense_engine::graph::svfg::artifact::SvfgArtifactError
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactError::DuplicateNode
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactError::FingerprintMismatch
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactError::FingerprintMismatch::expected: u64
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactError::FingerprintMismatch::found: u64
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactError::IdOverflow
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactError::IdOverflow::field: &'static str
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactError::InvalidEdgeEndpoint
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactError::InvalidMagic
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactError::InvalidTag
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactError::InvalidTag::kind: &'static str
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactError::InvalidTag::tag: u8
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactError::InvalidUtf8
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactError::TruncatedPayload
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactError::UnsupportedSchemaVersion
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactError::UnsupportedSchemaVersion::found: u16
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactError::UnsupportedSchemaVersion::max_supported: u16
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactError::UnsupportedSchemaVersion::min_supported: u16
+impl core::error::Error for frensense_engine::graph::svfg::artifact::SvfgArtifactError
+impl core::fmt::Display for frensense_engine::graph::svfg::artifact::SvfgArtifactError
+pub fn frensense_engine::graph::svfg::artifact::SvfgArtifactError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+#[non_exhaustive] pub enum frensense_engine::graph::svfg::artifact::SvfgArtifactNodeKind
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactNodeKind::ActualArg
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactNodeKind::ActualArg::arg_index: u32
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactNodeKind::ActualArg::call_site: frensense_engine::graph::svfg::artifact::SvfgArtifactKey
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactNodeKind::ActualRet
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactNodeKind::ActualRet::call_site: frensense_engine::graph::svfg::artifact::SvfgArtifactKey
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactNodeKind::FormalParam
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactNodeKind::FormalRet
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactNodeKind::InstrDef
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactNodeKind::InstrUse
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactNodeKind::Phi
+#[non_exhaustive] pub struct frensense_engine::graph::svfg::artifact::SvfgArtifact
+pub frensense_engine::graph::svfg::artifact::SvfgArtifact::edges: alloc::vec::Vec<frensense_engine::graph::svfg::artifact::SvfgArtifactEdge>
+pub frensense_engine::graph::svfg::artifact::SvfgArtifact::file: alloc::string::String
+pub frensense_engine::graph::svfg::artifact::SvfgArtifact::function: alloc::string::String
+pub frensense_engine::graph::svfg::artifact::SvfgArtifact::ir_fingerprint: u64
+pub frensense_engine::graph::svfg::artifact::SvfgArtifact::language: alloc::string::String
+pub frensense_engine::graph::svfg::artifact::SvfgArtifact::magic: [u8; 6]
+pub frensense_engine::graph::svfg::artifact::SvfgArtifact::nodes: alloc::vec::Vec<frensense_engine::graph::svfg::artifact::SvfgArtifactNode>
+pub frensense_engine::graph::svfg::artifact::SvfgArtifact::schema_version: u16
+impl frensense_engine::graph::svfg::artifact::SvfgArtifact
+pub fn frensense_engine::graph::svfg::artifact::SvfgArtifact::from_bytes(&[u8]) -> core::result::Result<Self, frensense_engine::graph::svfg::artifact::SvfgArtifactError>
+pub fn frensense_engine::graph::svfg::artifact::SvfgArtifact::to_bytes(&self) -> core::result::Result<alloc::vec::Vec<u8>, frensense_engine::graph::svfg::artifact::SvfgArtifactError>
+impl frensense_engine::graph::svfg::artifact::SvfgArtifact
+pub fn frensense_engine::graph::svfg::artifact::SvfgArtifact::to_svfg(&self) -> core::result::Result<frensense_engine::graph::svfg::Svfg, frensense_engine::graph::svfg::artifact::SvfgArtifactError>
+#[non_exhaustive] pub struct frensense_engine::graph::svfg::artifact::SvfgArtifactEdge
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactEdge::class: frensense_engine::graph::svfg::EdgeClass
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactEdge::from: u32
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactEdge::to: u32
+pub struct frensense_engine::graph::svfg::artifact::SvfgArtifactKey
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactKey::block: u32
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactKey::instr: core::option::Option<u32>
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactKey::var: u32
+#[non_exhaustive] pub struct frensense_engine::graph::svfg::artifact::SvfgArtifactNode
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactNode::block: u32
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactNode::id: u32
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactNode::instr: core::option::Option<u32>
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactNode::kind: frensense_engine::graph::svfg::artifact::SvfgArtifactNodeKind
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactNode::span: core::option::Option<(u32, u32)>
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactNode::var: u32
+pub const frensense_engine::graph::svfg::artifact::IR_FINGERPRINT: u64
+pub const frensense_engine::graph::svfg::artifact::MIN_SUPPORTED_SVFG_VERSION: u16
+pub const frensense_engine::graph::svfg::artifact::SVFG_MAGIC: [u8; 6]
+pub const frensense_engine::graph::svfg::artifact::SVFG_SCHEMA_VERSION: u16
+pub fn frensense_engine::graph::svfg::artifact::ir_fingerprint() -> u64
+#[non_exhaustive] pub enum frensense_engine::graph::svfg::EdgeClass
+pub frensense_engine::graph::svfg::EdgeClass::BufferBuiltin
+pub frensense_engine::graph::svfg::EdgeClass::DefUse
+pub frensense_engine::graph::svfg::EdgeClass::Heap
+pub frensense_engine::graph::svfg::EdgeClass::IntraInstr
+pub frensense_engine::graph::svfg::EdgeClass::Mem
+pub frensense_engine::graph::svfg::EdgeClass::ParamIn
+pub frensense_engine::graph::svfg::EdgeClass::ParamOut
+pub frensense_engine::graph::svfg::EdgeClass::Receiver
+pub frensense_engine::graph::svfg::EdgeClass::Suppressed
+#[non_exhaustive] pub enum frensense_engine::graph::svfg::NodeKind
 pub frensense_engine::graph::svfg::NodeKind::ActualArg
 pub frensense_engine::graph::svfg::NodeKind::ActualArg::arg_index: usize
 pub frensense_engine::graph::svfg::NodeKind::ActualArg::call_site: frensense_engine::graph::svfg::NodeKey
@@ -706,10 +783,19 @@ pub struct frensense_engine::graph::svfg::NodeKey
 pub frensense_engine::graph::svfg::NodeKey::block: frensense_engine::ir::function::BlockId
 pub frensense_engine::graph::svfg::NodeKey::instr_idx: core::option::Option<usize>
 pub frensense_engine::graph::svfg::NodeKey::var: frensense_engine::ir::function::VarId
+impl frensense_engine::graph::svfg::NodeKey
+pub fn frensense_engine::graph::svfg::NodeKey::instruction<'a>(&self, &'a frensense_engine::ir::function::FunctionIR) -> core::option::Option<&'a frensense_engine::ir::function::Instruction>
 pub struct frensense_engine::graph::svfg::Svfg
-pub frensense_engine::graph::svfg::Svfg::nodes: rustc_hash::FxHashMap<frensense_engine::graph::svfg::NodeKey, frensense_engine::graph::svfg::SvfgNode>
 impl frensense_engine::graph::svfg::Svfg
+pub fn frensense_engine::graph::svfg::Svfg::edge_class(&self, &frensense_engine::graph::svfg::NodeKey, &frensense_engine::graph::svfg::NodeKey) -> core::option::Option<frensense_engine::graph::svfg::EdgeClass>
+pub fn frensense_engine::graph::svfg::Svfg::edge_count(&self) -> usize
 pub fn frensense_engine::graph::svfg::Svfg::node(&self, &frensense_engine::graph::svfg::NodeKey) -> core::option::Option<&frensense_engine::graph::svfg::SvfgNode>
+pub fn frensense_engine::graph::svfg::Svfg::node_count(&self) -> usize
+pub fn frensense_engine::graph::svfg::Svfg::nodes(&self) -> impl core::iter::traits::iterator::Iterator<Item = &frensense_engine::graph::svfg::SvfgNode> + '_
+pub fn frensense_engine::graph::svfg::Svfg::predecessors(&self, &frensense_engine::graph::svfg::NodeKey) -> impl core::iter::traits::iterator::Iterator<Item = frensense_engine::graph::svfg::NodeKey> + '_
+pub fn frensense_engine::graph::svfg::Svfg::successors(&self, &frensense_engine::graph::svfg::NodeKey) -> impl core::iter::traits::iterator::Iterator<Item = frensense_engine::graph::svfg::NodeKey> + '_
+impl frensense_engine::graph::svfg::Svfg
+pub fn frensense_engine::graph::svfg::Svfg::to_artifact(&self, &frensense_engine::ir::function::FunctionIR, &str) -> core::result::Result<frensense_engine::graph::svfg::artifact::SvfgArtifact, frensense_engine::graph::svfg::artifact::SvfgArtifactError>
 impl serde_core::ser::Serialize for frensense_engine::graph::svfg::Svfg
 pub fn frensense_engine::graph::svfg::Svfg::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
 impl<'de> serde_core::de::Deserialize<'de> for frensense_engine::graph::svfg::Svfg

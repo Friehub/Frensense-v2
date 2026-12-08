@@ -236,10 +236,10 @@ fn main() {
     // Report which nodes saw a source.
     // Dump SVFG node kinds for the handler to debug traversal.
     for (i, f) in prog.functions.iter().enumerate() {
-        let mut keys: Vec<_> = f.svfg.nodes.keys().collect();
+        let mut keys: Vec<_> = f.svfg.nodes().map(|n| n.key).collect();
         keys.sort_by_key(|k| (k.block.0, k.instr_idx, k.var.0));
         for k in keys {
-            let n = f.svfg.node(k).unwrap();
+            let n = f.svfg.node(&k).unwrap();
             println!("  node [{}] {:?} kind={:?}", i, k, n.kind);
         }
     }

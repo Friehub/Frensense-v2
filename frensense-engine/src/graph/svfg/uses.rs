@@ -86,3 +86,84 @@ pub(crate) fn terminator_uses(term: &Terminator) -> Vec<VarId> {
     }
     v
 }
+
+/// Variable operands read by an instruction (excluding `mem_in`).
+pub(crate) fn instruction_uses(instr: &Instruction) -> Vec<VarId> {
+    let mut v: Vec<VarId> = Vec::with_capacity(4);
+
+    let push_op = |op: &Operand, v: &mut Vec<VarId>| {
+        if let Operand::Var(var) = op {
+            v.push(*var);
+        }
+    };
+
+    match instr {
+        Instruction::Assign { src, .. }
+        | Instruction::Cast { src, .. }
+        | Instruction::UnaryOp { src, .. } => push_op(src, &mut v),
+
+        Instruction::BinaryOp { lhs, rhs, .. } => {
+            push_op(lhs, &mut v);
+            push_op(rhs, &mut v);
+        }
+
+        Instruction::LoadField {
+            mem_in: _, base, ..
+        } => {
+            v.push(*base);
+        }
+
+        Instruction::StoreField { base, src, .. } => {
+            v.push(*base);
+            push_op(src, &mut v);
+        }
+
+        Instruction::LoadElement { base, index, .. } => {
+            v.push(*base);
+            push_op(index, &mut v);
+        }
+
+        Instruction::StoreElement {
+            base, index, src, ..
+        } => {
+            v.push(*base);
+            push_op(index, &mut v);
+            push_op(src, &mut v);
+        }
+
+        Instruction::LoadGlobal { .. } => {}
+
+        Instruction::StoreGlobal { src, .. } => push_op(src, &mut v),
+
+        Instruction::CallStatic { args, .. } => {
+            args.iter().for_each(|a| push_op(a, &mut v));
+        }
+
+        Instruction::CallVirtual { receiver, args, .. } => {
+            push_op(receiver, &mut v);
+            args.iter().for_each(|a| push_op(a, &mut v));
+        }
+
+        Instruction::CallPointer { func_ptr, args, .. } => {
+            push_op(func_ptr, &mut v);
+            args.iter().for_each(|a| push_op(a, &mut v));
+        }
+
+        Instruction::Allocate { .. } => {}
+
+        Instruction::AddressOf { src, .. } => v.push(*src),
+
+        Instruction::Dereference { ptr, .. } => push_op(ptr, &mut v),
+
+        Instruction::ExtractValue { tuple, .. } => push_op(tuple, &mut v),
+
+        Instruction::Await { promise, .. } => push_op(promise, &mut v),
+
+        Instruction::Yield { src, .. } => {
+            if let Some(s) = src {
+                push_op(s, &mut v);
+            }
+        }
+    }
+    v
+}

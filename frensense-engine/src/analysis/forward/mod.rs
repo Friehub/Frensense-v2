@@ -116,7 +116,7 @@ pub struct ProgramSvfg<'a> {
     pub functions: Vec<FunctionEntry<'a>>,
     func_index: FxHashMap<String, usize>,
     /// DFS post-order (leaves first) over the call graph, flattened from
-    /// [`ProgramSvfg::scc_members`].
+    /// the call graph's strongly connected components.
     pub topological_order: Vec<usize>,
     /// Call-graph strongly connected components, in the order their summaries
     /// are computed: every component appears after the components it calls.

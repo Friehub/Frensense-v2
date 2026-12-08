@@ -10,6 +10,42 @@ Built-in vocabulary tables live in `frensense-packgen`; the `.frc` envelope
 lives in `frensense-bundler`. Their changes appear here only when they alter
 what this crate does.
 
+## [0.17.0]
+
+### Breaking
+
+- **`NodeKind` is now `#[non_exhaustive]` (#263).** Downstream crates can no
+  longer exhaustively match or directly construct `NodeKind` without a
+  wildcard arm; adding new node kinds in future releases is now additive.
+- **`SvfgNode` no longer implements `Serialize`/`Deserialize`, and `Svfg::nodes`
+  is now `pub(crate)` (#266).** Use `Svfg::nodes()`, `Svfg::node_count()`, and
+  the canonical `Svfg` / `SvfgArtifact` codecs instead of inspecting or
+  serializing runtime `FxHashMap`/`FxHashSet` fields.
+
+### Added
+
+- **Public read-only SVFG traversal (#264).** Added `Svfg::nodes`,
+  `Svfg::node_count`, `Svfg::successors`, `Svfg::predecessors`,
+  `Svfg::edge_class`, and promoted `Svfg::edge_count` and
+  `NodeKey::instruction` to `pub`. Missing keys yield empty iterators.
+- **Structural equality for `Svfg` and `SvfgNode` (#265).** Implemented
+  order-independent `PartialEq` and `Eq` on `Svfg` and `SvfgNode`.
+- **Versioned `svfg/v1` export (`SvfgArtifact`, `EdgeClass`,
+  `SVFG_SCHEMA_VERSION = 1`, `IR_FINGERPRINT`) (#259).** `Svfg::to_artifact`
+  exports a canonical, fixed-width `u32` artifact with magic `"FSVFG\0"`,
+  `IR_FINGERPRINT`, source spans, sorted nodes, and typed edges (`DefUse`,
+  `IntraInstr`, `Mem`, `Heap`, `BufferBuiltin`, `ParamIn`, `ParamOut`,
+  `Receiver`, `Suppressed`). `SvfgArtifact::to_bytes` / `from_bytes` reject
+  magic, schema version, and fingerprint mismatches with named
+  `SvfgArtifactError` variants.
+
+### Fixed
+
+- **Canonical `Svfg` serialization (#266).** `Svfg`'s `Serialize` /
+  `Deserialize` impls now encode a decoupled canonical DTO sorted by
+  `(block, instr, var)` and `(from, to, class)` with one record per edge
+  instead of emitting duplicate `successors` and `predecessors` hash sets.
+
 ## [0.16.0]
 
 ### Added
