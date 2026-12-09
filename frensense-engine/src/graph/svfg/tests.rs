@@ -324,3 +324,59 @@ fn svfg_v1_artifact_round_trips_deterministically_with_typed_edges() {
         Err(SvfgArtifactError::InvalidMagic)
     );
 }
+
+// ---------------------------------------------------------------------------
+// svfg/v1 wire bytes are pinned
+// ---------------------------------------------------------------------------
+
+/// Bytes of one `svfg/v1` artifact for a fixed input.
+fn golden_fixture_bytes() -> Vec<u8> {
+    let fns = lower_source(
+        "fixture.ts",
+        "export function flow(b: any) { const a = b; obj.x = a; return sink(obj.x); }",
+        "ts",
+    )
+    .expect("lower");
+    let ir = fns.get("flow").expect("flow fn");
+    let (svfg, _) = SvfgBuilder::new(ir).build();
+    svfg.to_artifact(ir, "fixture.ts")
+        .expect("to_artifact")
+        .to_bytes()
+        .expect("to_bytes")
+}
+
+/// The wire encoding is a contract: a change to any tag, field order or width
+/// must be a deliberate schema change, not a silent re-encode of the same
+/// version.
+///
+/// The fingerprint cannot catch this on its own, because it hashes a described
+/// tag list rather than the encoder itself. These bytes come from the encoder,
+/// so every wire change shows up here as a byte diff.
+///
+/// If the change is intended: bump `SVFG_SCHEMA_VERSION`, regenerate the
+/// fixture with `FRENSENSE_WRITE_SVFG_FIXTURE=1`, and say so in the engine
+/// changelog (which `format-ratchet.py` also checks).
+#[test]
+fn svfg_v1_wire_bytes_are_pinned() {
+    const FIXTURE: &str = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/svfg-v1-flow.svfg"
+    );
+    let bytes = golden_fixture_bytes();
+
+    if std::env::var_os("FRENSENSE_WRITE_SVFG_FIXTURE").is_some() {
+        std::fs::write(FIXTURE, &bytes).expect("write fixture");
+        return;
+    }
+
+    let expected = std::fs::read(FIXTURE)
+        .expect("read the pinned fixture (regenerate with FRENSENSE_WRITE_SVFG_FIXTURE=1)");
+    assert_eq!(
+        bytes.as_slice(),
+        expected.as_slice(),
+        "svfg/v1 wire bytes changed: {} bytes now, {} pinned. Bump SVFG_SCHEMA_VERSION \
+         and regenerate with FRENSENSE_WRITE_SVFG_FIXTURE=1 if this is intended.",
+        bytes.len(),
+        expected.len()
+    );
+}
