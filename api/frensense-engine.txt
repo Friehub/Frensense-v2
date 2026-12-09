@@ -462,13 +462,14 @@ pub fn frensense_engine::analysis::taint::facts::FactTable::is_idor_key(&self, &
 pub fn frensense_engine::analysis::taint::facts::FactTable::language_sources(&self, &str) -> core::option::Option<&rustc_hash::FxHashSet<alloc::string::String>>
 pub fn frensense_engine::analysis::taint::facts::FactTable::merge(&mut self, &frensense_engine::analysis::taint::facts::FactTable)
 pub fn frensense_engine::analysis::taint::facts::FactTable::sink_signature_for_language(&self, &str, core::option::Option<&str>) -> core::option::Option<&frensense_engine::analysis::taint::facts::SinkSignature>
-pub fn frensense_engine::analysis::taint::facts::FactTable::source_patterns(&self) -> impl core::iter::traits::iterator::Iterator<Item = &str>
 impl frensense_engine::analysis::taint::facts::FactTable
 pub fn frensense_engine::analysis::taint::facts::FactTable::qualify_sanitizer(&mut self, &str, core::option::Option<&str>, &[alloc::string::String], &[usize]) -> bool
 pub fn frensense_engine::analysis::taint::facts::FactTable::sanitizer_fact(&self, &str) -> core::option::Option<&frensense_engine::analysis::taint::facts::SanitizerFact>
 pub fn frensense_engine::analysis::taint::facts::FactTable::scope_sanitizer(&mut self, &str, core::option::Option<&str>, &[alloc::string::String]) -> bool
 impl frensense_engine::analysis::taint::facts::FactTable
 pub fn frensense_engine::analysis::taint::facts::FactTable::sink_signature(&self, &str) -> core::option::Option<&frensense_engine::analysis::taint::facts::SinkSignature>
+impl frensense_engine::analysis::taint::facts::FactTable
+pub fn frensense_engine::analysis::taint::facts::FactTable::source_patterns(&self) -> impl core::iter::traits::iterator::Iterator<Item = &str>
 pub struct frensense_engine::analysis::taint::facts::GuardBypassFact
 pub frensense_engine::analysis::taint::facts::GuardBypassFact::containment_callees: alloc::vec::Vec<alloc::string::String>
 pub frensense_engine::analysis::taint::facts::GuardBypassFact::credential_params: alloc::vec::Vec<alloc::string::String>
@@ -637,7 +638,7 @@ pub frensense_engine::checks::http_boundary::Evidence::served: alloc::vec::Vec<a
 impl frensense_engine::checks::http_boundary::Evidence
 pub fn frensense_engine::checks::http_boundary::Evidence::is_empty(&self) -> bool
 pub fn frensense_engine::checks::http_boundary::Evidence::merge(&mut self, frensense_engine::checks::http_boundary::Evidence)
-pub struct frensense_engine::checks::http_boundary::HttpRequest
+#[non_exhaustive] pub struct frensense_engine::checks::http_boundary::HttpRequest
 pub frensense_engine::checks::http_boundary::HttpRequest::column: u32
 pub frensense_engine::checks::http_boundary::HttpRequest::file: alloc::string::String
 pub frensense_engine::checks::http_boundary::HttpRequest::function: alloc::string::String
