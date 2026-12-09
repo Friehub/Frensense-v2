@@ -6,6 +6,7 @@
 
 use super::*;
 
+#[must_use]
 pub fn explain_rule(id: &str) -> Option<String> {
     use frensense_lang::rule_card::{RuleCard, card_by_id, checker_key, cwe_url};
 
@@ -27,6 +28,7 @@ pub fn explain_rule(id: &str) -> Option<String> {
     out.push_str(&format!("  fix:  {}\n", card.fix));
     Some(out)
 }
+#[must_use]
 pub fn rule_index() -> String {
     use frensense_lang::rule_card::all_cards;
 
@@ -103,6 +105,7 @@ pub(super) fn describe_requirement(
         }
     }
 }
+#[must_use]
 pub fn explain_learned_rule(
     id: &str,
     sources: &[(&str, &frensense_bundler::format::LoadedBundle)],
@@ -257,6 +260,7 @@ pub fn explain_learned_rule(
     }
     (!out.is_empty()).then_some(out)
 }
+#[must_use]
 pub fn bundle_rule_index(bundle: &frensense_bundler::format::LoadedBundle) -> String {
     use frensense_engine::analysis::taint::facts::LearnedFactEntry as E;
 

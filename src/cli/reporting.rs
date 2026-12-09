@@ -1432,13 +1432,9 @@ pub fn compare_baseline(advisories: &[Advisory], path: &str) -> Result<bool> {
 ///
 /// `None` when no built-in rule has that id (the caller exits non-zero);
 /// bundle-learned and user policy rules have prose of their own and no card.
-#[must_use]
-
 /// Every built-in rule, one line each: id, CWE, title. Printed by
 /// `frensense explain` with no argument so the ids are discoverable without
 /// reading the source.
-#[must_use]
-
 /// `frensense explain <rule-id>` for rules whose knowledge lives in data
 /// rather than a card: learned policies/checks and per-family advisory
 /// patterns. `None` when no source carries the id (the caller exits 2).
@@ -1447,8 +1443,6 @@ pub fn compare_baseline(advisories: &[Advisory], path: &str) -> Result<bool> {
 /// trigger, requirements and message the bundle taught - so the bundle that
 /// taught it is its documentation. This renders exactly that data; no CWE
 /// or prose is invented for a rule that has none.
-#[must_use]
-
 /// One line per learned rule a bundle publishes: id, kind+severity, first
 /// line of its message. Printed by `frensense explain --list-rules -b
 /// <bundle>` so bundle-taught ids are as discoverable as built-in ones.

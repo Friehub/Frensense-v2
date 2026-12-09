@@ -63,7 +63,7 @@ fn sites_are_shown_relative_to_the_scan_target() {
         }],
         ..Coverage::default()
     };
-    let block = knowledge_gap_block(&[], &coverage, &[root.clone()])
+    let block = knowledge_gap_block(&[], &coverage, std::slice::from_ref(&root))
         .expect("an undecided site prints a block");
     assert!(block.contains("  - src/app.py:7  execute"), "{block}");
     assert!(

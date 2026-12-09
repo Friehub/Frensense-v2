@@ -130,7 +130,6 @@ pub(super) static C_ROUTE_PATTERNS: &[&str] = &[];
 /// finder facts for the codebase, which is the honest place for that
 /// knowledge. The ownership-guard half of the check is language-agnostic and
 /// starts working the moment such facts exist.
-
 fn c_classify_sanitizer(call: &str) -> Option<SanitizerKind> {
     match call_last_segment(call) {
         "atoi" | "atol" | "atof" | "strtol" | "strtoul" | "strlen" | "strnlen" | "wcslen"

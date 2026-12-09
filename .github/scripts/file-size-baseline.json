@@ -30,7 +30,7 @@
   "frensense-lang/src/severity.rs": 846,
   "frensense-lang/src/spec.rs": 1233,
   "src/bin/frensense.rs": 964,
-  "src/cli/reporting.rs": 2071,
+  "src/cli/reporting.rs": 2065,
   "src/engine/files.rs": 735,
   "src/engine/project/runner.rs": 1212,
   "src/mcp/diff.rs": 578,
