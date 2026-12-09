@@ -83,7 +83,7 @@ pub fn fact_vocabulary_fingerprint() -> u64 {
 /// When this value changes, so does every published bundle's compatibility:
 /// bump `BUNDLE_VERSION`, regenerate the default pack, and rebuild any
 /// corpus bundle. `docs/FORMATS.md` carries the same rule in prose.
-pub const FACT_VOCABULARY_FINGERPRINT: u64 = 0x7f1d_ef55_349a_f0ab;
+pub const FACT_VOCABULARY_FINGERPRINT: u64 = 0x8749_2ee6_8d3e_583d;
 
 /// Call-name decorators that libraries append to a base operation to name a
 /// sibling in the same family: adm-zip's `extractAllTo` / `extractAllToAsync`,
@@ -118,7 +118,7 @@ mod tests {
         let all = HintKind::ALL;
         assert_eq!(
             all.len(),
-            HintKind::WeakHashDisclaimer.index() + 1,
+            HintKind::BenignMember.index() + 1,
             "HintKind::ALL is stale: a variant was added or removed without \
              appending it to ALL (and to the canonical vocabulary)"
         );

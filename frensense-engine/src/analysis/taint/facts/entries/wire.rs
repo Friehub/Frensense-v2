@@ -112,6 +112,7 @@ impl LearnedFactEntry {
             LearnedFactEntry::LanguageSinkGlobalOnly { .. } => 40,
             LearnedFactEntry::IntegerOverflowUnboundedRule { .. } => 41,
             LearnedFactEntry::LanguageSinkScopedRole { .. } => 42,
+            LearnedFactEntry::LanguageHttpClient { .. } => 43,
         }
     }
 }

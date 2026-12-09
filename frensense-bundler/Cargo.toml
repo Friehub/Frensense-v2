@@ -21,8 +21,8 @@ regex = "1"
 rustc-hash = "1.1"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
-frensense-lang = { version = "0.10.0", path = "../frensense-lang" }
-frensense-engine = { version = "0.11.0", path = "../frensense-engine", features = ["serialize"] }
+frensense-lang = { version = "0.10.1", path = "../frensense-lang" }
+frensense-engine = { version = "0.16.0", path = "../frensense-engine", features = ["serialize"] }
 
 tree-sitter-typescript = "0.23"
 

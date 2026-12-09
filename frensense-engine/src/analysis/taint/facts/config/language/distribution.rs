@@ -115,6 +115,10 @@ fn retarget_language(entry: &LearnedFactEntry, language: &str) -> LearnedFactEnt
                 pattern: pattern.clone(),
             }
         }
+        LearnedFactEntry::LanguageHttpClient { call, .. } => LearnedFactEntry::LanguageHttpClient {
+            language,
+            call: call.clone(),
+        },
         LearnedFactEntry::LanguageAmbiguousVerbs { values, .. } => {
             LearnedFactEntry::LanguageAmbiguousVerbs {
                 language,

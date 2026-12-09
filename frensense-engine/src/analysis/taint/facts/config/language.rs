@@ -432,6 +432,9 @@ fn install_language_group(
             LearnedFactEntry::LanguageSessionRoot { root, .. } => {
                 facts.session_roots.insert(root.clone());
             }
+            LearnedFactEntry::LanguageHttpClient { call, .. } => {
+                facts.http_clients.insert(call.clone());
+            }
             LearnedFactEntry::LanguageRoutePattern { language, pattern } => {
                 let slot = facts.route_patterns.entry(language.clone()).or_default();
                 if !slot.contains(pattern) {

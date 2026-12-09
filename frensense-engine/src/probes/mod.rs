@@ -83,14 +83,17 @@ pub(crate) fn assert_clean(res: &ScanResult, probe_name: &str) {
 }
 
 mod async_concurrency_tests;
+mod authz_tests;
 mod const_branch_tests;
 mod cve_reproductions_tests;
 mod extractor_source_tests;
 mod financial_enterprise_tests;
 mod framework_ioc_tests;
+mod http_boundary_tests;
 mod module_scope_tests;
 mod multi_lang_tests;
 mod path_sensitivity_tests;
 mod receiver_qualification_tests;
+mod route_param_tests;
 mod sanitizer_matrix_tests;
 mod sink_identity_tests;

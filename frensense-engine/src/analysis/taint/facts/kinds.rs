@@ -446,6 +446,11 @@ pub enum HintKind {
     /// marking the digest as a checksum or cache key. Appended last: bundles
     /// encode the variant position.
     WeakHashDisclaimer,
+    /// [`super::FactTable::benign_member_hints`]: a member path of a request
+    /// object that is framework plumbing rather than caller data
+    /// (`req.app`, `req.next`). Appended last: bundles encode the variant
+    /// position.
+    BenignMember,
 }
 
 impl HintKind {
@@ -455,7 +460,7 @@ impl HintKind {
     /// [`fact_vocabulary_fingerprint`](super::fact_vocabulary_fingerprint)
     /// and therefore invalidates every bundle built before the change
     /// (rebuild the bundle, or keep the engine that built it).
-    pub const ALL: [HintKind; 10] = [
+    pub const ALL: [HintKind; 11] = [
         HintKind::UrlParam,
         HintKind::UrlArg,
         HintKind::UrlLiteral,
@@ -466,6 +471,7 @@ impl HintKind {
         HintKind::KdfReceiver,
         HintKind::PreparedStatementPrefix,
         HintKind::WeakHashDisclaimer,
+        HintKind::BenignMember,
     ];
 
     /// Wire discriminant of this variant. Exhaustive on purpose: adding a
@@ -484,6 +490,7 @@ impl HintKind {
             HintKind::KdfReceiver => 7,
             HintKind::PreparedStatementPrefix => 8,
             HintKind::WeakHashDisclaimer => 9,
+            HintKind::BenignMember => 10,
         }
     }
 
@@ -502,6 +509,7 @@ impl HintKind {
             HintKind::KdfReceiver => "kdf_receiver",
             HintKind::PreparedStatementPrefix => "prepared_statement_prefix",
             HintKind::WeakHashDisclaimer => "weak_hash_disclaimer",
+            HintKind::BenignMember => "benign_member",
         }
     }
 }

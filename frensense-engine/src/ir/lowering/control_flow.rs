@@ -579,11 +579,6 @@ impl<'a> LoweringContext<'a> {
             return None;
         }
 
-        let cond_op = cond_node
-            .and_then(|c| self.visit_node(c))
-            .unwrap_or(Operand::Unknown);
-        let const_before = self.const_snapshot();
-
         let true_block = self.ir.new_block();
         let false_block = self.ir.new_block();
         let merge_block = self.ir.new_block();
@@ -594,16 +589,31 @@ impl<'a> LoweringContext<'a> {
             merge_block
         };
 
-        self.ir.set_terminator(
-            self.current_block,
-            Terminator::Branch {
-                cond: cond_op,
-                true_block,
-                false_block: false_target,
-            },
-        );
-        self.ir.add_edge(self.current_block, true_block);
-        self.ir.add_edge(self.current_block, false_target);
+        // A short-circuit condition is branched per operand, so a null test
+        // inside it stays an edge (`if (ok || (p = malloc(n)) == 0) return;`).
+        let const_before = match cond_node.filter(|c| self.short_circuit_parts(*c).is_some()) {
+            Some(cond) => {
+                self.branch_on_expr(cond, true_block, false_target);
+                self.const_snapshot()
+            }
+            None => {
+                let cond_op = cond_node
+                    .and_then(|c| self.visit_node(c))
+                    .unwrap_or(Operand::Unknown);
+                let const_before = self.const_snapshot();
+                self.ir.set_terminator(
+                    self.current_block,
+                    Terminator::Branch {
+                        cond: cond_op,
+                        true_block,
+                        false_block: false_target,
+                    },
+                );
+                self.ir.add_edge(self.current_block, true_block);
+                self.ir.add_edge(self.current_block, false_target);
+                const_before
+            }
+        };
 
         if is_switch {
             self.loop_stack.push(LoopTarget {
@@ -659,7 +669,13 @@ impl<'a> LoweringContext<'a> {
         let value: Option<Operand> = node
             .named_children(&mut cursor)
             .find(|c| !self.spec.is_comment(c.kind()))
-            .and_then(|c| self.visit_node(c));
+            .and_then(|c| {
+                // `return a, b` returns a tuple and the caller unpacks it, so
+                // any element may carry taint (`a, b = get()`). The join is
+                // the may-taint reading of "one of these elements".
+                self.join_tuple_elements(c, node)
+                    .or_else(|| self.visit_node(c))
+            });
         self.ir
             .set_terminator(self.current_block, Terminator::Return { src: value });
         None

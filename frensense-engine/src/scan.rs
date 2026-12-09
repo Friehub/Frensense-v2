@@ -218,7 +218,7 @@ struct LoweredFile<'a> {
     error: Option<String>,
 }
 
-/// Lowering outcome for one file, returned by [`ProgramBuilder::add_file`].
+/// Lowering outcome for one file, returned by `ProgramBuilder::add_file`.
 ///
 /// This is the per-file feedback a frontend renders as progress: which file
 /// finished, how many functions it produced, whether the parse tree was
@@ -266,7 +266,7 @@ impl<'a> ProgramBuilder<'a> {
     /// A lowering failure is contained here: the file is retained as an
     /// error in the accounting and reported through [`FileReport::error`],
     /// exactly as [`scan`] reports a failed file.
-    pub fn add_file(
+    pub(crate) fn add_file(
         &mut self,
         path: &str,
         source: &'a str,
@@ -276,7 +276,7 @@ impl<'a> ProgramBuilder<'a> {
         self.add_file_with_companion(path, source, ext, facts, None)
     }
 
-    /// [`add_file`](Self::add_file) with a companion source for external
+    /// `add_file`(Self::add_file) with a companion source for external
     /// Angular templates: the sibling component file whose field initializers
     /// become the template's component scope.
     pub fn add_file_with_companion(
@@ -445,7 +445,8 @@ impl<'a> ProgramBuilder<'a> {
 /// # Errors
 /// Lowering failures are recorded in the returned program's error accounting
 /// rather than returned: a scan continues without the file and says so.
-pub fn prepare(files: &[(String, String, String)]) -> Result<PreparedProgram, String> {
+#[cfg(test)]
+pub(crate) fn prepare(files: &[(String, String, String)]) -> Result<PreparedProgram, String> {
     prepare_with_facts(files, None)
 }
 
@@ -493,7 +494,7 @@ impl PreparedProgram {
     /// entry, even one that declares no function); `file_source` is the
     /// fallback for a program built before that layer ran.
     #[must_use]
-    pub fn files(&self) -> Vec<&str> {
+    pub(crate) fn files(&self) -> Vec<&str> {
         let mut files: Vec<&str> = if self.file_imports.is_empty() {
             self.file_source.keys().map(String::as_str).collect()
         } else {
@@ -661,6 +662,12 @@ pub fn scan_prepared(
     // cannot be pinned to a location; it is counted, never silently dropped.
     let (located, unlocated_sinks) = locate_findings(&engine.findings, fn_file, file_source);
 
+    // The routes every handler serves and the local paths every client call
+    // names: the one product of a scan that the caller joins across programs.
+    let ir_views: Vec<&FunctionIR> = statics.values().copied().collect();
+    let http_boundary =
+        checks::http_boundary::collect(&ir_views, facts, &prepared.fn_file, &prepared.file_source);
+
     // Locate checker findings the same way: function → file, span → line/col.
     let (located_checker, unlocated_checks) =
         locate_checker_findings(&checker_findings, fn_file, file_source);
@@ -747,6 +754,7 @@ pub fn scan_prepared(
         located,
         located_checker,
         checker: checker_findings,
+        http_boundary,
         errors,
         analysis_incomplete,
         telemetry,
@@ -829,6 +837,11 @@ pub struct ScanResult {
     /// These have no taint path by definition; they are policy assertions
     /// over the API/constant choices in the lowered IR.
     pub checker: Vec<CheckerFinding>,
+    /// What this program serves and asks for over HTTP. The cross-runtime
+    /// join needs every program of a project, so the evidence travels with
+    /// the result and is joined once by the caller
+    /// ([`checks::http_boundary::join`]) rather than per program.
+    pub http_boundary: checks::http_boundary::Evidence,
     /// Errors collected during the scan (for example files that failed to lower).
     pub errors: Vec<String>,
     /// Functions analyzed in degraded form because their per-function work
@@ -840,6 +853,27 @@ pub struct ScanResult {
     /// how much of the input was actually readable. See
     /// [`crate::telemetry::ScanTelemetry`].
     pub telemetry: ScanTelemetry,
+}
+
+impl ScanResult {
+    /// The calls this scan had no fact for: the backward walk met a callee
+    /// with no analysed body and no vocabulary entry, and either flowed
+    /// through it (assuming the result carries its arguments) or stopped at
+    /// it. This is what a fully traced scan can still hold up as unknown.
+    ///
+    /// Deduplicated by callee and site. See [`knowledge_gaps`] for the
+    /// cut-site kinds that count.
+    #[must_use]
+    pub fn knowledge_gaps(&self) -> Vec<KnowledgeGap> {
+        let mut gaps: Vec<KnowledgeGap> = self
+            .located
+            .iter()
+            .flat_map(|l| knowledge_gaps(&l.cut_sites))
+            .collect();
+        gaps.sort();
+        gaps.dedup();
+        gaps
+    }
 }
 
 /// A [`CheckerFinding`] pinned to its source location.
@@ -993,6 +1027,48 @@ pub struct LocatedFinding {
     pub cut_sites: Vec<LocatedCutSite>,
 }
 
+/// One call the scan had to assume behaviour for: the walk met a callee with
+/// no analysed body and no vocabulary fact, and either flowed through it
+/// (assuming the result carries its arguments) or stopped at it. Either way
+/// the missing piece is knowledge a rule bundle can teach, not a property of
+/// the code.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[non_exhaustive]
+pub struct KnowledgeGap {
+    /// The callee, as written at the call site.
+    pub callee: String,
+    /// File holding the call (empty when unknown).
+    pub file: String,
+    /// 1-based line of the call (0 when no span was recorded).
+    pub line: u32,
+    /// Function whose body holds the call.
+    pub function: String,
+}
+
+/// The knowledge gaps named by one finding's cut sites.
+///
+/// Only `passed-through` and `external-call` name a callee the engine lacks a
+/// fact for; the other kinds (a global, a parameter with no caller, a pointer
+/// dereference) describe the code rather than missing vocabulary. Deduplicated
+/// and ordered.
+#[must_use]
+pub fn knowledge_gaps(sites: &[LocatedCutSite]) -> Vec<KnowledgeGap> {
+    let mut gaps: Vec<KnowledgeGap> = sites
+        .iter()
+        .filter(|c| matches!(c.kind, "passed-through" | "external-call"))
+        .filter(|c| !c.detail.is_empty())
+        .map(|c| KnowledgeGap {
+            callee: c.detail.clone(),
+            file: c.file.clone(),
+            line: c.line,
+            function: c.function.clone(),
+        })
+        .collect();
+    gaps.sort();
+    gaps.dedup();
+    gaps
+}
+
 #[cfg(test)]
 mod passed_through_tests {
     use super::scan;
@@ -1028,6 +1104,11 @@ app.get("/x", (req, res) => {
         assert!(
             passed.iter().any(|d| d.contains("read")),
             "expected the unmodelled call to be named, got {passed:?}"
+        );
+        let gaps = result.knowledge_gaps();
+        assert!(
+            gaps.iter().any(|g| g.callee.contains("read")),
+            "the missing vocabulary must be named as a knowledge gap: {gaps:?}"
         );
         // Standard-library adapters are defined to forward; naming them says
         // nothing and buries the call the engine actually has no model for.

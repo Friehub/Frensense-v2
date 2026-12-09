@@ -13,6 +13,9 @@
 use crate::vocab::SinkSignatureTable;
 
 pub(crate) static JS_SINK_SIGNATURES: SinkSignatureTable = &[
+    // Prototype pollution: slot 1 is the prototype, the only attacker channel
+    // (`setPrototypeOf(object, proto)`); slot 0 is the object re-parented.
+    ("setPrototypeOf", &[1], false),
     // ── Crypto / auth: slot 1 is a developer-controlled key/secret ──
     // NOTE: jwt.verify/jwt.decode are deliberately NOT here and NOT in the
     // sink table: verification APIs consume tainted tokens *by design*,

@@ -251,13 +251,18 @@ impl LanguageSpec for CSpec {
 
     fn classify_param_taint(
         &self,
-        name: Option<&str>,
+        _name: Option<&str>,
         _type_annotation: Option<&str>,
     ) -> Option<TaintOrigin> {
-        match name? {
-            "argc" | "argv" => Some(TaintOrigin::UserInput),
-            _ => None,
-        }
+        // `argc`/`argv` are deliberately not user input: a command line is the
+        // invocation, chosen by whoever runs the program, so `argv` reaching
+        // `fopen` or `strcpy` is a CLI tool doing its job - it was every one of
+        // zlib's nine findings (minizip, untgz, zran, testzlib), tools whose
+        // operator *is* the user. The channels a program does not choose stay
+        // sources in the pack's pattern list: stdin and pipes (`fgets`,
+        // `scanf`, `stdin`) and the environment (`getenv`). A setuid tool that
+        // treats its own arguments as hostile needs a review, not a rule.
+        None
     }
 
     /// C owns the memory-safety rule domain: temporal (free-then-use,

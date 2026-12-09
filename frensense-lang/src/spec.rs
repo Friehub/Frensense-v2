@@ -773,6 +773,15 @@ pub trait LanguageSpec: Send + Sync + 'static {
         false
     }
 
+    /// A comprehension or generator expression (`[f(x) for x in xs]`,
+    /// `{k: v for …}`, `(f(x) for x in xs)`). Its value is a collection built
+    /// from one element expression, so lowering has to visit that expression
+    /// and keep it in the container - walking the node generically returns
+    /// whatever the last clause produces, dropping the element.
+    fn is_comprehension_node(&self, kind: &str) -> bool {
+        kind.contains("comprehension") || kind == "generator_expression"
+    }
+
     /// The `#else` branch of a preprocessor conditional - the false arm's
     /// body, not a fork of its own.
     fn is_preproc_else(&self, _kind: &str) -> bool {

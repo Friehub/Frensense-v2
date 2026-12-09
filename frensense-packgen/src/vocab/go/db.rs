@@ -15,6 +15,22 @@
 use crate::vocab::{PackageSinkTable, SinkSignatureTable};
 
 pub(crate) static GO_SINK_SIGNATURES: SinkSignatureTable = &[
+    // http.Redirect(w, r, url, code): the redirect target is slot 2. Left on
+    // the name-only all-args layout, the ResponseWriter in slot 0 counted as
+    // a target, so every library that writes a redirect read as an open
+    // redirect (gin's `render.Redirect.Render`, its `redirectRequest`).
+    ("Redirect", &[2], false),
+    // (*template.Template).ExecuteTemplate(w, name, data): the template *name*
+    // (slot 1) is the template-injection surface; the writer is the output and
+    // `data` is the substitution payload.
+    ("ExecuteTemplate", &[1], false),
+    // GORM record finders: First/Take/Last/Delete take the destination at
+    // slot 0 and the key condition at slot 1.
+    ("First", &[1], false),
+    ("Take", &[1], false),
+    ("Last", &[1], false),
+    ("Find", &[1], false),
+    ("Delete", &[1], false),
     // database/sql: Query/Exec(sql, args...)
     ("Query", &[0], true),
     ("QueryRow", &[0], true),

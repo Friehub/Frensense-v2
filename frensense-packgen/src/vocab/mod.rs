@@ -67,11 +67,22 @@ pub(crate) struct LanguageVocab {
     pub idor_sinks: IdorSinkTable,
     pub source_patterns: &'static [&'static str],
     pub request_param_names: &'static [&'static str],
+    /// Member paths under a request object that carry framework plumbing
+    /// rather than caller data (`req.app`, `req.next`). The request parameter
+    /// itself stays a whole-value source - a value middleware parks on it must
+    /// keep flowing to the next handler - and these paths are the members
+    /// where a read stops carrying the caller's data.
+    pub benign_member_paths: &'static [&'static str],
     pub sanitizer_names: &'static [&'static str],
     pub classify_sanitizer: fn(&str) -> Option<SanitizerKind>,
     pub propagators: &'static [PropagatorRule],
     pub session_roots: &'static [&'static str],
     pub route_patterns: &'static [&'static str],
+    /// HTTP client calls this language issues requests with (`fetch`,
+    /// `axios.get`, `requests.post`, `http.Get`). The client side of the
+    /// cross-runtime route join: the pack knows how a request leaves, the
+    /// handler IR knows which route answers it.
+    pub http_clients: &'static [&'static str],
     /// Structural (non-dataflow) policies this language's vocabulary
     /// installs: a call plus the argument conditions that make it a
     /// violation. Emitted as bundle-shaped `Policy`/`PolicyScoped` facts, so
@@ -201,6 +212,16 @@ pub(crate) fn entries_for_static(v: &'static LanguageVocab) -> Vec<LearnedFactEn
             package: None,
         });
     }
+    if !v.benign_member_paths.is_empty() {
+        entries.push(LearnedFactEntry::Hints {
+            kind: frensense_engine::analysis::taint::facts::HintKind::BenignMember,
+            values: v
+                .benign_member_paths
+                .iter()
+                .map(|s| (*s).to_string())
+                .collect(),
+        });
+    }
     for p in v.request_param_names {
         entries.push(LearnedFactEntry::LanguageSource {
             language: language.clone(),
@@ -244,6 +265,12 @@ pub(crate) fn entries_for_static(v: &'static LanguageVocab) -> Vec<LearnedFactEn
         entries.push(LearnedFactEntry::LanguageRoutePattern {
             language: language.clone(),
             pattern: (*pattern).to_string(),
+        });
+    }
+    for call in v.http_clients {
+        entries.push(LearnedFactEntry::LanguageHttpClient {
+            language: language.clone(),
+            call: (*call).to_string(),
         });
     }
     // Structural policies: emitted as the same fact shapes a bundle uses,

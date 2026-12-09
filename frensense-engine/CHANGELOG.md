@@ -10,6 +10,195 @@ Built-in vocabulary tables live in `frensense-packgen`; the `.frc` envelope
 lives in `frensense-bundler`. Their changes appear here only when they alter
 what this crate does.
 
+## [0.16.0]
+
+### Added
+
+- **`ScanResult::knowledge_gaps`, `scan::knowledge_gaps`, `scan::KnowledgeGap`.**
+  A fully traced scan's remaining blind spot, in one list: the callees the
+  backward walk met with no analysed body and no vocabulary fact, where it
+  either flowed through the call (assuming the result carries its arguments)
+  or stopped at it. Only the `passed-through` and `external-call` cut sites
+  count - a global, a parameter with no caller and a pointer dereference
+  describe the code, not missing vocabulary. Deduplicated by callee and site,
+  so a complete scan can report what it could not conclude for want of a fact
+  a rule bundle can teach.
+- **`telemetry::REPORT_SAMPLE`.** How many entries a human report samples
+  from a bounded list: the busiest unmatched callees
+  [`TaintFunnel::top_unmatched`](crate::telemetry::TaintFunnel::top_unmatched)
+  returns, and the first undecided sink sites the CLI summary lists. The
+  constant existed privately for the funnel; it is public now so the summary
+  reuses one explained bound instead of carrying a number of its own.
+
+### Fixed
+
+- **A tuple assignment binds each name to its own element.** `a, b = q, "x"`
+  lowered the whole right side once and bound the same value to both targets,
+  so both names read the last element (`"x"`) and `a` never carried `q`. Every
+  query below `a` went unreported (issue #196, measured on
+  `a, b = request.args.get("q"), "x"` before `conn.execute("SELECT " + a)`).
+  A literal tuple now binds element by element when the arity matches; a right
+  side that is a call (`a, b = get()`) still binds the call's result to every
+  target, because the result is one value that unpacks.
+- **A returned tuple carries the taint of every element.** `return a, b` kept
+  only its last element, so `a, b = get()` with `get` returning
+  `request.args.get("q"), "x"` lost the taint before the caller unpacked it.
+  The return value is now the join of its elements, the may-taint reading of
+  "one of these".
+- **A comprehension evaluates its element.** `[f(q) for _ in range(2)]` was not
+  lowered at all: the element expression was dropped, so the list carried no
+  value and `qs[0]` below it was clean (issue #197's Python case, measured on
+  `qs = ["SELECT " + q for _ in range(2)]`). The comprehension now binds its
+  `for` clause targets and builds a one-element array from the element
+  expression. The JavaScript `.map` form of the same issue is not fixed.
+
+## [0.15.0]
+
+### Added
+
+- **`HintKind::BenignMember`: request members that are framework plumbing.**
+  A request parameter is a source as a whole, which is what keeps a value the
+  middleware parks on it (`req.customPayload = req.body.data`) flowing into the
+  next handler. The framework also hangs its own objects off the same request,
+  and reading one of those is not reading the caller: Express runs
+  `Object.setPrototypeOf(req, req.app.request)` for every request, and `req.app`
+  is the application. The vocabulary now names those paths
+  (`FactTable::benign_member_hints`) and the walk drops the container edge when
+  a read lands on one, leaving stores into the request untouched. Wire change:
+  `BUNDLE_VERSION` 12 and a new `FACT_VOCABULARY_FINGERPRINT`.
+
+### Fixed
+
+- **`http.Redirect` and `ExecuteTemplate` arm their target, not their writer.**
+  Left on the name-only all-args layout, `ResponseWriter` (slot 0) counted as
+  a redirect target and as a template name, so gin's own renderer and its
+  trailing-slash handler read as open redirects and template injection.
+- **`argv` is not remote input.** A command line is the invocation, chosen by
+  whoever runs the program, so `argv` reaching `fopen`/`strcpy` is a CLI tool
+  doing its job - every one of zlib's nine findings was minizip, untgz, zran or
+  testzlib, tools whose operator *is* the user. `getenv`, `fgets`, `scanf` and
+  `stdin` stay sources: those channels the program does not choose.
+
+## [0.14.0]
+
+### Fixed
+
+- **Short-circuit operands are control flow, not arithmetic.** `a && b` and
+  `a || b` were lowered by evaluating both operands in one block, so a call or
+  an assignment on the right ran unconditionally in the IR, and an assignment
+  inside one did not bind its declared variable. Measured on zlib: `gzdopen`
+  (`if (fd == -1 || (path = malloc(..)) == 0) return NULL; ...; free(path);`)
+  and `log_recover` were reported as leaks, and `pufftest`'s `realloc` failure
+  path as a double free - none of which the source can do. An operand with a
+  side effect (a call, an assignment, an update) now lowers to a branch, the
+  way the source evaluates it.
+- **A short-circuit condition is branched per operand.** `if (ok || (p =
+  malloc(n)) == 0) return;` merged both operands into one value, hiding the
+  null test behind a phi, so the allocation looked live on the failure path.
+  The condition now branches operand by operand and every guard stays an edge.
+- **Object-level authorization reads lookup keys from arguments only.** The
+  receiver was treated as the request-supplied key, so a slice accessor
+  (`handlers.Last()` in gin) and an iterator search
+  (`protocols.into_iter().find(..)` in axum) read as request-keyed object
+  loads. 25 such findings disappeared from the curated CVE corpus with no
+  recorded detection lost, and the nine authorization probes still fire.
+- **`setPrototypeOf` arms its prototype argument (slot 1), not its target
+  (slot 0).** Re-parenting a framework object (`Object.setPrototypeOf(req,
+  this.request)` in Express) is not pollution: only the prototype is
+  attacker-controlled.
+
+## [0.13.0]
+
+### Added
+
+- **The route join reads built paths, not only constants.** A client path is
+  now resolved through the IR - assignments, `concat` chains and every string
+  folding the lowering already does - so `axios.get("/api/users/" + id)` and
+  `` fetch(`/api/users/${id}`) `` are joined as *patterns*: fixed text stays
+  literal and each interpolated part becomes a wildcard segment. Previously
+  only a flat string literal could be a request, so the common case (a client
+  that builds its URL) was invisible.
+- **Options-object requests join without vocabulary support.** A call that
+  hands its client `{ url: "/api/users", ... }` - the shape every generated
+  OpenAPI SDK uses - is a request even when the callee is not in
+  `FactTable::http_clients`, because the explicit `url`/`uri` key with a local
+  absolute path is itself the evidence. A `method` field, when present, wins
+  over the callee's verb. `path` is not read: client-side routers take
+  `{ path }` too.
+- **Router mount prefixes are evidence.** `Evidence::mounts` carries the
+  prefixes a program declares (`include_router(..., prefix="/items")`,
+  `APIRouter(prefix=...)`, `Blueprint(url_prefix=...)`, `app.use("/api", r)`,
+  `r.Group("/v1")`), merged like the rest. A route registered at a router root
+  (`/`, `/{id}`) - which names none of its own prefix and may be mounted by a
+  file this program never sees - is offered once per declared prefix before the
+  tail rule applies. The candidate set stays bounded by what the project
+  writes, so a request still has to carry that literal to match.
+
+### Changed
+
+- **Mixed object literals keep their keyed fields.** An object literal with a
+  spread (`{ ...defaults, url: "/api/users" }`) is still collapsed into one
+  variable - the spread's contents are unknown - but the fields the literal
+  itself writes are now stored on that variable, so reading `.url` back sees
+  the literal's value instead of the union of every child.
+
+## [0.12.0]
+
+### Added
+
+- **Cross-runtime route join (`http_boundary_unmatched_route`).** A new fact
+  kind, `LanguageHttpClient`, carries the client-call vocabulary per language
+  (`fetch`, `axios.get`, `requests.post`, `http.Get`, `reqwest::get`, ...),
+  and `FunctionIR::route_paths` carries each handler's served routes as
+  `"METHOD /pattern"` (static routes included). Every `ScanResult` reports
+  the evidence its program contributes, and the CLI joins the merged evidence
+  of all per-language groups once, so a request in one runtime is checked
+  against the routes of every other. A route mounted under a prefix the scan
+  cannot see is still reached through its tail. It is `Hygiene` tier, joins
+  only literal same-origin paths, and stays silent when no program serves
+  anything.
+- **Object-level authorization check (`authz_object_access_unproven`,
+  `authz_object_access_contradicted`).** Broken object-level authorization
+  (OWASP A01, CWE-639) has no dangerous sink and no untrusted value reaching
+  one, so a value-flow walk is silent on it by construction. The new check
+  asks the question the fact table can answer: for every object finder in
+  `FactTable::idor_finder_sinks` whose key is request-derived, it requires
+  either an owner-scoped query (`findOne({ _id: id, userId: req.user.id })`)
+  or a guard that compares the record's owner field with a principal
+  (`auth_guard_hints`) and dominates every use of the record. A guard that
+  compares the owner against *request* data - both sides caller-controlled -
+  is reported separately as contradicted (CWE-863). Both rules ship rule
+  cards, and both are gated on the vocabulary: a language whose pack declares
+  no finder sinks makes no claims.
+- **Route-declared path parameters are sources.** `app.get("/users/:id", h)`,
+  `@app.route("/users/<int:user_id>")`, `@app.get("/items/{item_id}")` and a
+  reference to a named handler now record their path parameter names on the
+  handler IR (`FunctionIR::route_params`), and the source predicate treats a
+  parameter carrying one of those names as attacker-controlled. Before this,
+  only parameters named like a request object were sources, so the classic
+  path-parameter injection - `def get_user(user_id): cursor.execute(... +
+  user_id)` on `@app.route("/users/<int:user_id>")` - had no taint root at
+  all. The Python pack also gained the Flask/FastAPI/blueprint route
+  patterns that make those registrations visible.
+- **Route coverage for NestJS, Next.js, gin/echo/chi/fiber and Flask.**
+  Decorator registrations now match whether or not the callee carries an `@`
+  sigil, which is what made NestJS's `@Get(":id")` unreachable before (the
+  pack pattern started with `@`, the lowered callee never does). Go gained
+  the receiver-qualified router forms (`r.GET`, `e.GET`, `app.Get`,
+  `router.Get`), and Next.js - which routes by directory shape rather than by
+  a call - declares its segments from the route file's path
+  (`app/api/users/[id]/route.ts`, `[...path]`, `[[id]]`, `pages/api/[id].ts`)
+  on the exported verb handlers.
+- **Finder and principal vocabulary for Python, Rust and Go.** `filter` /
+  `filter_by` / `get_object_or_404` / `find_one` (Django, SQLAlchemy,
+  MongoEngine), `find_by_id` / `find_one` / `find` (SeaORM, Mongo driver,
+  Diesel) and `First` / `Take` / `Last` / `Find` / `Delete` (GORM) now carry
+  identity keys, so the relational check and the taint IDOR class cover four
+  languages instead of one. The auth-guard hints gained the Python spellings
+  (`request.user`, `g.user`, `current_user`). C declares none on purpose:
+  no C ORM defines portable finder names, so a pack-level list would claim
+  every keyed lookup; a bundle can supply them per codebase instead.
+
 ## [0.11.0]
 
 ### Changed

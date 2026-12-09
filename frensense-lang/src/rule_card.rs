@@ -162,6 +162,36 @@ static TAINT: &[(&str, RuleCard)] = &[
 
 /// Non-dataflow checker cards, keyed by checker rule id.
 static CHECK: &[(&str, RuleCard)] = &[
+    (
+        "http_boundary_unmatched_route",
+        card(
+            "check.http-boundary-unmatched-route",
+            "Client request with no matching route",
+            &["CWE-436"],
+            "The client asks for a path no handler in the scanned program serves, so the two runtimes disagree on the contract.",
+            "Register the route, or correct the client's path: a rename on one side leaves a dead endpoint on the other.",
+        ),
+    ),
+    (
+        "authz_object_access_unproven",
+        card(
+            "check.authz-object-access",
+            "Broken object-level authorization",
+            &["CWE-639", "CWE-862"],
+            "The record is loaded by a request-supplied key with no proof that it belongs to the caller.",
+            "Scope the query to the authenticated principal, or compare the record's owner with it and reject before using it.",
+        ),
+    ),
+    (
+        "authz_object_access_contradicted",
+        card(
+            "check.authz-object-access-contradicted",
+            "Authorization check compares request data",
+            &["CWE-863"],
+            "The ownership check compares the record against another request value, which the caller controls.",
+            "Compare the record's owner with the authenticated principal, not with a request field.",
+        ),
+    ),
     ("weak_hash", card("check.weak-hash", "Weak hash function", &["CWE-328"],
         "MD5 and SHA-1 are broken for security use and fast enough to brute-force.",
         "Use SHA-256 or better for digests, and bcrypt, scrypt or argon2 for passwords.")),

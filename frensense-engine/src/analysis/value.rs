@@ -56,7 +56,7 @@ pub enum Value {
 impl Value {
     /// The interval hull of this value, for range arithmetic and joins.
     /// Non-integer values have no interval (`None`).
-    pub fn interval(&self) -> Option<(i64, i64)> {
+    pub(crate) fn interval(&self) -> Option<(i64, i64)> {
         match self {
             Value::IntConst(n) => Some((*n, *n)),
             Value::Range(lo, hi) => Some((*lo, *hi)),
@@ -66,7 +66,7 @@ impl Value {
 
     /// Least upper bound (the join). Associative and commutative; `Top` is
     /// the identity for soundness (unknown absorbs anything).
-    pub fn join(&self, other: &Value) -> Value {
+    pub(crate) fn join(&self, other: &Value) -> Value {
         use Value::*;
         match (self, other) {
             (IntConst(a), IntConst(b)) if a == b => IntConst(*a),

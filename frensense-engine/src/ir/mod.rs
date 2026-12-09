@@ -27,7 +27,7 @@ pub const JSX_PROPS_BASE_KIND: &str = "JSXProps";
 /// after the script body, so the value's definition is in scope and no source
 /// bytes are consumed. `frensense-packgen` declares this name as the XSS sink;
 /// nothing else may use it.
-pub const TEMPLATE_SINK_CALL: &str = "vhtml";
+pub(crate) const TEMPLATE_SINK_CALL: &str = "vhtml";
 
 pub(crate) mod control;
 pub mod function;

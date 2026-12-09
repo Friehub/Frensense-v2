@@ -474,4 +474,15 @@ pub enum LearnedFactEntry {
         /// Role string, `<snake_case role>[:<label slug>]`.
         role: String,
     },
+    /// An HTTP client call that issues a request from inside the program
+    /// (`fetch`, `axios.get`, `requests.get`, `http.Get`), keyed by language.
+    /// This is the client side of the cross-runtime route join: the server
+    /// side is `LanguageRoutePattern` plus the handler IR's `route_paths`.
+    LanguageHttpClient {
+        /// Language key the entry applies to.
+        language: String,
+        /// Client call as it appears at the call site (dotted for method
+        /// calls: `axios.get`, `requests.post`, `http.Get`).
+        call: String,
+    },
 }

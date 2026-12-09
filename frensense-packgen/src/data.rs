@@ -116,7 +116,13 @@ pub(crate) static BOOTSTRAP_AUTH_GUARD_HINTS: &[&str] = &[
     "isauthorized",
     "isaccounting",
     "req.user",
+    // The same principal in the other ecosystems' spelling: Flask/Django
+    // read it off the request or the app context, and the dotted-path match
+    // keeps `request.user.id` and `g.user.id` in one vocabulary.
+    "request.user",
+    "g.user",
     "currentuser",
+    "current_user",
     "loggedinuser",
     "requireauth",
     "checkauth",

@@ -78,6 +78,7 @@ pub fn frensense_lang::providers::c_lang::CSpec::is_case_alternative(&self, &str
 pub fn frensense_lang::providers::c_lang::CSpec::is_case_clause(&self, &str) -> bool
 pub fn frensense_lang::providers::c_lang::CSpec::is_cast(&self, &str) -> bool
 pub fn frensense_lang::providers::c_lang::CSpec::is_comment(&self, &str) -> bool
+pub fn frensense_lang::providers::c_lang::CSpec::is_comprehension_node(&self, &str) -> bool
 pub fn frensense_lang::providers::c_lang::CSpec::is_containment_node(&self, &str) -> bool
 pub fn frensense_lang::providers::c_lang::CSpec::is_declaration_assignment(&self, &str) -> bool
 pub fn frensense_lang::providers::c_lang::CSpec::is_declarator_node(&self, &str) -> bool
@@ -165,6 +166,7 @@ pub fn frensense_lang::providers::go::GoSpec::is_case_alternative(&self, &str) -
 pub fn frensense_lang::providers::go::GoSpec::is_case_clause(&self, &str) -> bool
 pub fn frensense_lang::providers::go::GoSpec::is_cast(&self, &str) -> bool
 pub fn frensense_lang::providers::go::GoSpec::is_comment(&self, &str) -> bool
+pub fn frensense_lang::providers::go::GoSpec::is_comprehension_node(&self, &str) -> bool
 pub fn frensense_lang::providers::go::GoSpec::is_containment_node(&self, &str) -> bool
 pub fn frensense_lang::providers::go::GoSpec::is_declaration_assignment(&self, &str) -> bool
 pub fn frensense_lang::providers::go::GoSpec::is_declarator_node(&self, &str) -> bool
@@ -344,6 +346,7 @@ pub fn frensense_lang::providers::python::PythonSpec::is_case_alternative(&self,
 pub fn frensense_lang::providers::python::PythonSpec::is_case_clause(&self, &str) -> bool
 pub fn frensense_lang::providers::python::PythonSpec::is_cast(&self, &str) -> bool
 pub fn frensense_lang::providers::python::PythonSpec::is_comment(&self, &str) -> bool
+pub fn frensense_lang::providers::python::PythonSpec::is_comprehension_node(&self, &str) -> bool
 pub fn frensense_lang::providers::python::PythonSpec::is_containment_node(&self, &str) -> bool
 pub fn frensense_lang::providers::python::PythonSpec::is_declaration_assignment(&self, &str) -> bool
 pub fn frensense_lang::providers::python::PythonSpec::is_declarator_node(&self, &str) -> bool
@@ -431,6 +434,7 @@ pub fn frensense_lang::providers::rust_lang::RustSpec::is_case_alternative(&self
 pub fn frensense_lang::providers::rust_lang::RustSpec::is_case_clause(&self, &str) -> bool
 pub fn frensense_lang::providers::rust_lang::RustSpec::is_cast(&self, &str) -> bool
 pub fn frensense_lang::providers::rust_lang::RustSpec::is_comment(&self, &str) -> bool
+pub fn frensense_lang::providers::rust_lang::RustSpec::is_comprehension_node(&self, &str) -> bool
 pub fn frensense_lang::providers::rust_lang::RustSpec::is_containment_node(&self, &str) -> bool
 pub fn frensense_lang::providers::rust_lang::RustSpec::is_declaration_assignment(&self, &str) -> bool
 pub fn frensense_lang::providers::rust_lang::RustSpec::is_declarator_node(&self, &str) -> bool
@@ -771,6 +775,7 @@ pub fn frensense_lang::spec::LanguageSpec::is_case_alternative(&self, &str) -> b
 pub fn frensense_lang::spec::LanguageSpec::is_case_clause(&self, &str) -> bool
 pub fn frensense_lang::spec::LanguageSpec::is_cast(&self, &str) -> bool
 pub fn frensense_lang::spec::LanguageSpec::is_comment(&self, &str) -> bool
+pub fn frensense_lang::spec::LanguageSpec::is_comprehension_node(&self, &str) -> bool
 pub fn frensense_lang::spec::LanguageSpec::is_containment_node(&self, &str) -> bool
 pub fn frensense_lang::spec::LanguageSpec::is_declaration_assignment(&self, &str) -> bool
 pub fn frensense_lang::spec::LanguageSpec::is_declarator_node(&self, &str) -> bool
@@ -856,6 +861,7 @@ pub fn frensense_lang::providers::c_lang::CSpec::is_case_alternative(&self, &str
 pub fn frensense_lang::providers::c_lang::CSpec::is_case_clause(&self, &str) -> bool
 pub fn frensense_lang::providers::c_lang::CSpec::is_cast(&self, &str) -> bool
 pub fn frensense_lang::providers::c_lang::CSpec::is_comment(&self, &str) -> bool
+pub fn frensense_lang::providers::c_lang::CSpec::is_comprehension_node(&self, &str) -> bool
 pub fn frensense_lang::providers::c_lang::CSpec::is_containment_node(&self, &str) -> bool
 pub fn frensense_lang::providers::c_lang::CSpec::is_declaration_assignment(&self, &str) -> bool
 pub fn frensense_lang::providers::c_lang::CSpec::is_declarator_node(&self, &str) -> bool
@@ -941,6 +947,7 @@ pub fn frensense_lang::providers::go::GoSpec::is_case_alternative(&self, &str) -
 pub fn frensense_lang::providers::go::GoSpec::is_case_clause(&self, &str) -> bool
 pub fn frensense_lang::providers::go::GoSpec::is_cast(&self, &str) -> bool
 pub fn frensense_lang::providers::go::GoSpec::is_comment(&self, &str) -> bool
+pub fn frensense_lang::providers::go::GoSpec::is_comprehension_node(&self, &str) -> bool
 pub fn frensense_lang::providers::go::GoSpec::is_containment_node(&self, &str) -> bool
 pub fn frensense_lang::providers::go::GoSpec::is_declaration_assignment(&self, &str) -> bool
 pub fn frensense_lang::providers::go::GoSpec::is_declarator_node(&self, &str) -> bool
@@ -1026,6 +1033,7 @@ pub fn frensense_lang::providers::python::PythonSpec::is_case_alternative(&self,
 pub fn frensense_lang::providers::python::PythonSpec::is_case_clause(&self, &str) -> bool
 pub fn frensense_lang::providers::python::PythonSpec::is_cast(&self, &str) -> bool
 pub fn frensense_lang::providers::python::PythonSpec::is_comment(&self, &str) -> bool
+pub fn frensense_lang::providers::python::PythonSpec::is_comprehension_node(&self, &str) -> bool
 pub fn frensense_lang::providers::python::PythonSpec::is_containment_node(&self, &str) -> bool
 pub fn frensense_lang::providers::python::PythonSpec::is_declaration_assignment(&self, &str) -> bool
 pub fn frensense_lang::providers::python::PythonSpec::is_declarator_node(&self, &str) -> bool
@@ -1111,6 +1119,7 @@ pub fn frensense_lang::providers::rust_lang::RustSpec::is_case_alternative(&self
 pub fn frensense_lang::providers::rust_lang::RustSpec::is_case_clause(&self, &str) -> bool
 pub fn frensense_lang::providers::rust_lang::RustSpec::is_cast(&self, &str) -> bool
 pub fn frensense_lang::providers::rust_lang::RustSpec::is_comment(&self, &str) -> bool
+pub fn frensense_lang::providers::rust_lang::RustSpec::is_comprehension_node(&self, &str) -> bool
 pub fn frensense_lang::providers::rust_lang::RustSpec::is_containment_node(&self, &str) -> bool
 pub fn frensense_lang::providers::rust_lang::RustSpec::is_declaration_assignment(&self, &str) -> bool
 pub fn frensense_lang::providers::rust_lang::RustSpec::is_declarator_node(&self, &str) -> bool
@@ -1196,6 +1205,7 @@ pub fn T::is_case_alternative(&self, &str) -> bool
 pub fn T::is_case_clause(&self, &str) -> bool
 pub fn T::is_cast(&self, &str) -> bool
 pub fn T::is_comment(&self, &str) -> bool
+pub fn T::is_comprehension_node(&self, &str) -> bool
 pub fn T::is_containment_node(&self, &str) -> bool
 pub fn T::is_declaration_assignment(&self, &str) -> bool
 pub fn T::is_declarator_node(&self, &str) -> bool
@@ -1464,6 +1474,7 @@ pub fn frensense_lang::LanguageSpec::is_case_alternative(&self, &str) -> bool
 pub fn frensense_lang::LanguageSpec::is_case_clause(&self, &str) -> bool
 pub fn frensense_lang::LanguageSpec::is_cast(&self, &str) -> bool
 pub fn frensense_lang::LanguageSpec::is_comment(&self, &str) -> bool
+pub fn frensense_lang::LanguageSpec::is_comprehension_node(&self, &str) -> bool
 pub fn frensense_lang::LanguageSpec::is_containment_node(&self, &str) -> bool
 pub fn frensense_lang::LanguageSpec::is_declaration_assignment(&self, &str) -> bool
 pub fn frensense_lang::LanguageSpec::is_declarator_node(&self, &str) -> bool
@@ -1549,6 +1560,7 @@ pub fn frensense_lang::providers::c_lang::CSpec::is_case_alternative(&self, &str
 pub fn frensense_lang::providers::c_lang::CSpec::is_case_clause(&self, &str) -> bool
 pub fn frensense_lang::providers::c_lang::CSpec::is_cast(&self, &str) -> bool
 pub fn frensense_lang::providers::c_lang::CSpec::is_comment(&self, &str) -> bool
+pub fn frensense_lang::providers::c_lang::CSpec::is_comprehension_node(&self, &str) -> bool
 pub fn frensense_lang::providers::c_lang::CSpec::is_containment_node(&self, &str) -> bool
 pub fn frensense_lang::providers::c_lang::CSpec::is_declaration_assignment(&self, &str) -> bool
 pub fn frensense_lang::providers::c_lang::CSpec::is_declarator_node(&self, &str) -> bool
@@ -1634,6 +1646,7 @@ pub fn frensense_lang::providers::go::GoSpec::is_case_alternative(&self, &str) -
 pub fn frensense_lang::providers::go::GoSpec::is_case_clause(&self, &str) -> bool
 pub fn frensense_lang::providers::go::GoSpec::is_cast(&self, &str) -> bool
 pub fn frensense_lang::providers::go::GoSpec::is_comment(&self, &str) -> bool
+pub fn frensense_lang::providers::go::GoSpec::is_comprehension_node(&self, &str) -> bool
 pub fn frensense_lang::providers::go::GoSpec::is_containment_node(&self, &str) -> bool
 pub fn frensense_lang::providers::go::GoSpec::is_declaration_assignment(&self, &str) -> bool
 pub fn frensense_lang::providers::go::GoSpec::is_declarator_node(&self, &str) -> bool
@@ -1719,6 +1732,7 @@ pub fn frensense_lang::providers::python::PythonSpec::is_case_alternative(&self,
 pub fn frensense_lang::providers::python::PythonSpec::is_case_clause(&self, &str) -> bool
 pub fn frensense_lang::providers::python::PythonSpec::is_cast(&self, &str) -> bool
 pub fn frensense_lang::providers::python::PythonSpec::is_comment(&self, &str) -> bool
+pub fn frensense_lang::providers::python::PythonSpec::is_comprehension_node(&self, &str) -> bool
 pub fn frensense_lang::providers::python::PythonSpec::is_containment_node(&self, &str) -> bool
 pub fn frensense_lang::providers::python::PythonSpec::is_declaration_assignment(&self, &str) -> bool
 pub fn frensense_lang::providers::python::PythonSpec::is_declarator_node(&self, &str) -> bool
@@ -1804,6 +1818,7 @@ pub fn frensense_lang::providers::rust_lang::RustSpec::is_case_alternative(&self
 pub fn frensense_lang::providers::rust_lang::RustSpec::is_case_clause(&self, &str) -> bool
 pub fn frensense_lang::providers::rust_lang::RustSpec::is_cast(&self, &str) -> bool
 pub fn frensense_lang::providers::rust_lang::RustSpec::is_comment(&self, &str) -> bool
+pub fn frensense_lang::providers::rust_lang::RustSpec::is_comprehension_node(&self, &str) -> bool
 pub fn frensense_lang::providers::rust_lang::RustSpec::is_containment_node(&self, &str) -> bool
 pub fn frensense_lang::providers::rust_lang::RustSpec::is_declaration_assignment(&self, &str) -> bool
 pub fn frensense_lang::providers::rust_lang::RustSpec::is_declarator_node(&self, &str) -> bool
@@ -1889,6 +1904,7 @@ pub fn T::is_case_alternative(&self, &str) -> bool
 pub fn T::is_case_clause(&self, &str) -> bool
 pub fn T::is_cast(&self, &str) -> bool
 pub fn T::is_comment(&self, &str) -> bool
+pub fn T::is_comprehension_node(&self, &str) -> bool
 pub fn T::is_containment_node(&self, &str) -> bool
 pub fn T::is_declaration_assignment(&self, &str) -> bool
 pub fn T::is_declarator_node(&self, &str) -> bool

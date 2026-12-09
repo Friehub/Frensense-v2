@@ -58,6 +58,7 @@ impl Engine {
         self.analysis_incomplete.clear();
         self.hidden_by_tier.clear();
         self.explain_records.clear();
+        self.knowledge_gaps.clear();
         self.skipped_unsupported.clear();
 
         let collected =
@@ -183,6 +184,10 @@ impl Engine {
             read_failures_count,
         );
         let mut result = scan::ScanResult::default();
+        // The cross-runtime route join needs the whole project, and a project
+        // is scanned as one part per language group. Each part brings its own
+        // evidence; the join runs once, after every part is in.
+        let mut http_boundary = frensense_engine::checks::http_boundary::Evidence::default();
         let observer = std::sync::Mutex::new(observer);
         let graph = &angular_scope::graph(&files);
         for group in groups.values() {
@@ -331,6 +336,7 @@ impl Engine {
             }
             result.findings.extend(part.findings);
             result.located.extend(part.located);
+            http_boundary.merge(std::mem::take(&mut part.http_boundary));
             result.located_checker.extend(part.located_checker);
             result.checker.extend(part.checker);
             result.telemetry.merge(part.telemetry);
@@ -341,6 +347,14 @@ impl Engine {
             self.analysis_incomplete
                 .append(&mut part.analysis_incomplete);
         }
+        // A client call in one language group against a route registered in
+        // another: the one check whose input is the whole project.
+        result
+            .located_checker
+            .extend(frensense_engine::checks::http_boundary::join(
+                &http_boundary,
+            ));
+        result.http_boundary = http_boundary.clone();
         // Successfully read files were already counted by each language
         // group's scan. Add only supported paths that failed before grouping.
         result.telemetry.input.submitted += read_failures.len();
@@ -453,6 +467,11 @@ impl Engine {
                 {
                     not_reportable += 1;
                 }
+                // Independent of --explain: a silent argument that reached a
+                // call the engine has no fact for is a knowledge gap, and a
+                // complete scan names them in its summary.
+                self.knowledge_gaps
+                    .extend(frensense_engine::scan::knowledge_gaps(&loc.cut_sites));
                 // --explain: record every silent sink argument so users can
                 // see where the engine looked and stayed quiet (why).
                 if self.explain
@@ -937,7 +956,7 @@ fn advisory_from_finding(
     // TEXT observation embeds the path only under `--show-flows`, keeping
     // the text report terse.
     let rendered_path = f.path.compacted();
-    let flow_summary = format!("`{src}` flows to `{}` (argument {}).", f.sink, f.arg_slot);
+    let flow_summary = crate::explain::flow_summary(src, &f.sink, f.arg_slot);
     let observation = if show_flows {
         let flow = crate::reporter::render_taint_path(&rendered_path);
         format!("{flow_summary}\nTaint path:\n{}", flow.trim_end())

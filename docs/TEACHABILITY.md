@@ -53,7 +53,118 @@ The table below details the 13 subsystems supported by `LearnedFactEntry` (locat
 | **10** | `SchemaPolicy(SchemaPolicyFact)` | Identifiers for schema validation builders, enforcers, and bound keywords. | Suppresses alerts when inputs pass through certified schema validators. |
 | **11** | `GrammarRole { language, node_kind, role }` | Dynamic Tree-Sitter AST node role mapping (Functions, Calls, Declarations, Branches). | Allows the engine to parse and classify new language constructs dynamically. |
 | **12** | `GrammarFeature { language, node_kind, feature }` | Dynamic syntax feature classification (Destructuring, Template Strings, Ternaries). | Extends IR lowering logic to support language-specific expressions. |
-| **13** | `IdorFinderSink { call, keys }` | Data-access query methods and multi-tenant access control payload keys. | Flags object-level queries missing required tenant/ownership scoping keys. |
+| **13** | `IdorFinderSink { call, keys }` | Data-access query methods and multi-tenant access control payload keys. | Arms the taint IDOR class and the relational (§3.1) trigger: a finder call whose key is request-derived. |
+
+### 3.1 Relational authorization (`authz_objects`)
+
+The function-scoped check `checks::authz` asks the question value flow cannot:
+*may this principal act on this object?* For every call whose last segment is
+an `IdorFinderSink` entry and whose key is request-derived, it looks for one of
+two proofs in the IR and reports the load when neither holds.
+
+| Proof | Shape | Rule otherwise |
+|---|---|---|
+| **scoped** | `findOne({ _id: id, userId: req.user.id })`, `filter(id=id, owner=user)` — owner field bound to a principal in the query itself | `authz_object_access_unproven` (CWE-639/862) |
+| **guard** | a dominating branch comparing the record's owner field with a principal whose reject path cannot reach any use of the record | `authz_object_access_unproven` |
+| **contradicted** | a guard that compares the owner field with *request* data (`doc.userId !== req.params.userId`) — both sides caller-controlled | `authz_object_access_contradicted` (CWE-863) |
+
+A **principal** is any expression whose dotted path contains an
+`auth_guard_hints` entry (`req.user`, `request.user`, `g.user`, `session.user`,
+`currentuser`, `loggedinuser`, ...). An **owner field** is an `idor_keys` entry
+or a name carrying the `_id`/`Id`/`ID` suffix. Records are the call result, or
+the pointee of an out-parameter argument (`db.First(&u, id)` in Go,
+`&record` in C) when the callee returns only a handle.
+
+### 3.2 Route-declared path parameters
+
+A handler's path parameter is attacker-controlled even when the author never
+names a request object. Lowering records the names a route declares on the
+handler IR (`FunctionIR::route_params`), and `is_source` treats a parameter
+with one of those names as a source: the router fills it from the URL.
+
+| Framework | Route shape | Declared parameter |
+|---|---|---|
+| Express / Fastify / Hono | `app.get("/users/:id", (req, res) => ...)` | `id` |
+| NestJS | `@Get(":id") findOne(@Param("id") id)` | `id` |
+| Next.js (App Router) | `app/api/users/[id]/route.ts`, `[...path]`, `[[id]]` | `id` / `path` |
+| Next.js (Pages API) | `pages/api/users/[id].ts` | `id` |
+| Flask | `@app.route("/users/<int:user_id>")` | `user_id` |
+| FastAPI / Starlette | `@app.get("/items/{item_id}")` | `item_id` |
+| gin / echo / chi / fiber | `r.GET("/users/:id", getUser)` | `id` |
+| net/http / gorilla | `http.HandleFunc("/users/:id", getUser)` | `id` |
+| named handler | `app.get("/users/:id", listUsers)` | `id` on `listUsers` |
+
+Decorator registrations match with or without their `@` sigil, so NestJS's
+`@Get(":id")` and Flask's `@app.route(...)` reach the same predicate. Next.js
+declares its segments in the directory name, so a route file's exported verbs
+(`GET`, `POST`, ...) inherit them. Converters are stripped in either position
+(`<int:user_id>`, `{id:int}`, `<path:name>`), regex parameters keep their name
+(`<re("[0-9]+"):id>`), and a parameter the route does not declare stays clean -
+the negative twin asserts exactly that.
+
+Coverage follows the pack, not the code: a language whose vocabulary declares
+finder sinks is checked.
+
+| Language | Finder vocabulary | Status |
+|---|---|---|
+| JavaScript / TypeScript | `findOne`, `findByIdAndUpdate`, `find`, `updateMany`, ... | checked |
+| Python | `filter`, `filter_by`, `get_object_or_404`, `find_one`, ... | checked |
+| Rust | `find_by_id` (SeaORM), `find_one` (Mongo), `find` (Diesel) | checked |
+| Go | `First`, `Take`, `Last`, `Find`, `Delete` (GORM) | checked |
+| C | none — no C ORM defines portable finder names | silent by design; a bundle can supply them per codebase |
+
+### 3.3 Cross-runtime route join (`http_boundary`)
+
+The only analysis that reads two runtimes at once. Every other one stays
+inside a single program; the HTTP contract is the boundary they share, and
+nothing else relates the URL a client builds to the route a server answers.
+
+It runs in two phases, because one program is never the whole project: the CLI
+scans a tree in per-language groups, so a route registered in Python and a
+call made in TypeScript are lowered into different programs. Lowering
+therefore *collects* `checks::http_boundary::Evidence` into every `ScanResult`
+- what that program serves, what it asks for - and the runner merges the
+evidence of every group and calls `join` once, over the whole project.
+
+Both halves come from data that already exists:
+
+- **server**: each handler IR's `route_paths` (`"GET /users/:id"`), recorded at
+  lowering from the registration call's literal pattern - Express, Fastify,
+  NestJS, Flask, FastAPI, gin, echo, chi, fiber, net/http - or from the route
+  file's own path for Next.js. Static routes are recorded too; only the
+  *parameters* of a pattern are conditional on it having any.
+- **client**: calls whose callee is in `FactTable::http_clients` with a path
+  expression, plus calls that hand a client an options object with a local
+  `url`/`uri` (`client.post({ url: "/api/users" })`) whether or not the callee
+  is in the vocabulary. `fetch`, `axios.get`, `ky.get`, `got.post` for JS/TS;
+  `requests.get`, `httpx.post`, `urllib.request.urlopen` for Python;
+  `http.Get`, `client.Do`, `resty.Get` for Go; `reqwest::get`, `Client::post`
+  for Rust. The value is resolved through the IR, so a concatenated or
+  interpolated path joins as a pattern: fixed text stays literal, each
+  interpolated part is a wildcard segment.
+
+A call matches a route when the segment counts agree, every literal segment
+equals the route's, dynamic segments (`:id`, `<int:id>`, `{id}`, `[id]`,
+`[...slug]`) accept anything, and the methods agree - `route`-style
+registrations accept every method, `@app.get(...)` only GET.
+
+**Mount prefixes.** A router mounted where the registration cannot see it -
+`include_router(users.router, prefix="/api/v1")`, `app.use("/api", r)`,
+`Blueprint(url_prefix=...)`, `APIRouter(prefix="/items")` - serves
+`/api/v1/users/1` from a `/users/{id}` pattern. Two bounded rules recover that:
+a request also matches a pattern that is a *tail* of it (for patterns carrying
+at least one literal segment), and a pattern with no literal segment of its own
+(a router root: `/`, `/{id}`) is offered once per mount prefix the project
+declares - `Evidence::mounts`, collected from the mount calls and `prefix`
+keywords the project writes - after which the tail rule applies. Neither rule
+guesses: the request has to carry the literal the project itself declares.
+
+`http_boundary_unmatched_route` (Hygiene tier, warning severity) reports a
+client request no handler serves. It is deliberately conservative: only
+same-origin absolute paths are joined (an absolute URL names another service),
+and a project that registers no route at all is silent - a frontend-only scan
+has nothing to join against. The public write-up lives in
+docs-site/architecture/checkers.md.
 
 ---
 

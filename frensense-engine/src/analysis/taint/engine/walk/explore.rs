@@ -9,6 +9,7 @@
 
 use super::sanitizer_cut::WalkStop;
 use super::*;
+use crate::analysis::forward::member_access_path;
 
 /// One step of the backward walk: the node being explored plus the state the
 /// k=1 context stack and the field-demand mode carry for it.
@@ -61,6 +62,40 @@ impl<'a> BackwardTaintEngine<'a> {
             }
         }
         false
+    }
+
+    /// The container a field read reads *framework plumbing* from, when that
+    /// read must not carry taint back to the container.
+    ///
+    /// A request parameter is a source as a whole, so a value the middleware
+    /// parks on it stays tracked into another handler. The framework hangs
+    /// its own objects off the same request, though, and reading one of those
+    /// is not reading the caller: Express runs
+    /// `Object.setPrototypeOf(req, req.app.request)` for every request, and
+    /// `req.app` is the application. The paths that reach framework state are
+    /// pack knowledge (`FactTable::benign_member_hints`); a prefix of a read
+    /// path matching one makes the read plumbing, so the edge back to the
+    /// container is dropped here and a store into that member - the
+    /// middleware case - is unaffected, because it enters through the store.
+    pub(super) fn benign_member_base(&self, ir: &FunctionIR, key: &NodeKey) -> Option<VarId> {
+        if self.facts.benign_member_hints.is_empty() {
+            return None;
+        }
+        let Instruction::LoadField {
+            dest, base, field, ..
+        } = key.instruction(ir)?
+        else {
+            return None;
+        };
+        if *dest != key.var {
+            return None;
+        }
+        let path = member_access_path(ir, *base, field);
+        let benign = self.facts.benign_member_hints.iter().any(|p| {
+            path == *p
+                || (path.starts_with(p.as_str()) && path.as_bytes().get(p.len()) == Some(&b'.'))
+        });
+        benign.then_some(*base)
     }
 
     /// Is `cur` the defining node of an `Allocate` instruction?
@@ -329,6 +364,12 @@ impl<'a> BackwardTaintEngine<'a> {
                         .any(|(blk, var)| *blk == pk.block && *var == pk.var)
                 });
             }
+        }
+
+        // A read of framework plumbing does not carry the caller's data back
+        // into the request object it was read from.
+        if let Some(base) = self.benign_member_base(ir, &key) {
+            local_preds.retain(|pk| pk.var != base);
         }
 
         // Cross predecessors (reverse index): who feeds this node from another

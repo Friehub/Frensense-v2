@@ -16,8 +16,10 @@
 //!
 //! Line drawn: **built-in = how to look; learned = what to conclude.**
 
+pub(crate) mod authz;
 pub(crate) mod guard_bypass;
 pub(crate) mod health;
+pub mod http_boundary;
 pub(crate) mod int_overflow;
 pub(crate) mod leak;
 pub(crate) mod learned;

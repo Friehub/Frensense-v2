@@ -2,6 +2,30 @@
 // Copyright (c) 2024-2026 Friehub
 // Use in proprietary products without GPL obligations needs a separate license: https://friehub.cloud/licensing
 
+//! Per-function relational summaries, computed bottom-up over the call graph's
+//! strongly connected components.
+//!
+//! A summary is an *under*-approximation of what one function does with a
+//! tainted argument, and its only consumer is the deletion of the conservative
+//! `arg → result` pass-through edge at a call site. Deleting that edge is sound
+//! only when the summary accounts for everything the callee can do, so the two
+//! rules below follow from that:
+//!
+//! * **Cycles are iterated to a fixpoint.** A component's members read each
+//!   other's summaries, so summing each one once, in whatever order the DFS
+//!   happened to emit, can leave a member holding a `false` its sibling would
+//!   have disproved one round later. Every component is iterated until no
+//!   summary changes, bounded by the component size.
+//!
+//! * **A partial summary never licenses deletion.** Members of a cycle get
+//!   [`TaintSummary::partial`] set once the fixpoint settles. Their summaries
+//!   are still applied (they only ever add taint), but the pass-through edges at
+//!   their call sites stay: a fixpoint over an under-approximating domain is
+//!   not a replacement for a sound over-approximation.
+//!
+//! Suppression also runs *before* a component's summaries exist, so a cycle can
+//! never delete the pass-through edges that carry its own recursion.
+
 use super::*;
 use std::collections::VecDeque;
 
@@ -21,6 +45,11 @@ pub struct TaintSummary {
     /// Indexed by formal parameter slot. `true` if taint introduced at that
     /// parameter can reach any of the function's return values.
     pub param_taints_return: Vec<bool>,
+    /// `true` when the function sits in a call-graph cycle, where the summary
+    /// is a fixpoint of summaries that depend on each other. It
+    /// under-approximates the function's flow, so it may be applied but may
+    /// never suppress a conservative edge (see the module docs).
+    pub partial: bool,
 }
 
 impl TaintSummary {
@@ -28,114 +57,275 @@ impl TaintSummary {
     pub(crate) fn taints_return(&self, slot: usize) -> bool {
         self.param_taints_return.get(slot).copied().unwrap_or(false)
     }
+
+    /// True if `other` carries exactly the same flow facts as this summary.
+    fn same_as(&self, other: &TaintSummary) -> bool {
+        self.partial == other.partial && self.param_taints_return == other.param_taints_return
+    }
 }
 
 impl<'a> ProgramSvfg<'a> {
     // -----------------------------------------------------------------------
-    // Step 2: bottom-up topological order (leaves first)
+    // Step 2: bottom-up order over the call graph's SCCs (leaves first)
     // -----------------------------------------------------------------------
 
+    /// Condense the call graph into strongly connected components and record
+    /// the component order the summaries are computed in.
+    ///
+    /// [`ProgramSvfg::topological_order`] is the same order flattened: every
+    /// component's members appear after every component they call.
     pub(super) fn compute_topological_order(&mut self) {
-        let n = self.functions.len();
-        let mut state = vec![0u8; n]; // 0 = unvisited, 1 = in progress, 2 = done
-        let mut order = Vec::with_capacity(n);
-
-        for fi in 0..n {
-            self.dfs_topo(fi, &mut state, &mut order);
+        let components = self.call_graph_sccs();
+        let mut order = Vec::with_capacity(self.functions.len());
+        for component in &components {
+            order.extend(component.iter().copied());
         }
         self.topological_order = order;
+        self.scc_members = components;
     }
 
-    pub(super) fn dfs_topo(&self, fi: usize, state: &mut [u8], order: &mut Vec<usize>) {
-        if state[fi] != 0 {
-            return; // done, or back-edge into an in-progress function (cycle)
-        }
-        state[fi] = 1;
-        // Visit callees in deterministic order.
-        let mut callees: Vec<usize> = self.functions[fi]
+    /// Resolved callees of one function, sorted and deduped.
+    fn call_targets(&self, fi: usize) -> Vec<usize> {
+        let Some(entry) = self.functions.get(fi) else {
+            return Vec::new();
+        };
+        let mut callees: Vec<usize> = entry
             .bindings
             .iter()
             .flat_map(|b| b.callees.iter().copied())
             .collect();
         callees.sort_unstable();
         callees.dedup();
-        for gi in callees {
-            self.dfs_topo(gi, state, order);
+        callees
+    }
+
+    /// True when `fi` is the only member of its component and does not call
+    /// itself: the case where one analysis is the answer, not a fixpoint.
+    fn is_acyclic_singleton(&self, component: &[usize]) -> bool {
+        let [only] = component else {
+            return false;
+        };
+        !self.call_targets(*only).contains(only)
+    }
+
+    /// Strongly connected components of the call graph, emitted callees-first.
+    ///
+    /// Iterative Tarjan: recursion depth here would follow the call chain, and
+    /// a real program nests deeper than a worker thread's stack likes. Tarjan
+    /// completes a component only after every component it can reach, so the
+    /// emission order is a reverse topological order of the condensation -
+    /// exactly the leaves-first order the summaries need.
+    fn call_graph_sccs(&self) -> Vec<Vec<usize>> {
+        let n = self.functions.len();
+        let succ: Vec<Vec<usize>> = (0..n).map(|fi| self.call_targets(fi)).collect();
+        // Tarjan's per-node state, keyed by function index rather than held in
+        // `vec![_; n]`: the algorithm looks nodes up by id, and the crate's
+        // `indexing_slicing` budget is for code that has no alternative.
+        let mut seen: FxHashSet<usize> = FxHashSet::default();
+        let mut index: FxHashMap<usize, usize> = FxHashMap::default();
+        let mut low: FxHashMap<usize, usize> = FxHashMap::default();
+        let mut on_stack: FxHashSet<usize> = FxHashSet::default();
+        let mut stack: Vec<usize> = Vec::new();
+        let mut components: Vec<Vec<usize>> = Vec::new();
+        let mut next_index = 0usize;
+        // (node, cursor into its successor list)
+        let mut work: Vec<(usize, usize)> = Vec::new();
+
+        for root in 0..n {
+            if !seen.insert(root) {
+                continue;
+            }
+            index.insert(root, next_index);
+            low.insert(root, next_index);
+            next_index += 1;
+            stack.push(root);
+            on_stack.insert(root);
+            work.push((root, 0));
+
+            while let Some(&(v, cursor)) = work.last() {
+                let target = succ.get(v).and_then(|s| s.get(cursor)).copied();
+                let Some(w) = target else {
+                    work.pop();
+                    if let Some(&(parent, _)) = work.last() {
+                        let parent_low = low.get(&parent).copied().unwrap_or(0);
+                        let node_low = low.get(&v).copied().unwrap_or(0);
+                        low.insert(parent, parent_low.min(node_low));
+                    }
+                    if low.get(&v).copied() == index.get(&v).copied() {
+                        let mut component = Vec::new();
+                        while let Some(member) = stack.pop() {
+                            on_stack.remove(&member);
+                            component.push(member);
+                            if member == v {
+                                break;
+                            }
+                        }
+                        component.sort_unstable();
+                        components.push(component);
+                    }
+                    continue;
+                };
+                if let Some(top) = work.last_mut() {
+                    top.1 += 1;
+                }
+                if seen.insert(w) {
+                    index.insert(w, next_index);
+                    low.insert(w, next_index);
+                    next_index += 1;
+                    stack.push(w);
+                    on_stack.insert(w);
+                    work.push((w, 0));
+                } else if on_stack.contains(&w) {
+                    let reachable = index.get(&w).copied().unwrap_or(0);
+                    let node_low = low.get(&v).copied().unwrap_or(0);
+                    low.insert(v, node_low.min(reachable));
+                }
+            }
         }
-        state[fi] = 2;
-        order.push(fi);
+        components
     }
 
     // -----------------------------------------------------------------------
-    // Step 3: bottom-up summaries (one analysis per function)
+    // Step 3: summaries, one component at a time
     // -----------------------------------------------------------------------
 
     pub(super) fn compute_summaries(&mut self, config: &TaintConfig, facts: &FactTable) {
-        for &fi in &self.topological_order {
-            // Suppress local pass-through edges for callees that already have
-            // summaries (their relational summary replaces the local edge).
-            let mut suppressible: Vec<(NodeKey, NodeKey)> = self.functions[fi]
-                .bindings
-                .iter()
-                .filter(|b| {
-                    b.callees
-                        .iter()
-                        .any(|&gi| self.functions[gi].summary.is_some())
-                })
-                .filter_map(|b| b.ret_node.map(|r| (b, r)))
-                .flat_map(|(b, r)| {
-                    b.args
-                        .iter()
-                        .map(move |(a, _)| (*a, r))
-                        .chain(b.receiver.map(|recv| (recv, r)))
-                })
-                .collect();
-
-            // External calls with registered propagator rules: suppress pass-through
-            // edges for argument slots that do NOT propagate taint.
-            for b in &self.functions[fi].bindings {
-                if b.callees.is_empty()
-                    && let Some(r) = b.ret_node
-                {
-                    if let Some(propagating_slots) = facts.propagator_input_args(&b.callee_name)
-                        && !propagating_slots.is_empty()
-                    {
-                        for (a, slot) in &b.args {
-                            if !propagating_slots.contains(slot) {
-                                suppressible.push((*a, r));
-                            }
-                        }
-                    }
-                    // Spec rules with `tainted_receiver: false`: the
-                    // receiver -> return edge is suppressed as well.
-                    // Receiver edges exist by default for external
-                    // method-shaped calls; without this the flag would be
-                    // read at declaration time and silently dropped.
-                    if facts.propagator_blocks_receiver(&b.callee_name)
-                        && let Some(recv) = b.receiver
-                    {
-                        suppressible.push((recv, r));
-                    }
-                    // A literal-keyed library read (`conf.get('s', 'k')`) is
-                    // resolved by the graph's keyed store edge, so the
-                    // default receiver -> return pass-through is suppressed
-                    // for that call alone: it would otherwise return every
-                    // value the object stored under any key.
-                    if let Some(recv) = b.receiver
-                        && let Some(ir) = self.functions.get(fi).map(|f| f.ir)
-                        && crate::graph::svfg::is_keyed_library_read(ir, &recv)
-                    {
-                        suppressible.push((recv, r));
+        let components = self.scc_members.clone();
+        for component in &components {
+            // Suppress first: no member of this component has a summary yet,
+            // so a cycle keeps the pass-through edges its recursion needs.
+            for &fi in component {
+                self.suppress_pass_through(fi, facts);
+            }
+            if self.is_acyclic_singleton(component) {
+                if let [only] = component.as_slice() {
+                    let summary = self.compute_one_summary(*only, config, facts);
+                    if let Some(entry) = self.functions.get_mut(*only) {
+                        entry.summary = Some(summary);
                     }
                 }
+                continue;
             }
+            self.summarise_component(component, config, facts);
+        }
+    }
 
-            for (from, to) in suppressible {
-                self.suppressed.insert((fi, from, to));
+    /// Iterate a cyclic component to a fixpoint, then mark it partial.
+    ///
+    /// Each round reads the previous round's summaries, so a flow that only
+    /// becomes visible once a sibling's base case is known still arrives. The
+    /// bound is the component size plus one: information travels at least one
+    /// call edge per round, and the longest path around a cycle of `k` members
+    /// is `k` hops.
+    fn summarise_component(
+        &mut self,
+        component: &[usize],
+        config: &TaintConfig,
+        facts: &FactTable,
+    ) {
+        for _ in 0..=component.len() {
+            let mut changed = false;
+            for &fi in component {
+                let candidate = self.compute_one_summary(fi, config, facts);
+                let differs = match self.functions.get(fi).and_then(|f| f.summary.as_ref()) {
+                    Some(previous) => !previous.same_as(&candidate),
+                    None => true,
+                };
+                if differs {
+                    if let Some(entry) = self.functions.get_mut(fi) {
+                        entry.summary = Some(candidate);
+                    }
+                    changed = true;
+                }
             }
+            if !changed {
+                break;
+            }
+        }
+        for &fi in component {
+            if let Some(summary) = self.functions.get_mut(fi).and_then(|f| f.summary.as_mut()) {
+                summary.partial = true;
+            }
+        }
+    }
 
-            let summary = self.compute_one_summary(fi, config, facts);
-            self.functions[fi].summary = Some(summary);
+    // -----------------------------------------------------------------------
+    // Pass-through suppression
+    // -----------------------------------------------------------------------
+
+    /// True when applying the callees' summaries accounts for the whole call,
+    /// so the conservative `arg → result` edges may be deleted. Every resolved
+    /// callee must have a summary, and none of them may be partial: one
+    /// unsummarised or cyclic target is enough to keep the sound edge.
+    fn summary_replaces_pass_through(&self, binding: &CallBinding) -> bool {
+        !binding.callees.is_empty()
+            && binding.callees.iter().all(|&gi| {
+                self.functions
+                    .get(gi)
+                    .and_then(|f| f.summary.as_ref())
+                    .is_some_and(|s| !s.partial)
+            })
+    }
+
+    /// Delete the local `arg → result` pass-through edges whose call site is
+    /// fully covered by complete callee summaries.
+    fn suppress_pass_through(&mut self, fi: usize, facts: &FactTable) {
+        let Some(entry) = self.functions.get(fi) else {
+            return;
+        };
+        let mut suppressible: Vec<(NodeKey, NodeKey)> = entry
+            .bindings
+            .iter()
+            .filter(|b| self.summary_replaces_pass_through(b))
+            .filter_map(|b| b.ret_node.map(|r| (b, r)))
+            .flat_map(|(b, r)| {
+                b.args
+                    .iter()
+                    .map(move |(a, _)| (*a, r))
+                    .chain(b.receiver.map(|recv| (recv, r)))
+            })
+            .collect();
+
+        // External calls with registered propagator rules: suppress pass-through
+        // edges for argument slots that do NOT propagate taint.
+        for b in &entry.bindings {
+            if b.callees.is_empty()
+                && let Some(r) = b.ret_node
+            {
+                if let Some(propagating_slots) = facts.propagator_input_args(&b.callee_name)
+                    && !propagating_slots.is_empty()
+                {
+                    for (a, slot) in &b.args {
+                        if !propagating_slots.contains(slot) {
+                            suppressible.push((*a, r));
+                        }
+                    }
+                }
+                // Spec rules with `tainted_receiver: false`: the
+                // receiver -> return edge is suppressed as well.
+                // Receiver edges exist by default for external
+                // method-shaped calls; without this the flag would be
+                // read at declaration time and silently dropped.
+                if facts.propagator_blocks_receiver(&b.callee_name)
+                    && let Some(recv) = b.receiver
+                {
+                    suppressible.push((recv, r));
+                }
+                // A literal-keyed library read (`conf.get('s', 'k')`) is
+                // resolved by the graph's keyed store edge, so the
+                // default receiver -> return pass-through is suppressed
+                // for that call alone: it would otherwise return every
+                // value the object stored under any key.
+                if let Some(recv) = b.receiver
+                    && crate::graph::svfg::is_keyed_library_read(entry.ir, &recv)
+                {
+                    suppressible.push((recv, r));
+                }
+            }
+        }
+
+        for (from, to) in suppressible {
+            self.suppressed.insert((fi, from, to));
         }
     }
 
@@ -219,6 +409,7 @@ impl<'a> ProgramSvfg<'a> {
         TaintSummary {
             function_name: fe.name.clone(),
             param_taints_return,
+            partial: false,
         }
     }
 }

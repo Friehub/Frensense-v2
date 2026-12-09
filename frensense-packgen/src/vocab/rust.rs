@@ -27,7 +27,34 @@ fn rust_classify_sanitizer(call: &str) -> Option<SanitizerKind> {
     }
 }
 
+/// HTTP client calls a Rust module issues requests with.
+static RUST_HTTP_CLIENTS: &[&str] = &[
+    "reqwest::get",
+    "reqwest::Client::get",
+    "Client::get",
+    "Client::post",
+    "hyper::Client",
+    "ureq::get",
+];
+
+static RUST_IDOR_IDENTITY_KEYS: &[&str] = &["id", "_id", "owner_id", "user_id", "tenant_id"];
+
+/// ORM finder/updater methods whose identity argument is request-shaped
+/// (SeaORM, the Mongo driver, Diesel). Deliberately not the whole query
+/// builder: `get`/`find` on a map or iterator is a collection read, and the
+/// relational check must stay silent on those.
+static RUST_IDOR_SINKS: &[(&str, &[&str])] = &[
+    ("find_by_id", RUST_IDOR_IDENTITY_KEYS),
+    ("find_one", RUST_IDOR_IDENTITY_KEYS),
+    ("find", RUST_IDOR_IDENTITY_KEYS),
+];
+
 pub(super) static RUST_SINK_SIGNATURES: SinkSignatureTable = &[
+    // ORM finders: SeaORM `find_by_id`, the Mongo driver `find_one`, Diesel
+    // `find(pk)`. The key argument decides which record is read.
+    ("find_by_id", &[0], false),
+    ("find_one", &[0], false),
+    ("find", &[0], false),
     // ── rusqlite / tokio-postgres / mysql_async: execute(sql, params) ──
     ("execute", &[0], true),
     // ── sqlx: query/query_as(sql) + fetch_*, builder takes SQL in slot 0 ──
@@ -423,7 +450,7 @@ pub(super) const RUST_VOCAB: LanguageVocab = LanguageVocab {
     package_scoped_sinks: &[],
     sink_names: RUST_SINK_NAMES,
     sink_signatures: RUST_SINK_SIGNATURES,
-    idor_sinks: &[],
+    idor_sinks: RUST_IDOR_SINKS,
     source_patterns: RUST_SOURCE_PATTERNS,
     request_param_names: RUST_REQUEST_PARAM_NAMES,
     sanitizer_names: RUST_SANITIZER_NAMES,
@@ -431,6 +458,8 @@ pub(super) const RUST_VOCAB: LanguageVocab = LanguageVocab {
     propagators: RUST_PROPAGATORS,
     session_roots: &[],
     route_patterns: &[],
+    benign_member_paths: &[],
+    http_clients: RUST_HTTP_CLIENTS,
     policies: &[],
 };
 

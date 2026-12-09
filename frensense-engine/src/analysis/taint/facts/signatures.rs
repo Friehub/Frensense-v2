@@ -215,7 +215,7 @@ impl FactTable {
     }
 
     /// Receiver-aware and package-aware sink check.
-    pub fn is_sink_call_scoped(
+    pub(crate) fn is_sink_call_scoped(
         &self,
         last: &str,
         receiver_root: Option<&str>,

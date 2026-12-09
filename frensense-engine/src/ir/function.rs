@@ -91,7 +91,7 @@ pub enum Operand {
 /// A Phi node for SSA representation. Evaluated at the start of a block.
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-pub struct Phi {
+pub(crate) struct Phi {
     /// Variable defined by the phi (the merged value).
     pub dest: VarId,
     /// One `(predecessor block, variable)` pair per incoming control-flow edge: the phi takes the variable that arrives along that edge.
@@ -358,7 +358,7 @@ impl Instruction {
     /// instruction define"; do not re-match the variants elsewhere, because
     /// a copy that forgets a variant silently drops findings on it.
     #[must_use]
-    pub fn dest(&self) -> Option<VarId> {
+    pub(crate) fn dest(&self) -> Option<VarId> {
         match self {
             Self::Assign { dest, .. }
             | Self::LoadField { dest, .. }
@@ -461,7 +461,7 @@ pub struct BasicBlock {
     /// Identifier of this block within its function.
     pub id: BlockId,
     /// Phi nodes evaluated at block entry, before any instruction.
-    pub phis: Vec<Phi>,
+    pub(crate) phis: Vec<Phi>,
     /// Instructions in execution order.
     pub instructions: Vec<Instruction>,
     /// How control leaves the block.
@@ -524,6 +524,17 @@ pub struct FunctionIR {
     /// by a matching entry guard without a guard call inside the body.
     #[cfg_attr(feature = "serialize", serde(default))]
     pub entry_guards: Vec<String>,
+    /// Path parameter names a route registration declared for this handler:
+    /// `app.get("/users/:id", h)` and `@app.route("/users/<int:user_id>")`
+    /// both put `id` / `user_id` here. A parameter with one of these names
+    /// carries attacker-controlled request data even when the author never
+    /// named a request object - the router fills it from the URL.
+    pub route_params: Vec<String>,
+    /// The routes this handler serves, as `"METHOD /path"` (`GET /users/:id`,
+    /// `ANY /hooks`). Filled from the registration call's literal pattern, or
+    /// from the route file's own path for Next.js. The cross-runtime route
+    /// join matches client requests against these.
+    pub route_paths: Vec<String>,
     /// This IR is a module-level *data* binding, not a callable function:
     /// `const tools = {...}`, `const client = require("pkg")`. The harness
     /// lowers such initializers so non-dataflow checkers can assert policy
@@ -565,6 +576,8 @@ impl FunctionIR {
             language: String::new(),
             enclosing_fn: None,
             entry_guards: Vec::new(),
+            route_params: Vec::new(),
+            route_paths: Vec::new(),
             is_static_data: false,
             analysis_incomplete: false,
             next_var_id: 1,

@@ -60,4 +60,39 @@ pub(crate) static GO_ROUTE_PATTERNS: &[&str] = &[
     // gorilla/chi/mux framework router registration
     "mux.Handle(",
     "mux.HandleFunc(",
+    // gin (`r.GET`), echo (`e.GET`), chi (`router.Get`), fiber (`app.Get`).
+    // Receiver-qualified on purpose: a bare `GET(` would also match an HTTP
+    // client call.
+    "r.GET(",
+    "r.POST(",
+    "r.PUT(",
+    "r.DELETE(",
+    "r.PATCH(",
+    "e.GET(",
+    "e.POST(",
+    "e.PUT(",
+    "e.DELETE(",
+    "app.Get(",
+    "app.Post(",
+    "app.Put(",
+    "app.Delete(",
+    "router.Get(",
+    "router.Post(",
+    "router.Put(",
+    "router.Delete(",
+];
+
+/// HTTP client calls a Go module issues requests with (net/http, resty,
+/// req, the Azure/GCP SDKs' shared `Do`).
+pub(crate) static GO_HTTP_CLIENTS: &[&str] = &[
+    "http.Get",
+    "http.Post",
+    "http.Head",
+    "http.NewRequest",
+    "client.Do",
+    "client.Get",
+    "client.Post",
+    "resty.Get",
+    "resty.Post",
+    "req.Get",
 ];

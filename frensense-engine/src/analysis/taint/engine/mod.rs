@@ -104,7 +104,7 @@ pub enum FindingClass {
 /// `#[non_exhaustive]`: an evolving diagnostic DTO.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
-pub struct CutSite {
+pub(crate) struct CutSite {
     /// Reason class of the stop site; see the list above.
     pub kind: &'static str,
     /// Function whose body contains the stop site.
@@ -347,11 +347,6 @@ impl SinkFindingBuilder {
         self.source_desc = v;
         self
     }
-    /// Set the byte range of the sink call.
-    pub fn sink_span(mut self, v: Option<(usize, usize)>) -> Self {
-        self.sink_span = v;
-        self
-    }
     /// Set the reconstructed source-to-sink chain.
     pub fn path(mut self, v: TaintPath) -> Self {
         self.path = v;
@@ -360,16 +355,6 @@ impl SinkFindingBuilder {
     /// Set the distinct reasons the backward walk was cut short.
     pub fn cut_reasons(mut self, v: Vec<&'static str>) -> Self {
         self.cut_reasons = v;
-        self
-    }
-    /// Set the concrete unresolvable stop sites.
-    pub fn cut_sites(mut self, v: Vec<CutSite>) -> Self {
-        self.cut_sites = v;
-        self
-    }
-    /// Set the bundle sanitizer facts that silenced this argument.
-    pub fn suppressions(mut self, v: Vec<SanitizerSuppression>) -> Self {
-        self.suppressions = v;
         self
     }
     /// Finish, returning the [`SinkFinding`].

@@ -150,6 +150,61 @@ def h():
     assert!(vulnerable(&run("py", "app/t.py", src), "execute"));
 }
 
+/// #196: `a, b = q, "x"` binds each name to its own element. Binding the
+/// whole right side to every target made both names read the last element
+/// (`"x"`), so `a` never carried the query string.
+#[test]
+fn python_tuple_literal_binds_each_element() {
+    let src = r#"
+from flask import request
+import sqlite3
+
+def h():
+    conn = sqlite3.connect("d")
+    q = request.args.get("q")
+    a, b = q, "x"
+    conn.execute("select * from t where a = '" + a + "'")
+"#;
+    assert!(vulnerable(&run("py", "app/t.py", src), "execute"));
+}
+
+/// #196: `a, b = f()` binds every name to the call's result, so an element
+/// that came back from `return request.args["q"], "x"` stays tainted.
+#[test]
+fn python_tuple_return_unpacks_tainted_element() {
+    let src = r#"
+from flask import request
+import sqlite3
+
+conn = sqlite3.connect("d")
+
+def get():
+    return request.args.get("q"), "x"
+
+def h():
+    a, b = get()
+    conn.execute("select * from t where a = '" + a + "'")
+"#;
+    assert!(vulnerable(&run("py", "app/t.py", src), "execute"));
+}
+
+/// #197: the comprehension's element expression is evaluated; the list it
+/// builds is an array whose element is that value.
+#[test]
+fn python_comprehension_element_keeps_taint() {
+    let src = r#"
+from flask import request
+import sqlite3
+
+def h():
+    conn = sqlite3.connect("d")
+    q = request.args.get("q")
+    qs = ["select * from t where a = '" + q for _ in range(2)]
+    conn.execute(qs[0])
+"#;
+    assert!(vulnerable(&run("py", "app/t.py", src), "execute"));
+}
+
 /// A Go handler parameter is a source by its declared type, not its name:
 /// the binding here is `request`, which the pack's name vocabulary (`r`,
 /// `req`, `c`, `ctx`, `w`) does not cover. Lowering bound no Go parameter at
