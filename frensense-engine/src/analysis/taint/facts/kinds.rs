@@ -7,6 +7,8 @@ use std::collections::BTreeSet;
 
 use crate::checks::memory_summary::CapacitySpec;
 
+mod small_rules;
+
 /// Per-argument classification for one sink API.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
@@ -913,23 +915,6 @@ pub struct KeySizeRule {
     pub severity: String,
     /// Advisory observation body.
     pub message: String,
-}
-
-impl WeakPrimitiveRule {
-    /// Whether `other` names the same rule: same rule id and the same call
-    /// coverage.
-    ///
-    /// Identity deliberately excludes severity, message, and
-    /// `requires_credential_context`: those are the conclusion a later seed
-    /// (a consumer bundle) may want to override. Two facts with the same
-    /// identity replace each other; two with different calls are distinct
-    /// rules and both fire.
-    #[must_use]
-    pub(crate) fn same_identity(&self, other: &Self) -> bool {
-        self.rule_id == other.rule_id
-            && self.selector_calls == other.selector_calls
-            && self.bare_calls == other.bare_calls
-    }
 }
 
 impl InsecureConfigRule {

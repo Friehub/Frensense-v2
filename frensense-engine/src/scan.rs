@@ -21,6 +21,9 @@ use crate::ir::function::FunctionIR;
 #[cfg(test)]
 use frensense_lang::spec::{Export, Import, ModuleItem};
 
+mod locate;
+use locate::*;
+
 mod prepared;
 use crate::telemetry::{
     CapHit, FileTiming, FunctionTiming, InputAccounting, PhaseTiming, ScanTelemetry,
@@ -890,11 +893,6 @@ pub struct LocatedChecker {
     /// 1-based last line of the finding's span (>= `line`). Multi-line
     /// spans (allowlist definitions) report their full extent.
     pub end_line: u32,
-}
-
-/// 1-based line of byte `offset` in `source` (clamped to its end).
-fn line_at(source: &str, offset: usize) -> u32 {
-    source[..offset.min(source.len())].matches('\n').count() as u32 + 1
 }
 
 /// Resolve sink findings to file/line/column.

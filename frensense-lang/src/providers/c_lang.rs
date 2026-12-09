@@ -7,6 +7,9 @@
 
 use tree_sitter::Node;
 
+mod declarators;
+use declarators::*;
+
 use crate::spec::{
     node_text, Export, Import, ItemKind, LanguageSpec, ModuleItem, NodeRole, PackageCategory,
     TaintOrigin, Visibility,
@@ -507,15 +510,5 @@ fn c_declarator_name(node: Option<Node<'_>>, source: &str) -> Option<String> {
             c_declarator_name(node.child_by_field_name("declarator"), source)
         }
         _ => None,
-    }
-}
-
-fn c_is_function_declarator(node: Node<'_>) -> bool {
-    match node.kind() {
-        "function_declarator" => true,
-        "pointer_declarator" | "init_declarator" | "parenthesized_declarator" => node
-            .child_by_field_name("declarator")
-            .is_some_and(c_is_function_declarator),
-        _ => false,
     }
 }
