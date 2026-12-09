@@ -24,7 +24,7 @@ A `.frc` file is a versioned, checksummed archive of two things:
 A bundle is data, not code. It cannot run anything. It can change what the
 engine reports, in both directions (see "Check that a bundle helps").
 
-Current `.frc` envelope version: **12** (`BUNDLE_VERSION`). The reader checks
+Current `.frc` envelope version: **13** (`BUNDLE_VERSION`). The reader checks
 this wire-format version before decoding a bundle payload.
 
 ## Use a bundle

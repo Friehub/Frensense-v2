@@ -91,7 +91,7 @@ jobs:
       - name: Run real-repository benchmark
         run: |
           set -o pipefail
-          python3 frensense-bench/real_repos.py --prepare --run --timeout 900 \
+          python3 frensense-bench/suites/real_repos.py --prepare --run --timeout 900 \
             --summary benchmark-repos-public.json | tee benchmark-repos.md
           {
             echo ""
