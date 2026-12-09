@@ -14,6 +14,11 @@
 
 use rustc_hash::FxHashMap;
 
+mod block;
+
+mod quote;
+pub(crate) use quote::*;
+
 /// A unique identifier for a variable or Memory State in the IR.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
@@ -472,19 +477,7 @@ pub struct BasicBlock {
     pub successors: Vec<BlockId>,
 }
 
-impl BasicBlock {
-    /// Creates an empty block with the given id: no phis, no instructions, [`Terminator::None`] and no edges.
-    pub(crate) fn new(id: BlockId) -> Self {
-        Self {
-            id,
-            phis: Vec::new(),
-            instructions: Vec::new(),
-            terminator: Terminator::None,
-            predecessors: Vec::new(),
-            successors: Vec::new(),
-        }
-    }
-}
+impl BasicBlock {}
 
 /// The IR of one function: its parameters, control-flow graph and per-variable metadata.
 ///
@@ -720,19 +713,4 @@ impl FunctionIR {
         }
         None
     }
-}
-
-/// Strips one pair of matching `'`, `"` or `` ` `` quotes from a string
-/// literal's source text, after trimming. Unmatched or lone quotes are left as is.
-pub(crate) fn strip_quotes(lit: &str) -> &str {
-    let lit = lit.trim();
-    let bytes = lit.as_bytes();
-    if let (Some(&first), Some(&last)) = (bytes.first(), bytes.last())
-        && bytes.len() >= 2
-        && matches!(first, b'\'' | b'"' | b'`')
-        && first == last
-    {
-        return &lit[1..bytes.len() - 1];
-    }
-    lit
 }

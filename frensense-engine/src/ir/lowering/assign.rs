@@ -70,7 +70,7 @@ impl<'a> LoweringContext<'a> {
     /// whose result unpacks, a `divmod(a, b)` - so any element may carry the
     /// taint. A right side that *is* a literal tuple binds element by element
     /// instead (see [`Self::tuple_elements`]).
-    pub(super) fn bind_each_target(&mut self, list: Node, rhs: Operand) {
+    pub(super) fn bind_each_target(&mut self, list: Node, rhs: &Operand) {
         let mut cursor = list.walk();
         let targets: Vec<Node> = list.named_children(&mut cursor).collect();
         for target in targets {
@@ -259,7 +259,7 @@ impl<'a> LoweringContext<'a> {
         // dropped the binding, so every Go `v, err :=` and Python tuple
         // unpack lost its value flow.
         if compound.is_none() && self.is_multi_target(left_node) {
-            self.bind_each_target(left_node, rhs_op.clone());
+            self.bind_each_target(left_node, &rhs_op);
             return Some(rhs_op);
         }
         let lval = self.visit_lvalue(left_node);

@@ -48,6 +48,9 @@ mod param_bindings;
 use std::borrow::Cow;
 use tree_sitter::Node;
 
+mod text;
+pub use text::*;
+
 // ── Supporting types ─────────────────────────────────────────────────────────
 
 /// What role does a tree-sitter node play in the language?
@@ -1226,22 +1229,5 @@ pub trait LanguageSpec: Send + Sync + 'static {
     }
 }
 
-// ── Helper: extract the last segment of a dotted call ────────────────────────
-
-/// `"fmt.Sprintf"` → `"Sprintf"`, `"exec"` → `"exec"`.
-#[inline]
-pub fn call_last_segment(call: &str) -> &str {
-    call.rsplit('.').next().unwrap_or(call)
-}
-
-// ── Helper: node text ─────────────────────────────────────────────────────────
-
-/// Extract the UTF-8 text for a node from the source slice.
-#[inline]
-pub fn node_text<'s>(node: Node<'_>, source: &'s str) -> &'s str {
-    source.get(node.start_byte()..node.end_byte()).unwrap_or("")
-}
-
 // ── Helper: tree walk ─────────────────────────────────────────────────────────
-
 pub(crate) use self::param_bindings::*;

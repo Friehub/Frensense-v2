@@ -104,18 +104,6 @@ const ENTRY_ONLY_PARAMS: &[(&str, &[&str], &str)] = &[
     ("cpp", &["argc", "argv"], "main"),
 ];
 
-/// The entry-only names this function must NOT treat as sources (empty for
-/// the entry point itself and for languages with no such rule).
-fn entry_only_names_withheld_for(ir: &FunctionIR) -> &'static [&'static str] {
-    for (lang, names, entry) in ENTRY_ONLY_PARAMS {
-        if ir.language == *lang {
-            let base = ir.name.rsplit("::").next().unwrap_or(&ir.name);
-            return if base == *entry { &[] } else { names };
-        }
-    }
-    &[]
-}
-
 /// True if the node is a definition whose instruction is a configured source.
 pub(crate) fn is_source(
     ir: &FunctionIR,
@@ -340,6 +328,9 @@ pub(crate) fn is_sanitizer_use(ir: &FunctionIR, config: &TaintConfig, key: &Node
 
 use crate::analysis::taint::role::SinkRole;
 use frensense_lang::severity::SanitizerKind;
+
+mod names;
+use names::*;
 
 /// String-rewrite methods whose first argument is the subsequence removed.
 ///
