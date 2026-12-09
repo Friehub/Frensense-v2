@@ -95,7 +95,7 @@ impl<'a> LoweringContext<'a> {
                 }
                 // `body, err := f(x)`: bind the tuple result to each target.
                 let rhs_op = self.visit_node(value_node).unwrap_or(Operand::Unknown);
-                self.bind_each_target(list, rhs_op);
+                self.bind_each_target(list, &rhs_op);
                 None
             }
             (Some(pattern), Some(value_node)) if self.is_destructuring_pattern(pattern.kind()) => {

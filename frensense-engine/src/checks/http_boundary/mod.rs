@@ -78,7 +78,12 @@ enum Piece {
 }
 
 /// One client call that names a local path, with where it sits.
+///
+/// `#[non_exhaustive]`: spans and columns were added to this record once
+/// already, and callers outside the crate must not be forced to rewrite a
+/// struct literal when the next locator field arrives.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct HttpRequest {
     /// HTTP method the call implies, `ANY` when it names none.
     pub method: String,
