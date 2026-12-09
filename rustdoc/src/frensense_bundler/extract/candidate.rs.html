@@ -425,27 +425,30 @@
 <a href=#425 id=425 data-nosnippet>425</a>            <span class="string">"language_route_pattern"</span>.into(),
 <a href=#426 id=426 data-nosnippet>426</a>            <span class="macro">format!</span>(<span class="string">"{language}:{pattern}"</span>),
 <a href=#427 id=427 data-nosnippet>427</a>        ),
-<a href=#428 id=428 data-nosnippet>428</a>        <span class="comment">// Phase 6.5 structural vocabularies: pack-only whole-table
-<a href=#429 id=429 data-nosnippet>429</a>        // entries, keyed by their contents like the other table-shaped
-<a href=#430 id=430 data-nosnippet>430</a>        // facts.
-<a href=#431 id=431 data-nosnippet>431</a>        </span>LearnedFactEntry::StackAllocators { values } =&gt; {
-<a href=#432 id=432 data-nosnippet>432</a>            (<span class="string">"stack_allocators"</span>.into(), values.join(<span class="string">","</span>))
-<a href=#433 id=433 data-nosnippet>433</a>        }
-<a href=#434 id=434 data-nosnippet>434</a>        LearnedFactEntry::CollectionConstructors { values } =&gt; {
-<a href=#435 id=435 data-nosnippet>435</a>            (<span class="string">"collection_constructors"</span>.into(), values.join(<span class="string">","</span>))
+<a href=#428 id=428 data-nosnippet>428</a>        LearnedFactEntry::LanguageHttpClient { language, call } =&gt; {
+<a href=#429 id=429 data-nosnippet>429</a>            (<span class="string">"language_http_client"</span>.into(), <span class="macro">format!</span>(<span class="string">"{language}:{call}"</span>))
+<a href=#430 id=430 data-nosnippet>430</a>        }
+<a href=#431 id=431 data-nosnippet>431</a>        <span class="comment">// Phase 6.5 structural vocabularies: pack-only whole-table
+<a href=#432 id=432 data-nosnippet>432</a>        // entries, keyed by their contents like the other table-shaped
+<a href=#433 id=433 data-nosnippet>433</a>        // facts.
+<a href=#434 id=434 data-nosnippet>434</a>        </span>LearnedFactEntry::StackAllocators { values } =&gt; {
+<a href=#435 id=435 data-nosnippet>435</a>            (<span class="string">"stack_allocators"</span>.into(), values.join(<span class="string">","</span>))
 <a href=#436 id=436 data-nosnippet>436</a>        }
-<a href=#437 id=437 data-nosnippet>437</a>        LearnedFactEntry::SchemaDescribeMethods { values } =&gt; {
-<a href=#438 id=438 data-nosnippet>438</a>            (<span class="string">"schema_describe_methods"</span>.into(), values.join(<span class="string">","</span>))
+<a href=#437 id=437 data-nosnippet>437</a>        LearnedFactEntry::CollectionConstructors { values } =&gt; {
+<a href=#438 id=438 data-nosnippet>438</a>            (<span class="string">"collection_constructors"</span>.into(), values.join(<span class="string">","</span>))
 <a href=#439 id=439 data-nosnippet>439</a>        }
-<a href=#440 id=440 data-nosnippet>440</a>        LearnedFactEntry::NullTokens { values } =&gt; (<span class="string">"null_tokens"</span>.into(), values.join(<span class="string">","</span>)),
-<a href=#441 id=441 data-nosnippet>441</a>        LearnedFactEntry::SessionAccessors { values } =&gt; {
-<a href=#442 id=442 data-nosnippet>442</a>            (<span class="string">"session_accessors"</span>.into(), values.join(<span class="string">","</span>))
-<a href=#443 id=443 data-nosnippet>443</a>        }
-<a href=#444 id=444 data-nosnippet>444</a>        LearnedFactEntry::ReceiverParams { values } =&gt; (<span class="string">"receiver_params"</span>.into(), values.join(<span class="string">","</span>)),
-<a href=#445 id=445 data-nosnippet>445</a>        LearnedFactEntry::LanguageAmbiguousVerbs { language, values } =&gt; (
-<a href=#446 id=446 data-nosnippet>446</a>            <span class="string">"language_ambiguous_verbs"</span>.into(),
-<a href=#447 id=447 data-nosnippet>447</a>            <span class="macro">format!</span>(<span class="string">"{language}:{}"</span>, values.join(<span class="string">","</span>)),
-<a href=#448 id=448 data-nosnippet>448</a>        ),
-<a href=#449 id=449 data-nosnippet>449</a>    }
-<a href=#450 id=450 data-nosnippet>450</a>}
+<a href=#440 id=440 data-nosnippet>440</a>        LearnedFactEntry::SchemaDescribeMethods { values } =&gt; {
+<a href=#441 id=441 data-nosnippet>441</a>            (<span class="string">"schema_describe_methods"</span>.into(), values.join(<span class="string">","</span>))
+<a href=#442 id=442 data-nosnippet>442</a>        }
+<a href=#443 id=443 data-nosnippet>443</a>        LearnedFactEntry::NullTokens { values } =&gt; (<span class="string">"null_tokens"</span>.into(), values.join(<span class="string">","</span>)),
+<a href=#444 id=444 data-nosnippet>444</a>        LearnedFactEntry::SessionAccessors { values } =&gt; {
+<a href=#445 id=445 data-nosnippet>445</a>            (<span class="string">"session_accessors"</span>.into(), values.join(<span class="string">","</span>))
+<a href=#446 id=446 data-nosnippet>446</a>        }
+<a href=#447 id=447 data-nosnippet>447</a>        LearnedFactEntry::ReceiverParams { values } =&gt; (<span class="string">"receiver_params"</span>.into(), values.join(<span class="string">","</span>)),
+<a href=#448 id=448 data-nosnippet>448</a>        LearnedFactEntry::LanguageAmbiguousVerbs { language, values } =&gt; (
+<a href=#449 id=449 data-nosnippet>449</a>            <span class="string">"language_ambiguous_verbs"</span>.into(),
+<a href=#450 id=450 data-nosnippet>450</a>            <span class="macro">format!</span>(<span class="string">"{language}:{}"</span>, values.join(<span class="string">","</span>)),
+<a href=#451 id=451 data-nosnippet>451</a>        ),
+<a href=#452 id=452 data-nosnippet>452</a>    }
+<a href=#453 id=453 data-nosnippet>453</a>}
 </code></pre></div></section></main></body></html>

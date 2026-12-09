@@ -1,0 +1,47 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="The cross-runtime route join."><title>frensense_engine::checks::http_boundary - Rust</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../../static.files/rustdoc-203241e4.css"><meta name="rustdoc-vars" data-root-path="../../../" data-static-root-path="../../../static.files/" data-current-crate="frensense_engine" data-themes="" data-resource-suffix="" data-rustdoc-version="1.100.1 (20ddd0171 2026-11-25)" data-channel="1.100.1" data-search-js="search-b167f383.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../../static.files/storage-41dd4d93.js"></script><script defer src="../sidebar-items.js"></script><script defer src="../../../static.files/main-1814ead3.js"></script><noscript><link rel="stylesheet" href="../../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../../static.files/favicon-044be391.svg"></head><body class="rustdoc mod"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">Module http_boundary</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../../../frensense_engine/index.html">frensense_<wbr>engine</a><span class="version">0.16.0</span></h2></div><div class="sidebar-elems"><section id="rustdoc-toc"><h2 class="location"><a href="#">Module http_<wbr>boundary</a></h2><h3><a href="#structs">Module Items</a></h3><ul class="block"><li><a href="#structs" title="Structs">Structs</a></li><li><a href="#functions" title="Functions">Functions</a></li></ul></section><div id="rustdoc-modnav"><h2><a href="../index.html">In frensense_<wbr>engine::<wbr>checks</a></h2></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><div class="rustdoc-breadcrumbs"><a href="../../index.html">frensense_engine</a>::<wbr><a href="../index.html">checks</a></div><h1>Module <span>http_<wbr>boundary</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../../../src/frensense_engine/checks/http_boundary/mod.rs.html#5-322">Source</a> </span></div><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>The cross-runtime route join.</p>
+<p>Taint analysis treats each language on its own. Nothing relates the URL a
+client builds (<code>fetch("/api/users/" + id)</code> in a browser bundle) to the
+route a server serves (<code>@app.route("/api/users/&lt;int:id&gt;")</code> in the Python
+service that answers it) - yet that contract is the boundary the two
+runtimes share, and it is where a whole class of operational failures
+lives: a client calling a path the server renamed, a method the route does
+not allow, a segment the router never declares.</p>
+<p>The join runs in two phases, because one program is never the whole
+project: the CLI splits a tree into per-language groups and scans each
+separately, so a PCI in one group would never see the React component in
+another. Lowering therefore <em>collects</em> into <a href="struct.Evidence.html" title="struct frensense_engine::checks::http_boundary::Evidence"><code>Evidence</code></a> - the routes a
+group serves and the requests it makes - and <a href="fn.join.html" title="fn frensense_engine::checks::http_boundary::join"><code>join</code></a> runs once over the
+merged evidence of every group. A single-program caller (<code>scan</code>, the
+probes, MCP/LSP) uses the same pair directly.</p>
+<p>The two tables it builds are:</p>
+<ul>
+<li><strong>server</strong>: every handler IR’s <code>route_paths</code> - the method and pattern
+recorded at lowering from the registration call (Express, Fastify,
+NestJS, Flask, FastAPI, gin, echo, chi, fiber, net/http) or from the
+route file’s own path (Next.js);</li>
+<li><strong>client</strong>: calls whose callee is in <code>FactTable::http_clients</code> with a
+path expression (<code>fetch("/api/users")</code>, <code>axios.get("/api/users/" + id)</code>,
+<code>requests.post(f"/api/users/{id}")</code>, <code>http.Get("/api/users")</code>), plus
+calls that hand the path to a client as an options field
+(<code>client.post({ url: "/api/users" })</code>, the shape every generated OpenAPI
+SDK uses) whether or not the callee is in the vocabulary - the explicit
+<code>url</code>/<code>uri</code> key is itself the evidence.</li>
+</ul>
+<p>A path expression is resolved through the value’s defining instructions, so
+a concatenated or interpolated path is joined as a <em>pattern</em>: each
+interpolated part becomes a wildcard segment. <code>\</code>/api/users/${id}`<code>is therefore the same request as</code>/api/users/1<code>for a</code>:id` route - the client
+built a URL, not a constant, but the segments it fixed are still the
+contract.</p>
+<p>A call matches a route when their segment counts agree, every literal
+segment equals the route’s segment, the route’s dynamic segments accept
+anything, and the methods agree (a <code>route</code>-style registration accepts
+every method). A route registered at a router root names none of its own
+prefix, so it is also offered once per mount prefix the project declares
+(<a href="struct.Evidence.html#structfield.mounts" title="field frensense_engine::checks::http_boundary::Evidence::mounts"><code>Evidence::mounts</code></a>) - and any route matches a request it is a tail of,
+for the mounts no file of the project spells out. The rule is <code>Hygiene</code>
+tier and silent when nothing serves requests at all: a frontend-only scan
+has nothing to join against, and claiming otherwise would report every
+request in it.</p>
+</div></details><h2 id="structs" class="section-header">Structs<a href="#structs" class="anchor">§</a></h2><dl class="item-table"><dt><a class="struct" href="struct.Evidence.html" title="struct frensense_engine::checks::http_boundary::Evidence">Evidence</a></dt><dd>What one program contributes to the join: what it serves, what it asks
+for. Merged across programs before <a href="fn.join.html" title="fn frensense_engine::checks::http_boundary::join"><code>join</code></a> runs.</dd><dt><a class="struct" href="struct.HttpRequest.html" title="struct frensense_engine::checks::http_boundary::HttpRequest">Http<wbr>Request</a></dt><dd>One client call that names a local path, with where it sits.</dd></dl><h2 id="functions" class="section-header">Functions<a href="#functions" class="anchor">§</a></h2><dl class="item-table"><dt><a class="fn" href="fn.collect.html" title="fn frensense_engine::checks::http_boundary::collect">collect</a></dt><dd>Collect one program’s contribution: the routes its handlers serve and the
+local paths its client calls name.</dd><dt><a class="fn" href="fn.join.html" title="fn frensense_engine::checks::http_boundary::join">join</a></dt><dd>Join merged evidence: which requests reach no served route?</dd></dl></section></div></main></body></html>

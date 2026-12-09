@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"mod":["memory_summary","policy"],"struct":["CheckerFinding"]};
+window.SIDEBAR_ITEMS = {"mod":["http_boundary","memory_summary","policy"],"struct":["CheckerFinding"]};

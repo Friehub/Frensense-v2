@@ -1435,7 +1435,7 @@ A `.frc` file is a versioned, checksummed archive of two things:
 A bundle is data, not code. It cannot run anything. It can change what the
 engine reports, in both directions (see "Check that a bundle helps").
 
-Current `.frc` envelope version: **12** (`BUNDLE_VERSION`). The reader checks
+Current `.frc` envelope version: **13** (`BUNDLE_VERSION`). The reader checks
 this wire-format version before decoding a bundle payload.
 
 ## Use a bundle
@@ -2596,7 +2596,135 @@ Checkers are queries over the program graph. The current set:
 | Use-after-free / double-free | Dangling use or repeated deallocation, including through wrapper functions (interprocedural allocation summaries). |
 | Out-of-bounds | Indexed accesses that escape every bounding guard, judged against the value lattice. |
 | Policy | Program-level rules: required calls (e.g. an authorization helper) and forbidden calls, at function or module scope. |
+| Cross-runtime route join | Client requests that no served route answers: a URL a browser builds and a path a service registers disagree. |
 | Learned checks | Facts learned from the corpus: sources, sinks, sanitisers, policies, merged from `.frc` bundles. |
+
+## Cross-runtime route join
+
+Every other checker reads one program at a time. The HTTP contract is the one
+boundary two runtimes share - a browser bundle builds a URL, a service answers
+it - and nothing else relates the two, so a route renamed on one side leaves a
+dead endpoint on the other with no compile error and no failing test.
+
+The rule is `http_boundary_unmatched_route` (`check.http-boundary-unmatched-route`
+in the JSON report), `Hygiene` tier, warning severity. It runs in two phases,
+because one program is never the whole project: the CLI scans a tree in
+per-language groups, so lowering *collects* evidence per group - the routes that
+group serves, the mounts it declares, the requests it makes - and the join runs
+once over the merged evidence of every group.
+
+```text
+GET /api/v1/items/{id}  (client, TypeScript)   <-->   @router.get("/{id}")  (server, Python)
+```
+
+**Server side.** Each handler's registration is recorded as
+`"METHOD /pattern"`: `@app.get`, `@router.post`, Express and Fastify methods,
+NestJS decorators, Next.js route files (`app/api/users/[id]/route.ts` serves
+`/api/users/:id`), gin, echo, chi, fiber and net/http. Static routes count too;
+the check needs the served set, not only the parameterized part of it.
+
+**Client side.** A call whose callee is in the language's HTTP-client
+vocabulary (`fetch`, `axios.get`, `ky`, `got`, `requests.get`, `httpx.post`,
+`urllib.request.urlopen`, `http.Get`, `resty.Get`, `reqwest::get`, ...) names a
+request when its path is a same-origin absolute path. Two shapes are joined:
+
+* **a path expression** - `fetch("/api/users")`, `axios.get("/api/users/" + id)`,
+  ``fetch(`/api/users/${id}`)``. The value is resolved through the
+  intermediate representation, so a concatenated or interpolated path is
+  joined as a *pattern*: fixed text stays literal, every interpolated part is a
+  wildcard segment. `` `/api/users/${id}` `` and `/api/users/7` are the same
+  request for a `:id` route.
+* **an options object** - `client.post({ url: "/api/users", responseType: "json" })`,
+  the shape every generated OpenAPI SDK uses (hey-api, openapi-typescript-codegen,
+  orval, axios config). Here the callee is usually not in the vocabulary at all:
+  the explicit `url`/`uri` key with a local absolute path is the evidence.
+  `path` is deliberately not read, because client-side routers take `{ path }`
+  too and navigation is not a request.
+
+A call matches a route when the segment counts agree, every literal segment
+equals the route's, the route's dynamic segments (`:id`, `<int:id>`, `{id}`,
+`[id]`, `[...slug]`) accept anything, and the methods agree - `route`-style
+registrations accept every method, `@app.get(...)` only GET.
+
+**Mount prefixes.** A router is rarely registered where it is mounted:
+`@router.get("/{id}")` on an `APIRouter(prefix="/items")`, that router included
+in an `api_router`, which is included under `settings.API_V1_STR`. The prefix is
+not part of the registration, and it may sit in another file of the project, so
+the join would see a route that names nothing and a request that carries its
+full path.
+
+Two rules recover the contract, and both stay bounded by what the project
+writes:
+
+* a request also matches a route pattern when the pattern is a *tail* of it,
+  for patterns carrying at least one literal segment;
+* a route pattern with **no** literal segment of its own (a router root: `/`,
+  `/{id}`) is also offered once per mount prefix the project declares
+  (`prefix="/items"`, `url_prefix=`, `app.use("/api", r)`, `r.Group("/v1")`),
+  after which the tail rule applies.
+
+Neither rule guesses a prefix: a request has to carry the literal the project
+itself declares. A path that appears nowhere in the server is still reported.
+
+**Silence is part of the contract.** The join runs only when the scanned
+project serves something: a frontend-only tree has nothing to join against, and
+reporting every request in it would be noise, not a finding.
+
+## Object-level authorization
+
+A value-flow walk cannot see broken object-level authorization: no dangerous
+sink is called and no untrusted value reaches one. The check asks the other
+question - *may this principal act on this object?* - for every object finder
+the vocabulary knows (`findOne`, `get_object_or_404`, `First`, `find_by_id`)
+whose **lookup key is request-derived**:
+
+* **scoped** - the query binds an owner field to a principal
+  (`findOne({ _id: id, userId: req.user.id })`);
+* **guard** - a dominating branch compares the loaded record's owner with a
+  principal and has a reject path. A guard that compares the owner against
+  *another request value* is reported as contradicted: the caller controls
+  both sides.
+
+Only explicit arguments are lookup keys. The receiver is the table, collection
+or query handle the finder runs on, so `handlers.Last()` (a slice accessor) and
+`items.iter().find(p)` (an iterator search) are not object loads - matching
+them by method name alone reported every Go slice helper and Rust iterator as
+an unscoped lookup.
+
+## Request objects
+
+A request parameter is a source **as a whole**, not just its named members:
+that is what keeps a value middleware parks on it (`req.customPayload =
+req.body.data`) flowing into the next handler, which no member list can name in
+advance. The framework also hangs its own objects off the same request, though,
+and those are not the caller's:
+
+```js
+// Express, for every request:
+Object.setPrototypeOf(req, req.app.request)   // req.app is the application
+```
+
+The vocabulary lists those member paths as *benign members*
+(`req.app`, `req.next`, `req.route`, `res.app`, ...). A read that lands on one
+stops carrying the request's taint, while a store into the request from a named
+input member still does. A request object whose framework members are missing
+from that list is the remaining false-positive surface for this class.
+
+## Known precision limits
+
+Reported findings are review-level claims about code shape. Three shapes
+currently cost precision on real repositories:
+
+* **Framework-internal sink wrappers.** A library that implements the sink
+  itself - gin's static handler reading `c.Param("filepath")` and calling
+  `fs.Open`, its `ExecuteTemplate` wrapper - is reported like application code,
+  because the wrapper's data flow is real. Scanning a framework is not scanning
+  an app. When the wrapper and the call site are both modelled the same flow
+  can be reported at both.
+* **Mount prefixes.** A router's prefix may live in another file, or be
+  computed at runtime (`prefix=settings.API_V1_STR`). The join uses the
+  prefixes the project writes as literals and falls back to tail matching;
+  see [Cross-runtime route join](#cross-runtime-route-join).
 
 ## Learned facts
 
@@ -2735,6 +2863,52 @@ real scanners.
   with the most cases are where sink/source coverage work pays off
   most.
 
+## Real repositories
+
+Corpus benchmarks measure what the engine was taught. The real-repository
+suite measures what it does to code nobody wrote for it: pinned commits of
+open-source projects, scanned through the release CLI exactly as a user would
+run it. Each entry pins a commit, so a run is reproducible
+(`python3 frensense-bench/run.py --suite real-repos --prepare --run`).
+
+| project | language | files | wall | peak RSS | findings |
+|---|---|---|---|---|---|
+| flask | python | 24 | 0.4 s | 27 MB | 1 |
+| express | javascript | 6 | 0.2 s | 21 MB | 0 |
+| zlib | c | 69 | 3 s | 98 MB | 0 |
+| axum | rust | 307 | 5 s | 99 MB | 3 |
+| gin | go | 92 | 2.6 s | 69 MB | 3 |
+
+Every finding is triaged against the source before it counts as a defect, and
+the rule that produced it is either fixed or documented under
+[Known precision limits](/architecture/checkers#known-precision-limits). The
+first run of this suite is what turned three engine defects into reproducers:
+an allocation inside a short circuit (`if (fd == -1 || (path = malloc(..)) == 0) return;`) was lowered as if it always ran, so zlib's `gzdopen` and
+`log_recover` read as leaks; a `realloc` failure path read as a double free;
+and the authorization check treated a method's receiver as its lookup key, so
+a Go slice accessor and a Rust iterator search read as unscoped object loads.
+
+### Knowledge or mechanism?
+
+Every false positive is one of two things, and the difference decides where the
+fix goes. **A knowledge gap** is a fact the vocabulary states wrongly or not at
+all: the engine was right about the shape and wrong about the language. **A
+mechanism gap** is a fact no data could express, because the analysis has no
+place to put it.
+
+| finding | class | where the fix went |
+|---|---|---|
+| zlib: `argv` to `fopen`/`strcpy` (9) | knowledge | pack + C spec: `argv` is the invocation, not remote input |
+| gin: `Render`/`redirectRequest` to `Redirect` (3) | knowledge | Go slots: `http.Redirect` arms its URL (2), not the writer (0) |
+| gin: `Render` to `ExecuteTemplate` (1) | knowledge | Go slots: the template name is slot 1 |
+| express: `setPrototypeOf(req, req.app.request)` (2) | mechanism | new `HintKind::BenignMember` fact: a read of framework plumbing stops carrying the caller's data |
+| gin: `c.Param` to `Open` (2) | neither | the library implements the sink; see the precision limits |
+| zlib: allocation inside `\|\|` (3) | mechanism | short-circuit operands lower to branches |
+| gin/axum: receiver-as-key authorisation (2) | mechanism | lookup keys come from arguments only |
+
+Run the suite with `--only <name>` to re-measure one project after a change:
+`python3 frensense-bench/run.py --suite real-repos --run --only zlib`.
+
 ---
 
 ---
@@ -2773,6 +2947,55 @@ independently:
 Sections below `0.8.0` predate that split and are the combined release
 narrative of the tagged binaries. `frensense-devtools` is an unpublished
 harness and keeps no changelog.
+
+## \[0.9.5]
+
+### Added
+
+* **A finished scan says what it could not conclude.** The text report now
+  ends with two lists, printed by every complete scan whether or not it
+  decided every site. `Undecided Sinks` names the sink sites whose walk
+  reached no verdict, with file and line, instead of only counting them in a
+  caveat. `Knowledge Gaps` names the calls the engine has no fact for (the
+  walk flowed through them, assuming the result carries its arguments), then
+  the bundle download page, since a `.frc` rule bundle is what teaches a
+  missing fact. Sites print relative to the scan target, so the reader does
+  not re-read the checkout prefix on every row. Both lists are capped at
+  `frensense-engine::telemetry::REPORT_SAMPLE` (8), the same bound the funnel
+  uses for its busiest unmatched callees, and `--explain` prints every
+  entry of both; the callee data is `ScanResult::knowledge_gaps`
+  (`frensense-engine` 0.16.0).
+
+### Fixed
+
+Three false negatives reported with exact reproducers are closed
+(`frensense-engine` 0.16.0, `frensense-lang` 0.10.1).
+
+* **A tuple assignment binds each name to its own element.** `a, b = q, "x"`
+  gave both names the last element, so a query built from `a` went unreported
+  (#196). A returned tuple (`return q, "x"`) now carries the taint of every
+  element to the caller that unpacks it.
+
+* **A comprehension evaluates its element.** `["SELECT " + q for _ in
+  range(2)]` lowered no element expression at all, so `qs[0]` was clean
+  (#197, Python case; the JavaScript `.map` form is still open).
+
+* **Not fixed, recorded:** lowering `try`/`except` as a branch instead of
+  straight-line code (#195) fixes the reported shape but loses the
+  cross-function flow into a body's parameters, so it stays open.
+
+* **A finding names the slot it reached.** The flow summary formatted the raw
+  slot number, and a method call's receiver is stored as `usize::MAX`, so a
+  report read `flows to `Open` (argument 18446744073709551615)`. The slot now
+  goes through the one label the other surfaces already use: `(receiver)` or
+  `(arg 3)`. The JSON `arg_slot` is unchanged, and `arg` beside it is the
+  label.
+
+On the CVE corpus the release reports 157 findings over 152 cases (was 160):
+two `check.authz-object-access` findings on non-query comprehension lines
+(`[p.id for p in posts]`) were false positives, and one `taint.path-traversal`
+reached a method receiver (the slot this release no longer prints as a
+number). The five real-repository scans are unchanged (7 findings).
 
 ## \[0.9.4]
 
@@ -4423,6 +4646,21 @@ description: A plain-language summary of what each Frensense version added.
 # What's New in Frensense
 
 A quick look at what changed in each release, written for everyone (no compiler knowledge required).
+
+***
+
+## 0.9.5 - A Scan That Says What It Could Not Decide
+
+**A finished scan now names the places it could not judge, and three reported misses are fixed.**
+
+A scan used to end with a count of the places it reached no verdict on, and with nothing about the calls it had no knowledge of. Both are now listed, one line each, with the file and the line. Three flows that were reported missing now appear: a name bound from a tuple, a value built inside a list comprehension, and the label a finding uses for a method's receiver.
+
+* **A scan says what it could not decide.** `Undecided Sinks` names the sink sites whose walk reached no verdict, so a result no longer hides them behind a number in a caveat. `Knowledge Gaps` names the calls the engine has no fact for, and links to the bundle page, since a rule bundle is what teaches a missing fact. Both lists print at most 8 entries, and `--explain` prints all of them.
+* **A tuple assignment binds each name to its own element.** `a, b = q, "x"` gave both names the last element, so a query built from `a` was not reported. A returned tuple now carries the taint of every element to the caller that unpacks it.
+* **A comprehension evaluates its element.** `["SELECT " + q for _ in range(2)]` lowered no element expression at all, so the value taken from the list was clean. The Python form is fixed; the JavaScript `.map` form is still open.
+* **A finding no longer prints a huge slot number.** A method's receiver is stored as a special value internally, and the report printed it in full. It now reads `(receiver)`, or `(arg 3)` for an ordinary argument. The JSON `arg_slot` field is unchanged.
+
+On the CVE corpus the release reports 157 findings over 152 cases (was 160): two authorization-object findings on list comprehensions were false positives, and one path-traversal finding reached a method receiver.
 
 ***
 

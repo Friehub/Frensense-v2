@@ -153,12 +153,12 @@
 <a href=#153 id=153 data-nosnippet>153</a>    <span class="doccomment">/// Returns true if calling `name` returns a freshly allocated object.
 <a href=#154 id=154 data-nosnippet>154</a>    /// Vocabulary-driven: the registry was seeded from the default pack
 <a href=#155 id=155 data-nosnippet>155</a>    /// through `FactTable::memory_functions`.
-<a href=#156 id=156 data-nosnippet>156</a>    </span><span class="kw">pub fn </span>returns_fresh(<span class="kw-2">&amp;</span><span class="self">self</span>, name: <span class="kw-2">&amp;</span>str) -&gt; bool {
+<a href=#156 id=156 data-nosnippet>156</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>returns_fresh(<span class="kw-2">&amp;</span><span class="self">self</span>, name: <span class="kw-2">&amp;</span>str) -&gt; bool {
 <a href=#157 id=157 data-nosnippet>157</a>        <span class="self">self</span>.get(name).is_some_and(|s| s.returns_fresh)
 <a href=#158 id=158 data-nosnippet>158</a>    }
 <a href=#159 id=159 data-nosnippet>159</a>
 <a href=#160 id=160 data-nosnippet>160</a>    <span class="doccomment">/// Returns the capacity specification for a fresh allocation returned by `name`.
-<a href=#161 id=161 data-nosnippet>161</a>    </span><span class="kw">pub fn </span>return_capacity(<span class="kw-2">&amp;</span><span class="self">self</span>, name: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>CapacitySpec&gt; {
+<a href=#161 id=161 data-nosnippet>161</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>return_capacity(<span class="kw-2">&amp;</span><span class="self">self</span>, name: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>CapacitySpec&gt; {
 <a href=#162 id=162 data-nosnippet>162</a>        <span class="self">self</span>.get(name).and_then(|s| {
 <a href=#163 id=163 data-nosnippet>163</a>            <span class="kw">if </span>s.returns_fresh {
 <a href=#164 id=164 data-nosnippet>164</a>                <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>s.return_capacity)
@@ -169,7 +169,7 @@
 <a href=#169 id=169 data-nosnippet>169</a>    }
 <a href=#170 id=170 data-nosnippet>170</a>
 <a href=#171 id=171 data-nosnippet>171</a>    <span class="doccomment">/// Returns the indices of parameters consumed (deallocated) by `name`.
-<a href=#172 id=172 data-nosnippet>172</a>    </span><span class="kw">pub fn </span>consumes_params(<span class="kw-2">&amp;</span><span class="self">self</span>, name: <span class="kw-2">&amp;</span>str) -&gt; Vec&lt;usize&gt; {
+<a href=#172 id=172 data-nosnippet>172</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>consumes_params(<span class="kw-2">&amp;</span><span class="self">self</span>, name: <span class="kw-2">&amp;</span>str) -&gt; Vec&lt;usize&gt; {
 <a href=#173 id=173 data-nosnippet>173</a>        <span class="self">self</span>.get(name)
 <a href=#174 id=174 data-nosnippet>174</a>            .map(|s| s.consumes_params.clone())
 <a href=#175 id=175 data-nosnippet>175</a>            .unwrap_or_default()

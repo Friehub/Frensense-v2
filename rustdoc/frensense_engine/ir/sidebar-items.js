@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"constant":["JSX_PROPS_BASE_KIND","TEMPLATE_SINK_CALL"],"mod":["function","lowering","ssa"]};
+window.SIDEBAR_ITEMS = {"constant":["JSX_PROPS_BASE_KIND"],"mod":["function","lowering","ssa"]};

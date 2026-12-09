@@ -108,11 +108,11 @@
 <a href=#108 id=108 data-nosnippet>108</a>    /// leaves this at 0; a frontend that discovers input sets it. A file whose
 <a href=#109 id=109 data-nosnippet>109</a>    /// extension has no language spec is counted in `failed` instead.
 <a href=#110 id=110 data-nosnippet>110</a>    </span><span class="kw">pub </span>unsupported: usize,
-<a href=#111 id=111 data-nosnippet>111</a>    <span class="doccomment">/// Paths of failed files, capped at [`PARTIAL_SAMPLE`].
+<a href=#111 id=111 data-nosnippet>111</a>    <span class="doccomment">/// Paths of failed files, capped at `PARTIAL_SAMPLE`.
 <a href=#112 id=112 data-nosnippet>112</a>    </span><span class="kw">pub </span>failed_files: Vec&lt;String&gt;,
 <a href=#113 id=113 data-nosnippet>113</a>    <span class="doccomment">/// Files whose parse tree contains errors: partially analyzed.
 <a href=#114 id=114 data-nosnippet>114</a>    </span><span class="kw">pub </span>parse_partial: usize,
-<a href=#115 id=115 data-nosnippet>115</a>    <span class="doccomment">/// Paths of those files, capped at [`PARTIAL_SAMPLE`] so a corpus of
+<a href=#115 id=115 data-nosnippet>115</a>    <span class="doccomment">/// Paths of those files, capped at `PARTIAL_SAMPLE` so a corpus of
 <a href=#116 id=116 data-nosnippet>116</a>    /// broken files cannot bloat the report.
 <a href=#117 id=117 data-nosnippet>117</a>    </span><span class="kw">pub </span>parse_partial_files: Vec&lt;String&gt;,
 <a href=#118 id=118 data-nosnippet>118</a>    <span class="doccomment">/// Functions extracted across every successfully lowered file.
@@ -120,7 +120,7 @@
 <a href=#120 id=120 data-nosnippet>120</a>}
 <a href=#121 id=121 data-nosnippet>121</a>
 <a href=#122 id=122 data-nosnippet>122</a><span class="doccomment">/// How many `parse_partial_files` paths the report keeps per scan.
-<a href=#123 id=123 data-nosnippet>123</a></span><span class="kw">pub const </span>PARTIAL_SAMPLE: usize = <span class="number">25</span>;
+<a href=#123 id=123 data-nosnippet>123</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">const </span>PARTIAL_SAMPLE: usize = <span class="number">25</span>;
 <a href=#124 id=124 data-nosnippet>124</a>
 <a href=#125 id=125 data-nosnippet>125</a><span class="doccomment">/// What the program graph contained when the taint phase started walking.
 <a href=#126 id=126 data-nosnippet>126</a></span><span class="attr">#[cfg_attr(feature = <span class="string">"serialize"</span>, derive(serde::Serialize, serde::Deserialize))]
@@ -197,452 +197,330 @@
 <a href=#197 id=197 data-nosnippet>197</a>/// in `not_a_sink`.
 <a href=#198 id=198 data-nosnippet>198</a></span><span class="kw">const </span>MISSED_CALLEE_TRACKED: usize = <span class="number">32</span>;
 <a href=#199 id=199 data-nosnippet>199</a>
-<a href=#200 id=200 data-nosnippet>200</a><span class="doccomment">/// Unmatched callees [`TaintFunnel::top_unmatched`] reports: the busiest
-<a href=#201 id=201 data-nosnippet>201</a>/// handful, so a wide vocabulary does not print a page of one-call names.
-<a href=#202 id=202 data-nosnippet>202</a></span><span class="kw">const </span>MISSED_CALLEE_SAMPLE: usize = <span class="number">8</span>;
-<a href=#203 id=203 data-nosnippet>203</a>
-<a href=#204 id=204 data-nosnippet>204</a><span class="doccomment">/// Busiest first; the name breaks ties so two reports of the same scan print
-<a href=#205 id=205 data-nosnippet>205</a>/// the same order.
-<a href=#206 id=206 data-nosnippet>206</a></span><span class="kw">fn </span>busiest_first(a: <span class="kw-2">&amp;</span>UnmatchedCallee, b: <span class="kw-2">&amp;</span>UnmatchedCallee) -&gt; std::cmp::Ordering {
-<a href=#207 id=207 data-nosnippet>207</a>    b.calls.cmp(<span class="kw-2">&amp;</span>a.calls).then_with(|| a.callee.cmp(<span class="kw-2">&amp;</span>b.callee))
-<a href=#208 id=208 data-nosnippet>208</a>}
-<a href=#209 id=209 data-nosnippet>209</a>
-<a href=#210 id=210 data-nosnippet>210</a><span class="kw">impl </span>GraphSize {
-<a href=#211 id=211 data-nosnippet>211</a>    <span class="doccomment">/// A measured graph size; the scan builds it, frontends read it.
-<a href=#212 id=212 data-nosnippet>212</a>    </span><span class="attr">#[must_use]
-<a href=#213 id=213 data-nosnippet>213</a>    </span><span class="kw">pub fn </span>new(functions: usize, nodes: usize, edges: usize, cross_edges: usize) -&gt; <span class="self">Self </span>{
-<a href=#214 id=214 data-nosnippet>214</a>        <span class="self">Self </span>{
-<a href=#215 id=215 data-nosnippet>215</a>            functions,
-<a href=#216 id=216 data-nosnippet>216</a>            nodes,
-<a href=#217 id=217 data-nosnippet>217</a>            edges,
-<a href=#218 id=218 data-nosnippet>218</a>            cross_edges,
-<a href=#219 id=219 data-nosnippet>219</a>        }
-<a href=#220 id=220 data-nosnippet>220</a>    }
-<a href=#221 id=221 data-nosnippet>221</a>
-<a href=#222 id=222 data-nosnippet>222</a>    <span class="doccomment">/// Fold another group's size in: every count adds.
-<a href=#223 id=223 data-nosnippet>223</a>    </span><span class="kw">pub fn </span>merge(<span class="kw-2">&amp;mut </span><span class="self">self</span>, other: <span class="kw-2">&amp;</span><span class="self">Self</span>) {
-<a href=#224 id=224 data-nosnippet>224</a>        <span class="self">self</span>.functions += other.functions;
-<a href=#225 id=225 data-nosnippet>225</a>        <span class="self">self</span>.nodes += other.nodes;
-<a href=#226 id=226 data-nosnippet>226</a>        <span class="self">self</span>.edges += other.edges;
-<a href=#227 id=227 data-nosnippet>227</a>        <span class="self">self</span>.cross_edges += other.cross_edges;
-<a href=#228 id=228 data-nosnippet>228</a>    }
-<a href=#229 id=229 data-nosnippet>229</a>}
-<a href=#230 id=230 data-nosnippet>230</a>
-<a href=#231 id=231 data-nosnippet>231</a><span class="kw">impl </span>TaintFunnel {
-<a href=#232 id=232 data-nosnippet>232</a>    <span class="doccomment">/// A funnel whose counters partition `calls_examined`: the skip reasons as
-<a href=#233 id=233 data-nosnippet>233</a>    /// `(local callable, program-local callee, receiver-only verb)`, then the
-<a href=#234 id=234 data-nosnippet>234</a>    /// calls that matched no sink fact and the calls that armed one.
-<a href=#235 id=235 data-nosnippet>235</a>    </span><span class="attr">#[must_use]
-<a href=#236 id=236 data-nosnippet>236</a>    </span><span class="kw">pub fn </span>new(
-<a href=#237 id=237 data-nosnippet>237</a>        calls_examined: usize,
-<a href=#238 id=238 data-nosnippet>238</a>        skipped: (usize, usize, usize),
-<a href=#239 id=239 data-nosnippet>239</a>        not_a_sink: usize,
-<a href=#240 id=240 data-nosnippet>240</a>        sink_calls: usize,
-<a href=#241 id=241 data-nosnippet>241</a>    ) -&gt; <span class="self">Self </span>{
-<a href=#242 id=242 data-nosnippet>242</a>        <span class="kw">let </span>(skipped_local_callable, skipped_program_local, skipped_receiver_only_verb) = skipped;
-<a href=#243 id=243 data-nosnippet>243</a>        <span class="self">Self </span>{
-<a href=#244 id=244 data-nosnippet>244</a>            calls_examined,
-<a href=#245 id=245 data-nosnippet>245</a>            skipped_local_callable,
-<a href=#246 id=246 data-nosnippet>246</a>            skipped_program_local,
-<a href=#247 id=247 data-nosnippet>247</a>            skipped_receiver_only_verb,
-<a href=#248 id=248 data-nosnippet>248</a>            not_a_sink,
-<a href=#249 id=249 data-nosnippet>249</a>            sink_calls,
-<a href=#250 id=250 data-nosnippet>250</a>            unmatched_callees: Vec::new(),
-<a href=#251 id=251 data-nosnippet>251</a>        }
-<a href=#252 id=252 data-nosnippet>252</a>    }
-<a href=#253 id=253 data-nosnippet>253</a>
-<a href=#254 id=254 data-nosnippet>254</a>    <span class="doccomment">/// Record one call site that ran the sink matcher and matched no sink
-<a href=#255 id=255 data-nosnippet>255</a>    /// fact, keeping a running count per callee name.
-<a href=#256 id=256 data-nosnippet>256</a>    ///
-<a href=#257 id=257 data-nosnippet>257</a>    /// The tracked list holds the first 32 distinct names seen; a call to a
-<a href=#258 id=258 data-nosnippet>258</a>    /// name past that bound is still counted in [`Self::not_a_sink`], because
-<a href=#259 id=259 data-nosnippet>259</a>    /// the total is what the funnel partitions on.
-<a href=#260 id=260 data-nosnippet>260</a>    </span><span class="kw">pub fn </span>record_unmatched(<span class="kw-2">&amp;mut </span><span class="self">self</span>, callee: <span class="kw-2">&amp;</span>str) {
-<a href=#261 id=261 data-nosnippet>261</a>        <span class="self">self</span>.not_a_sink += <span class="number">1</span>;
-<a href=#262 id=262 data-nosnippet>262</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(entry) = <span class="self">self
-<a href=#263 id=263 data-nosnippet>263</a>            </span>.unmatched_callees
-<a href=#264 id=264 data-nosnippet>264</a>            .iter_mut()
-<a href=#265 id=265 data-nosnippet>265</a>            .find(|entry| entry.callee == callee)
-<a href=#266 id=266 data-nosnippet>266</a>        {
-<a href=#267 id=267 data-nosnippet>267</a>            entry.calls += <span class="number">1</span>;
-<a href=#268 id=268 data-nosnippet>268</a>        } <span class="kw">else if </span><span class="self">self</span>.unmatched_callees.len() &lt; MISSED_CALLEE_TRACKED {
-<a href=#269 id=269 data-nosnippet>269</a>            <span class="self">self</span>.unmatched_callees.push(UnmatchedCallee::new(callee, <span class="number">1</span>));
-<a href=#270 id=270 data-nosnippet>270</a>        }
-<a href=#271 id=271 data-nosnippet>271</a>    }
-<a href=#272 id=272 data-nosnippet>272</a>
-<a href=#273 id=273 data-nosnippet>273</a>    <span class="doccomment">/// The busiest callees that matched no sink fact, most calls first and
-<a href=#274 id=274 data-nosnippet>274</a>    /// the name as the tie-break, at most eight of them.
-<a href=#275 id=275 data-nosnippet>275</a>    </span><span class="attr">#[must_use]
-<a href=#276 id=276 data-nosnippet>276</a>    </span><span class="kw">pub fn </span>top_unmatched(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; Vec&lt;<span class="kw-2">&amp;</span>UnmatchedCallee&gt; {
-<a href=#277 id=277 data-nosnippet>277</a>        <span class="kw">let </span><span class="kw-2">mut </span>top: Vec&lt;<span class="kw-2">&amp;</span>UnmatchedCallee&gt; = <span class="self">self</span>.unmatched_callees.iter().collect();
-<a href=#278 id=278 data-nosnippet>278</a>        top.sort_by(|a, b| busiest_first(a, b));
-<a href=#279 id=279 data-nosnippet>279</a>        top.truncate(MISSED_CALLEE_SAMPLE);
-<a href=#280 id=280 data-nosnippet>280</a>        top
-<a href=#281 id=281 data-nosnippet>281</a>    }
-<a href=#282 id=282 data-nosnippet>282</a>
-<a href=#283 id=283 data-nosnippet>283</a>    <span class="doccomment">/// Fold another group's funnel in: every counter adds.
-<a href=#284 id=284 data-nosnippet>284</a>    </span><span class="kw">pub fn </span>merge(<span class="kw-2">&amp;mut </span><span class="self">self</span>, other: <span class="kw-2">&amp;</span><span class="self">Self</span>) {
-<a href=#285 id=285 data-nosnippet>285</a>        <span class="self">self</span>.calls_examined += other.calls_examined;
-<a href=#286 id=286 data-nosnippet>286</a>        <span class="self">self</span>.skipped_local_callable += other.skipped_local_callable;
-<a href=#287 id=287 data-nosnippet>287</a>        <span class="self">self</span>.skipped_program_local += other.skipped_program_local;
-<a href=#288 id=288 data-nosnippet>288</a>        <span class="self">self</span>.skipped_receiver_only_verb += other.skipped_receiver_only_verb;
-<a href=#289 id=289 data-nosnippet>289</a>        <span class="self">self</span>.not_a_sink += other.not_a_sink;
-<a href=#290 id=290 data-nosnippet>290</a>        <span class="kw">for </span>entry <span class="kw">in </span><span class="kw-2">&amp;</span>other.unmatched_callees {
-<a href=#291 id=291 data-nosnippet>291</a>            <span class="kw">match </span><span class="self">self
-<a href=#292 id=292 data-nosnippet>292</a>                </span>.unmatched_callees
-<a href=#293 id=293 data-nosnippet>293</a>                .iter_mut()
-<a href=#294 id=294 data-nosnippet>294</a>                .find(|seen| seen.callee == entry.callee)
-<a href=#295 id=295 data-nosnippet>295</a>            {
-<a href=#296 id=296 data-nosnippet>296</a>                <span class="prelude-val">Some</span>(seen) =&gt; seen.calls += entry.calls,
-<a href=#297 id=297 data-nosnippet>297</a>                <span class="prelude-val">None </span>=&gt; <span class="self">self</span>.unmatched_callees.push(entry.clone()),
-<a href=#298 id=298 data-nosnippet>298</a>            }
-<a href=#299 id=299 data-nosnippet>299</a>        }
-<a href=#300 id=300 data-nosnippet>300</a>        <span class="comment">// Two wide groups can exceed the bound together; keep the busiest.
-<a href=#301 id=301 data-nosnippet>301</a>        </span><span class="self">self</span>.unmatched_callees.sort_by(busiest_first);
-<a href=#302 id=302 data-nosnippet>302</a>        <span class="self">self</span>.unmatched_callees.truncate(MISSED_CALLEE_TRACKED);
-<a href=#303 id=303 data-nosnippet>303</a>        <span class="self">self</span>.sink_calls += other.sink_calls;
-<a href=#304 id=304 data-nosnippet>304</a>    }
-<a href=#305 id=305 data-nosnippet>305</a>
-<a href=#306 id=306 data-nosnippet>306</a>    <span class="doccomment">/// Calls skipped before the matcher ran, for any of the three reasons.
-<a href=#307 id=307 data-nosnippet>307</a>    </span><span class="attr">#[must_use]
-<a href=#308 id=308 data-nosnippet>308</a>    </span><span class="kw">pub fn </span>skipped(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; usize {
-<a href=#309 id=309 data-nosnippet>309</a>        <span class="self">self</span>.skipped_local_callable + <span class="self">self</span>.skipped_program_local + <span class="self">self</span>.skipped_receiver_only_verb
-<a href=#310 id=310 data-nosnippet>310</a>    }
-<a href=#311 id=311 data-nosnippet>311</a>}
-<a href=#312 id=312 data-nosnippet>312</a>
-<a href=#313 id=313 data-nosnippet>313</a><span class="doccomment">/// The outcome of executing one check.
-<a href=#314 id=314 data-nosnippet>314</a></span><span class="attr">#[cfg_attr(feature = <span class="string">"serialize"</span>, derive(serde::Serialize, serde::Deserialize))]
-<a href=#315 id=315 data-nosnippet>315</a>#[derive(Debug, Clone, PartialEq, Eq)]
-<a href=#316 id=316 data-nosnippet>316</a></span><span class="kw">pub enum </span>CheckOutcome {
-<a href=#317 id=317 data-nosnippet>317</a>    <span class="doccomment">/// The check ran to completion.
-<a href=#318 id=318 data-nosnippet>318</a>    </span><span class="prelude-val">Ok</span>,
-<a href=#319 id=319 data-nosnippet>319</a>    <span class="doccomment">/// The check panicked; the message is the panic payload.
-<a href=#320 id=320 data-nosnippet>320</a>    </span>Panicked(String),
-<a href=#321 id=321 data-nosnippet>321</a>    <span class="doccomment">/// The check did not run; the message gives the reason.
-<a href=#322 id=322 data-nosnippet>322</a>    </span>Skipped(String),
-<a href=#323 id=323 data-nosnippet>323</a>}
-<a href=#324 id=324 data-nosnippet>324</a>
-<a href=#325 id=325 data-nosnippet>325</a><span class="doccomment">/// Execution metrics for one check class.
-<a href=#326 id=326 data-nosnippet>326</a></span><span class="attr">#[cfg_attr(feature = <span class="string">"serialize"</span>, derive(serde::Serialize, serde::Deserialize))]
-<a href=#327 id=327 data-nosnippet>327</a>#[derive(Debug, Clone, PartialEq, Eq)]
-<a href=#328 id=328 data-nosnippet>328</a></span><span class="kw">pub struct </span>CheckTelemetry {
-<a href=#329 id=329 data-nosnippet>329</a>    <span class="doccomment">/// Stable identifier of the check.
-<a href=#330 id=330 data-nosnippet>330</a>    </span><span class="kw">pub </span>id: String,
-<a href=#331 id=331 data-nosnippet>331</a>    <span class="doccomment">/// Granularity the check runs at, for example `function` or `program`.
-<a href=#332 id=332 data-nosnippet>332</a>    </span><span class="kw">pub </span>scope: String,
-<a href=#333 id=333 data-nosnippet>333</a>    <span class="doccomment">/// Number of times the check ran.
-<a href=#334 id=334 data-nosnippet>334</a>    </span><span class="kw">pub </span>ran: usize,
-<a href=#335 id=335 data-nosnippet>335</a>    <span class="doccomment">/// Findings the check produced.
-<a href=#336 id=336 data-nosnippet>336</a>    </span><span class="kw">pub </span>findings: usize,
-<a href=#337 id=337 data-nosnippet>337</a>    <span class="doccomment">/// Wall time spent in the check, in milliseconds.
-<a href=#338 id=338 data-nosnippet>338</a>    </span><span class="kw">pub </span>millis: u128,
-<a href=#339 id=339 data-nosnippet>339</a>    <span class="doccomment">/// How the check ended.
-<a href=#340 id=340 data-nosnippet>340</a>    </span><span class="kw">pub </span>outcome: CheckOutcome,
-<a href=#341 id=341 data-nosnippet>341</a>}
-<a href=#342 id=342 data-nosnippet>342</a>
-<a href=#343 id=343 data-nosnippet>343</a><span class="doccomment">/// Everything one scan measured.
-<a href=#344 id=344 data-nosnippet>344</a>///
-<a href=#345 id=345 data-nosnippet>345</a>/// Merged across the per-language-group scans the CLI performs; see
-<a href=#346 id=346 data-nosnippet>346</a>/// [`ScanTelemetry::merge`].
-<a href=#347 id=347 data-nosnippet>347</a></span><span class="attr">#[cfg_attr(feature = <span class="string">"serialize"</span>, derive(serde::Serialize, serde::Deserialize))]
-<a href=#348 id=348 data-nosnippet>348</a>#[derive(Debug, Clone, Default)]
-<a href=#349 id=349 data-nosnippet>349</a></span><span class="kw">pub struct </span>ScanTelemetry {
-<a href=#350 id=350 data-nosnippet>350</a>    <span class="doccomment">/// Wall-clock cost per phase.
-<a href=#351 id=351 data-nosnippet>351</a>    </span><span class="kw">pub </span>phases: Vec&lt;PhaseTiming&gt;,
-<a href=#352 id=352 data-nosnippet>352</a>    <span class="doccomment">/// Files that dominated the lowering phase.
-<a href=#353 id=353 data-nosnippet>353</a>    </span><span class="kw">pub </span>slowest_files: Vec&lt;FileTiming&gt;,
-<a href=#354 id=354 data-nosnippet>354</a>    <span class="doccomment">/// Functions that dominated the taint phase.
-<a href=#355 id=355 data-nosnippet>355</a>    </span><span class="kw">pub </span>slowest_functions: Vec&lt;FunctionTiming&gt;,
-<a href=#356 id=356 data-nosnippet>356</a>    <span class="doccomment">/// Safety valves that fired, and what each cost.
-<a href=#357 id=357 data-nosnippet>357</a>    </span><span class="kw">pub </span>caps: Vec&lt;CapHit&gt;,
-<a href=#358 id=358 data-nosnippet>358</a>    <span class="doccomment">/// Findings dropped at the reporting gate, by reason.
-<a href=#359 id=359 data-nosnippet>359</a>    </span><span class="kw">pub </span>suppressed: Vec&lt;SuppressionCount&gt;,
-<a href=#360 id=360 data-nosnippet>360</a>    <span class="doccomment">/// What the scan was handed vs. what it could read.
-<a href=#361 id=361 data-nosnippet>361</a>    </span><span class="kw">pub </span>input: InputAccounting,
-<a href=#362 id=362 data-nosnippet>362</a>    <span class="doccomment">/// Backward-taint traversal counters (the demand-driven cost model).
-<a href=#363 id=363 data-nosnippet>363</a>    </span><span class="kw">pub </span>taint: BackwardStats,
-<a href=#364 id=364 data-nosnippet>364</a>    <span class="doccomment">/// Size of the program graph the taint phase walked.
-<a href=#365 id=365 data-nosnippet>365</a>    </span><span class="kw">pub </span>graph: GraphSize,
-<a href=#366 id=366 data-nosnippet>366</a>    <span class="doccomment">/// Where the taint phase's call sites left the analysis.
-<a href=#367 id=367 data-nosnippet>367</a>    </span><span class="kw">pub </span>funnel: TaintFunnel,
-<a href=#368 id=368 data-nosnippet>368</a>    <span class="doccomment">/// Check-by-check execution timings, findings count, and outcomes.
-<a href=#369 id=369 data-nosnippet>369</a>    </span><span class="kw">pub </span>checks: Vec&lt;CheckTelemetry&gt;,
-<a href=#370 id=370 data-nosnippet>370</a>    <span class="doccomment">/// Non-fatal scan errors (failed files, worker failures, unsupported input).
-<a href=#371 id=371 data-nosnippet>371</a>    </span><span class="kw">pub </span>errors: Vec&lt;String&gt;,
-<a href=#372 id=372 data-nosnippet>372</a>}
-<a href=#373 id=373 data-nosnippet>373</a>
-<a href=#374 id=374 data-nosnippet>374</a><span class="doccomment">/// How many entries the slow-file and slow-function lists keep.
-<a href=#375 id=375 data-nosnippet>375</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">const </span>SLOW_SAMPLE: usize = <span class="number">10</span>;
-<a href=#376 id=376 data-nosnippet>376</a>
-<a href=#377 id=377 data-nosnippet>377</a><span class="kw">impl </span>ScanTelemetry {
-<a href=#378 id=378 data-nosnippet>378</a>    <span class="doccomment">/// Fold another scan's telemetry in (the CLI scans one group per
-<a href=#379 id=379 data-nosnippet>379</a>    /// language family).
-<a href=#380 id=380 data-nosnippet>380</a>    </span><span class="kw">pub fn </span>merge(<span class="kw-2">&amp;mut </span><span class="self">self</span>, other: ScanTelemetry) {
-<a href=#381 id=381 data-nosnippet>381</a>        <span class="self">self</span>.phases.extend(other.phases);
-<a href=#382 id=382 data-nosnippet>382</a>        <span class="self">self</span>.slowest_files.extend(other.slowest_files);
-<a href=#383 id=383 data-nosnippet>383</a>        <span class="self">self</span>.slowest_functions.extend(other.slowest_functions);
-<a href=#384 id=384 data-nosnippet>384</a>        <span class="self">self</span>.caps.extend(other.caps);
-<a href=#385 id=385 data-nosnippet>385</a>        <span class="self">self</span>.suppressed.extend(other.suppressed);
-<a href=#386 id=386 data-nosnippet>386</a>        <span class="self">self</span>.errors.extend(other.errors);
-<a href=#387 id=387 data-nosnippet>387</a>        <span class="self">self</span>.input.submitted += other.input.submitted;
-<a href=#388 id=388 data-nosnippet>388</a>        <span class="self">self</span>.input.scanned += other.input.scanned;
-<a href=#389 id=389 data-nosnippet>389</a>        <span class="self">self</span>.input.failed += other.input.failed;
-<a href=#390 id=390 data-nosnippet>390</a>        <span class="self">self</span>.input.unsupported += other.input.unsupported;
-<a href=#391 id=391 data-nosnippet>391</a>        <span class="self">self</span>.input.failed_files.extend(other.input.failed_files);
-<a href=#392 id=392 data-nosnippet>392</a>        <span class="self">self</span>.input.parse_partial += other.input.parse_partial;
-<a href=#393 id=393 data-nosnippet>393</a>        <span class="self">self</span>.input
-<a href=#394 id=394 data-nosnippet>394</a>            .parse_partial_files
-<a href=#395 id=395 data-nosnippet>395</a>            .extend(other.input.parse_partial_files);
-<a href=#396 id=396 data-nosnippet>396</a>        <span class="self">self</span>.input.functions += other.input.functions;
-<a href=#397 id=397 data-nosnippet>397</a>        <span class="self">self</span>.taint.nodes_visited += other.taint.nodes_visited;
-<a href=#398 id=398 data-nosnippet>398</a>        <span class="self">self</span>.taint.functions_visited += other.taint.functions_visited;
-<a href=#399 id=399 data-nosnippet>399</a>        <span class="self">self</span>.taint.sink_args_explored += other.taint.sink_args_explored;
-<a href=#400 id=400 data-nosnippet>400</a>        <span class="self">self</span>.taint.vulnerable += other.taint.vulnerable;
-<a href=#401 id=401 data-nosnippet>401</a>        <span class="self">self</span>.taint.sanitized += other.taint.sanitized;
-<a href=#402 id=402 data-nosnippet>402</a>        <span class="self">self</span>.taint.unknown += other.taint.unknown;
-<a href=#403 id=403 data-nosnippet>403</a>        <span class="self">self</span>.taint.clean += other.taint.clean;
-<a href=#404 id=404 data-nosnippet>404</a>        <span class="self">self</span>.graph.merge(<span class="kw-2">&amp;</span>other.graph);
-<a href=#405 id=405 data-nosnippet>405</a>        <span class="self">self</span>.funnel.merge(<span class="kw-2">&amp;</span>other.funnel);
-<a href=#406 id=406 data-nosnippet>406</a>        <span class="self">self</span>.checks.extend(other.checks);
-<a href=#407 id=407 data-nosnippet>407</a>    }
-<a href=#408 id=408 data-nosnippet>408</a>
-<a href=#409 id=409 data-nosnippet>409</a>    <span class="doccomment">/// Collapse per-group rows into one per-phase row, cap hits summed by
-<a href=#410 id=410 data-nosnippet>410</a>    /// name, suppressions summed by reason, and the slow lists trimmed to
-<a href=#411 id=411 data-nosnippet>411</a>    /// `SLOW_SAMPLE`. Call once, after every group has been merged.
-<a href=#412 id=412 data-nosnippet>412</a>    </span><span class="kw">pub fn </span>finalize(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
-<a href=#413 id=413 data-nosnippet>413</a>        <span class="kw">let </span><span class="kw-2">mut </span>phases: Vec&lt;PhaseTiming&gt; = Vec::new();
-<a href=#414 id=414 data-nosnippet>414</a>        <span class="kw">for </span>p <span class="kw">in </span><span class="kw-2">&amp;</span><span class="self">self</span>.phases {
-<a href=#415 id=415 data-nosnippet>415</a>            <span class="kw">match </span>phases.iter_mut().find(|e| e.phase == p.phase) {
-<a href=#416 id=416 data-nosnippet>416</a>                <span class="prelude-val">Some</span>(e) =&gt; e.ms += p.ms,
-<a href=#417 id=417 data-nosnippet>417</a>                <span class="prelude-val">None </span>=&gt; phases.push(p.clone()),
-<a href=#418 id=418 data-nosnippet>418</a>            }
-<a href=#419 id=419 data-nosnippet>419</a>        }
-<a href=#420 id=420 data-nosnippet>420</a>        <span class="self">self</span>.phases = phases;
-<a href=#421 id=421 data-nosnippet>421</a>
-<a href=#422 id=422 data-nosnippet>422</a>        <span class="kw">let </span><span class="kw-2">mut </span>caps: Vec&lt;CapHit&gt; = Vec::new();
-<a href=#423 id=423 data-nosnippet>423</a>        <span class="kw">for </span>c <span class="kw">in </span><span class="self">self</span>.caps.drain(..) {
-<a href=#424 id=424 data-nosnippet>424</a>            <span class="kw">match </span>caps.iter_mut().find(|e| e.cap == c.cap) {
-<a href=#425 id=425 data-nosnippet>425</a>                <span class="prelude-val">Some</span>(e) =&gt; e.hits += c.hits,
-<a href=#426 id=426 data-nosnippet>426</a>                <span class="prelude-val">None </span>=&gt; caps.push(c),
-<a href=#427 id=427 data-nosnippet>427</a>            }
-<a href=#428 id=428 data-nosnippet>428</a>        }
-<a href=#429 id=429 data-nosnippet>429</a>        <span class="self">self</span>.caps = caps;
-<a href=#430 id=430 data-nosnippet>430</a>
-<a href=#431 id=431 data-nosnippet>431</a>        <span class="kw">let </span><span class="kw-2">mut </span>suppressed: Vec&lt;SuppressionCount&gt; = Vec::new();
-<a href=#432 id=432 data-nosnippet>432</a>        <span class="kw">for </span>s <span class="kw">in </span><span class="self">self</span>.suppressed.drain(..) {
-<a href=#433 id=433 data-nosnippet>433</a>            <span class="kw">match </span>suppressed.iter_mut().find(|e| e.reason == s.reason) {
-<a href=#434 id=434 data-nosnippet>434</a>                <span class="prelude-val">Some</span>(e) =&gt; e.count += s.count,
-<a href=#435 id=435 data-nosnippet>435</a>                <span class="prelude-val">None </span>=&gt; suppressed.push(s),
-<a href=#436 id=436 data-nosnippet>436</a>            }
-<a href=#437 id=437 data-nosnippet>437</a>        }
-<a href=#438 id=438 data-nosnippet>438</a>        <span class="self">self</span>.suppressed = suppressed;
-<a href=#439 id=439 data-nosnippet>439</a>
-<a href=#440 id=440 data-nosnippet>440</a>        <span class="kw">let </span><span class="kw-2">mut </span>checks: Vec&lt;CheckTelemetry&gt; = Vec::new();
-<a href=#441 id=441 data-nosnippet>441</a>        <span class="kw">for </span>c <span class="kw">in </span><span class="self">self</span>.checks.drain(..) {
-<a href=#442 id=442 data-nosnippet>442</a>            <span class="kw">match </span>checks
-<a href=#443 id=443 data-nosnippet>443</a>                .iter_mut()
-<a href=#444 id=444 data-nosnippet>444</a>                .find(|e| e.id == c.id &amp;&amp; e.scope == c.scope)
-<a href=#445 id=445 data-nosnippet>445</a>            {
-<a href=#446 id=446 data-nosnippet>446</a>                <span class="prelude-val">Some</span>(e) =&gt; {
-<a href=#447 id=447 data-nosnippet>447</a>                    e.ran += c.ran;
-<a href=#448 id=448 data-nosnippet>448</a>                    e.findings += c.findings;
-<a href=#449 id=449 data-nosnippet>449</a>                    e.millis += c.millis;
-<a href=#450 id=450 data-nosnippet>450</a>                    <span class="kw">if </span><span class="macro">matches!</span>(e.outcome, CheckOutcome::Ok)
-<a href=#451 id=451 data-nosnippet>451</a>                        &amp;&amp; !<span class="macro">matches!</span>(c.outcome, CheckOutcome::Ok)
-<a href=#452 id=452 data-nosnippet>452</a>                    {
-<a href=#453 id=453 data-nosnippet>453</a>                        e.outcome = c.outcome;
-<a href=#454 id=454 data-nosnippet>454</a>                    }
-<a href=#455 id=455 data-nosnippet>455</a>                }
-<a href=#456 id=456 data-nosnippet>456</a>                <span class="prelude-val">None </span>=&gt; checks.push(c),
-<a href=#457 id=457 data-nosnippet>457</a>            }
-<a href=#458 id=458 data-nosnippet>458</a>        }
-<a href=#459 id=459 data-nosnippet>459</a>        <span class="self">self</span>.checks = checks;
-<a href=#460 id=460 data-nosnippet>460</a>
-<a href=#461 id=461 data-nosnippet>461</a>        <span class="self">self</span>.slowest_files.sort_by_key(|b| std::cmp::Reverse(b.ms));
-<a href=#462 id=462 data-nosnippet>462</a>        <span class="self">self</span>.slowest_files.truncate(SLOW_SAMPLE);
-<a href=#463 id=463 data-nosnippet>463</a>        <span class="self">self</span>.slowest_functions
-<a href=#464 id=464 data-nosnippet>464</a>            .sort_by_key(|b| std::cmp::Reverse(b.ms));
-<a href=#465 id=465 data-nosnippet>465</a>        <span class="self">self</span>.slowest_functions.truncate(SLOW_SAMPLE);
-<a href=#466 id=466 data-nosnippet>466</a>        <span class="self">self</span>.input.failed_files.sort();
-<a href=#467 id=467 data-nosnippet>467</a>        <span class="self">self</span>.input.failed_files.dedup();
-<a href=#468 id=468 data-nosnippet>468</a>        <span class="self">self</span>.input.failed_files.truncate(PARTIAL_SAMPLE);
-<a href=#469 id=469 data-nosnippet>469</a>        <span class="self">self</span>.input.parse_partial_files.truncate(PARTIAL_SAMPLE);
-<a href=#470 id=470 data-nosnippet>470</a>        <span class="self">self</span>.errors.sort();
-<a href=#471 id=471 data-nosnippet>471</a>        <span class="self">self</span>.errors.dedup();
-<a href=#472 id=472 data-nosnippet>472</a>        <span class="self">self</span>.errors.truncate(PARTIAL_SAMPLE);
-<a href=#473 id=473 data-nosnippet>473</a>    }
-<a href=#474 id=474 data-nosnippet>474</a>
-<a href=#475 id=475 data-nosnippet>475</a>    <span class="doccomment">/// True when nothing truncated, nothing degraded, every check succeeded, and every file parsed
-<a href=#476 id=476 data-nosnippet>476</a>    /// cleanly - i.e. when "no findings" actually means "nothing to find".
-<a href=#477 id=477 data-nosnippet>477</a>    ///
-<a href=#478 id=478 data-nosnippet>478</a>    /// ```
-<a href=#479 id=479 data-nosnippet>479</a>    /// use frensense_engine::analysis::taint::config::TaintConfig;
-<a href=#480 id=480 data-nosnippet>480</a>    /// use frensense_engine::analysis::taint::facts::FactTable;
-<a href=#481 id=481 data-nosnippet>481</a>    /// use frensense_engine::scan::scan;
-<a href=#482 id=482 data-nosnippet>482</a>    ///
-<a href=#483 id=483 data-nosnippet>483</a>    /// let config = TaintConfig::default();
-<a href=#484 id=484 data-nosnippet>484</a>    /// let facts = FactTable::from_config(&amp;config);
-<a href=#485 id=485 data-nosnippet>485</a>    /// let run = |path: &amp;str, src: &amp;str, ext: &amp;str| {
-<a href=#486 id=486 data-nosnippet>486</a>    ///     scan(&amp;[(path.into(), src.into(), ext.into())], &amp;config, &amp;facts).telemetry
-<a href=#487 id=487 data-nosnippet>487</a>    /// };
-<a href=#488 id=488 data-nosnippet>488</a>    ///
-<a href=#489 id=489 data-nosnippet>489</a>    /// // Every file parsed and every check ran: "no findings" means nothing to find.
-<a href=#490 id=490 data-nosnippet>490</a>    /// assert!(run("a.ts", "export function f() { return 1 }", "ts").is_complete());
-<a href=#491 id=491 data-nosnippet>491</a>    /// // A file the engine could not read is counted, so an empty result is not "clean".
-<a href=#492 id=492 data-nosnippet>492</a>    /// let t = run("a.zzz", "hello", "zzz");
-<a href=#493 id=493 data-nosnippet>493</a>    /// assert_eq!(t.input.failed, 1);
-<a href=#494 id=494 data-nosnippet>494</a>    /// assert!(!t.is_complete());
-<a href=#495 id=495 data-nosnippet>495</a>    /// // A file with syntax errors is analyzed from the recovered tree and flagged partial.
-<a href=#496 id=496 data-nosnippet>496</a>    /// let t = run("a.ts", "export function f( { return 1 ", "ts");
-<a href=#497 id=497 data-nosnippet>497</a>    /// assert_eq!(t.input.parse_partial, 1);
+<a href=#200 id=200 data-nosnippet>200</a><span class="doccomment">/// How many entries a human report samples from a bounded list: the busiest
+<a href=#201 id=201 data-nosnippet>201</a>/// unmatched callees [`TaintFunnel::top_unmatched`] returns, and the first
+<a href=#202 id=202 data-nosnippet>202</a>/// undecided sink sites the CLI's summary lists. Bounded so a wide vocabulary
+<a href=#203 id=203 data-nosnippet>203</a>/// or a large tree cannot turn a summary into an inventory; `--explain`
+<a href=#204 id=204 data-nosnippet>204</a>/// prints every entry. Public so the surfaces share one bound instead of each
+<a href=#205 id=205 data-nosnippet>205</a>/// carrying its own.
+<a href=#206 id=206 data-nosnippet>206</a></span><span class="kw">pub const </span>REPORT_SAMPLE: usize = <span class="number">8</span>;
+<a href=#207 id=207 data-nosnippet>207</a>
+<a href=#208 id=208 data-nosnippet>208</a><span class="doccomment">/// Busiest first; the name breaks ties so two reports of the same scan print
+<a href=#209 id=209 data-nosnippet>209</a>/// the same order.
+<a href=#210 id=210 data-nosnippet>210</a></span><span class="kw">fn </span>busiest_first(a: <span class="kw-2">&amp;</span>UnmatchedCallee, b: <span class="kw-2">&amp;</span>UnmatchedCallee) -&gt; std::cmp::Ordering {
+<a href=#211 id=211 data-nosnippet>211</a>    b.calls.cmp(<span class="kw-2">&amp;</span>a.calls).then_with(|| a.callee.cmp(<span class="kw-2">&amp;</span>b.callee))
+<a href=#212 id=212 data-nosnippet>212</a>}
+<a href=#213 id=213 data-nosnippet>213</a>
+<a href=#214 id=214 data-nosnippet>214</a><span class="kw">impl </span>GraphSize {
+<a href=#215 id=215 data-nosnippet>215</a>    <span class="doccomment">/// A measured graph size; the scan builds it, frontends read it.
+<a href=#216 id=216 data-nosnippet>216</a>    </span><span class="attr">#[must_use]
+<a href=#217 id=217 data-nosnippet>217</a>    </span><span class="kw">pub fn </span>new(functions: usize, nodes: usize, edges: usize, cross_edges: usize) -&gt; <span class="self">Self </span>{
+<a href=#218 id=218 data-nosnippet>218</a>        <span class="self">Self </span>{
+<a href=#219 id=219 data-nosnippet>219</a>            functions,
+<a href=#220 id=220 data-nosnippet>220</a>            nodes,
+<a href=#221 id=221 data-nosnippet>221</a>            edges,
+<a href=#222 id=222 data-nosnippet>222</a>            cross_edges,
+<a href=#223 id=223 data-nosnippet>223</a>        }
+<a href=#224 id=224 data-nosnippet>224</a>    }
+<a href=#225 id=225 data-nosnippet>225</a>
+<a href=#226 id=226 data-nosnippet>226</a>    <span class="doccomment">/// Fold another group's size in: every count adds.
+<a href=#227 id=227 data-nosnippet>227</a>    </span><span class="kw">pub fn </span>merge(<span class="kw-2">&amp;mut </span><span class="self">self</span>, other: <span class="kw-2">&amp;</span><span class="self">Self</span>) {
+<a href=#228 id=228 data-nosnippet>228</a>        <span class="self">self</span>.functions += other.functions;
+<a href=#229 id=229 data-nosnippet>229</a>        <span class="self">self</span>.nodes += other.nodes;
+<a href=#230 id=230 data-nosnippet>230</a>        <span class="self">self</span>.edges += other.edges;
+<a href=#231 id=231 data-nosnippet>231</a>        <span class="self">self</span>.cross_edges += other.cross_edges;
+<a href=#232 id=232 data-nosnippet>232</a>    }
+<a href=#233 id=233 data-nosnippet>233</a>}
+<a href=#234 id=234 data-nosnippet>234</a>
+<a href=#235 id=235 data-nosnippet>235</a><span class="kw">impl </span>TaintFunnel {
+<a href=#236 id=236 data-nosnippet>236</a>    <span class="doccomment">/// A funnel whose counters partition `calls_examined`: the skip reasons as
+<a href=#237 id=237 data-nosnippet>237</a>    /// `(local callable, program-local callee, receiver-only verb)`, then the
+<a href=#238 id=238 data-nosnippet>238</a>    /// calls that matched no sink fact and the calls that armed one.
+<a href=#239 id=239 data-nosnippet>239</a>    </span><span class="attr">#[must_use]
+<a href=#240 id=240 data-nosnippet>240</a>    </span><span class="kw">pub fn </span>new(
+<a href=#241 id=241 data-nosnippet>241</a>        calls_examined: usize,
+<a href=#242 id=242 data-nosnippet>242</a>        skipped: (usize, usize, usize),
+<a href=#243 id=243 data-nosnippet>243</a>        not_a_sink: usize,
+<a href=#244 id=244 data-nosnippet>244</a>        sink_calls: usize,
+<a href=#245 id=245 data-nosnippet>245</a>    ) -&gt; <span class="self">Self </span>{
+<a href=#246 id=246 data-nosnippet>246</a>        <span class="kw">let </span>(skipped_local_callable, skipped_program_local, skipped_receiver_only_verb) = skipped;
+<a href=#247 id=247 data-nosnippet>247</a>        <span class="self">Self </span>{
+<a href=#248 id=248 data-nosnippet>248</a>            calls_examined,
+<a href=#249 id=249 data-nosnippet>249</a>            skipped_local_callable,
+<a href=#250 id=250 data-nosnippet>250</a>            skipped_program_local,
+<a href=#251 id=251 data-nosnippet>251</a>            skipped_receiver_only_verb,
+<a href=#252 id=252 data-nosnippet>252</a>            not_a_sink,
+<a href=#253 id=253 data-nosnippet>253</a>            sink_calls,
+<a href=#254 id=254 data-nosnippet>254</a>            unmatched_callees: Vec::new(),
+<a href=#255 id=255 data-nosnippet>255</a>        }
+<a href=#256 id=256 data-nosnippet>256</a>    }
+<a href=#257 id=257 data-nosnippet>257</a>
+<a href=#258 id=258 data-nosnippet>258</a>    <span class="doccomment">/// Record one call site that ran the sink matcher and matched no sink
+<a href=#259 id=259 data-nosnippet>259</a>    /// fact, keeping a running count per callee name.
+<a href=#260 id=260 data-nosnippet>260</a>    ///
+<a href=#261 id=261 data-nosnippet>261</a>    /// The tracked list holds the first 32 distinct names seen; a call to a
+<a href=#262 id=262 data-nosnippet>262</a>    /// name past that bound is still counted in [`Self::not_a_sink`], because
+<a href=#263 id=263 data-nosnippet>263</a>    /// the total is what the funnel partitions on.
+<a href=#264 id=264 data-nosnippet>264</a>    </span><span class="kw">pub fn </span>record_unmatched(<span class="kw-2">&amp;mut </span><span class="self">self</span>, callee: <span class="kw-2">&amp;</span>str) {
+<a href=#265 id=265 data-nosnippet>265</a>        <span class="self">self</span>.not_a_sink += <span class="number">1</span>;
+<a href=#266 id=266 data-nosnippet>266</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(entry) = <span class="self">self
+<a href=#267 id=267 data-nosnippet>267</a>            </span>.unmatched_callees
+<a href=#268 id=268 data-nosnippet>268</a>            .iter_mut()
+<a href=#269 id=269 data-nosnippet>269</a>            .find(|entry| entry.callee == callee)
+<a href=#270 id=270 data-nosnippet>270</a>        {
+<a href=#271 id=271 data-nosnippet>271</a>            entry.calls += <span class="number">1</span>;
+<a href=#272 id=272 data-nosnippet>272</a>        } <span class="kw">else if </span><span class="self">self</span>.unmatched_callees.len() &lt; MISSED_CALLEE_TRACKED {
+<a href=#273 id=273 data-nosnippet>273</a>            <span class="self">self</span>.unmatched_callees.push(UnmatchedCallee::new(callee, <span class="number">1</span>));
+<a href=#274 id=274 data-nosnippet>274</a>        }
+<a href=#275 id=275 data-nosnippet>275</a>    }
+<a href=#276 id=276 data-nosnippet>276</a>
+<a href=#277 id=277 data-nosnippet>277</a>    <span class="doccomment">/// The busiest callees that matched no sink fact, most calls first and
+<a href=#278 id=278 data-nosnippet>278</a>    /// the name as the tie-break, at most eight of them.
+<a href=#279 id=279 data-nosnippet>279</a>    </span><span class="attr">#[must_use]
+<a href=#280 id=280 data-nosnippet>280</a>    </span><span class="kw">pub fn </span>top_unmatched(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; Vec&lt;<span class="kw-2">&amp;</span>UnmatchedCallee&gt; {
+<a href=#281 id=281 data-nosnippet>281</a>        <span class="kw">let </span><span class="kw-2">mut </span>top: Vec&lt;<span class="kw-2">&amp;</span>UnmatchedCallee&gt; = <span class="self">self</span>.unmatched_callees.iter().collect();
+<a href=#282 id=282 data-nosnippet>282</a>        top.sort_by(|a, b| busiest_first(a, b));
+<a href=#283 id=283 data-nosnippet>283</a>        top.truncate(REPORT_SAMPLE);
+<a href=#284 id=284 data-nosnippet>284</a>        top
+<a href=#285 id=285 data-nosnippet>285</a>    }
+<a href=#286 id=286 data-nosnippet>286</a>
+<a href=#287 id=287 data-nosnippet>287</a>    <span class="doccomment">/// Fold another group's funnel in: every counter adds.
+<a href=#288 id=288 data-nosnippet>288</a>    </span><span class="kw">pub fn </span>merge(<span class="kw-2">&amp;mut </span><span class="self">self</span>, other: <span class="kw-2">&amp;</span><span class="self">Self</span>) {
+<a href=#289 id=289 data-nosnippet>289</a>        <span class="self">self</span>.calls_examined += other.calls_examined;
+<a href=#290 id=290 data-nosnippet>290</a>        <span class="self">self</span>.skipped_local_callable += other.skipped_local_callable;
+<a href=#291 id=291 data-nosnippet>291</a>        <span class="self">self</span>.skipped_program_local += other.skipped_program_local;
+<a href=#292 id=292 data-nosnippet>292</a>        <span class="self">self</span>.skipped_receiver_only_verb += other.skipped_receiver_only_verb;
+<a href=#293 id=293 data-nosnippet>293</a>        <span class="self">self</span>.not_a_sink += other.not_a_sink;
+<a href=#294 id=294 data-nosnippet>294</a>        <span class="kw">for </span>entry <span class="kw">in </span><span class="kw-2">&amp;</span>other.unmatched_callees {
+<a href=#295 id=295 data-nosnippet>295</a>            <span class="kw">match </span><span class="self">self
+<a href=#296 id=296 data-nosnippet>296</a>                </span>.unmatched_callees
+<a href=#297 id=297 data-nosnippet>297</a>                .iter_mut()
+<a href=#298 id=298 data-nosnippet>298</a>                .find(|seen| seen.callee == entry.callee)
+<a href=#299 id=299 data-nosnippet>299</a>            {
+<a href=#300 id=300 data-nosnippet>300</a>                <span class="prelude-val">Some</span>(seen) =&gt; seen.calls += entry.calls,
+<a href=#301 id=301 data-nosnippet>301</a>                <span class="prelude-val">None </span>=&gt; <span class="self">self</span>.unmatched_callees.push(entry.clone()),
+<a href=#302 id=302 data-nosnippet>302</a>            }
+<a href=#303 id=303 data-nosnippet>303</a>        }
+<a href=#304 id=304 data-nosnippet>304</a>        <span class="comment">// Two wide groups can exceed the bound together; keep the busiest.
+<a href=#305 id=305 data-nosnippet>305</a>        </span><span class="self">self</span>.unmatched_callees.sort_by(busiest_first);
+<a href=#306 id=306 data-nosnippet>306</a>        <span class="self">self</span>.unmatched_callees.truncate(MISSED_CALLEE_TRACKED);
+<a href=#307 id=307 data-nosnippet>307</a>        <span class="self">self</span>.sink_calls += other.sink_calls;
+<a href=#308 id=308 data-nosnippet>308</a>    }
+<a href=#309 id=309 data-nosnippet>309</a>
+<a href=#310 id=310 data-nosnippet>310</a>    <span class="doccomment">/// Calls skipped before the matcher ran, for any of the three reasons.
+<a href=#311 id=311 data-nosnippet>311</a>    </span><span class="attr">#[must_use]
+<a href=#312 id=312 data-nosnippet>312</a>    </span><span class="kw">pub fn </span>skipped(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; usize {
+<a href=#313 id=313 data-nosnippet>313</a>        <span class="self">self</span>.skipped_local_callable + <span class="self">self</span>.skipped_program_local + <span class="self">self</span>.skipped_receiver_only_verb
+<a href=#314 id=314 data-nosnippet>314</a>    }
+<a href=#315 id=315 data-nosnippet>315</a>}
+<a href=#316 id=316 data-nosnippet>316</a>
+<a href=#317 id=317 data-nosnippet>317</a><span class="doccomment">/// The outcome of executing one check.
+<a href=#318 id=318 data-nosnippet>318</a></span><span class="attr">#[cfg_attr(feature = <span class="string">"serialize"</span>, derive(serde::Serialize, serde::Deserialize))]
+<a href=#319 id=319 data-nosnippet>319</a>#[derive(Debug, Clone, PartialEq, Eq)]
+<a href=#320 id=320 data-nosnippet>320</a></span><span class="kw">pub enum </span>CheckOutcome {
+<a href=#321 id=321 data-nosnippet>321</a>    <span class="doccomment">/// The check ran to completion.
+<a href=#322 id=322 data-nosnippet>322</a>    </span><span class="prelude-val">Ok</span>,
+<a href=#323 id=323 data-nosnippet>323</a>    <span class="doccomment">/// The check panicked; the message is the panic payload.
+<a href=#324 id=324 data-nosnippet>324</a>    </span>Panicked(String),
+<a href=#325 id=325 data-nosnippet>325</a>    <span class="doccomment">/// The check did not run; the message gives the reason.
+<a href=#326 id=326 data-nosnippet>326</a>    </span>Skipped(String),
+<a href=#327 id=327 data-nosnippet>327</a>}
+<a href=#328 id=328 data-nosnippet>328</a>
+<a href=#329 id=329 data-nosnippet>329</a><span class="doccomment">/// Execution metrics for one check class.
+<a href=#330 id=330 data-nosnippet>330</a></span><span class="attr">#[cfg_attr(feature = <span class="string">"serialize"</span>, derive(serde::Serialize, serde::Deserialize))]
+<a href=#331 id=331 data-nosnippet>331</a>#[derive(Debug, Clone, PartialEq, Eq)]
+<a href=#332 id=332 data-nosnippet>332</a></span><span class="kw">pub struct </span>CheckTelemetry {
+<a href=#333 id=333 data-nosnippet>333</a>    <span class="doccomment">/// Stable identifier of the check.
+<a href=#334 id=334 data-nosnippet>334</a>    </span><span class="kw">pub </span>id: String,
+<a href=#335 id=335 data-nosnippet>335</a>    <span class="doccomment">/// Granularity the check runs at, for example `function` or `program`.
+<a href=#336 id=336 data-nosnippet>336</a>    </span><span class="kw">pub </span>scope: String,
+<a href=#337 id=337 data-nosnippet>337</a>    <span class="doccomment">/// Number of times the check ran.
+<a href=#338 id=338 data-nosnippet>338</a>    </span><span class="kw">pub </span>ran: usize,
+<a href=#339 id=339 data-nosnippet>339</a>    <span class="doccomment">/// Findings the check produced.
+<a href=#340 id=340 data-nosnippet>340</a>    </span><span class="kw">pub </span>findings: usize,
+<a href=#341 id=341 data-nosnippet>341</a>    <span class="doccomment">/// Wall time spent in the check, in milliseconds.
+<a href=#342 id=342 data-nosnippet>342</a>    </span><span class="kw">pub </span>millis: u128,
+<a href=#343 id=343 data-nosnippet>343</a>    <span class="doccomment">/// How the check ended.
+<a href=#344 id=344 data-nosnippet>344</a>    </span><span class="kw">pub </span>outcome: CheckOutcome,
+<a href=#345 id=345 data-nosnippet>345</a>}
+<a href=#346 id=346 data-nosnippet>346</a>
+<a href=#347 id=347 data-nosnippet>347</a><span class="doccomment">/// Everything one scan measured.
+<a href=#348 id=348 data-nosnippet>348</a>///
+<a href=#349 id=349 data-nosnippet>349</a>/// Merged across the per-language-group scans the CLI performs; see
+<a href=#350 id=350 data-nosnippet>350</a>/// [`ScanTelemetry::merge`].
+<a href=#351 id=351 data-nosnippet>351</a></span><span class="attr">#[cfg_attr(feature = <span class="string">"serialize"</span>, derive(serde::Serialize, serde::Deserialize))]
+<a href=#352 id=352 data-nosnippet>352</a>#[derive(Debug, Clone, Default)]
+<a href=#353 id=353 data-nosnippet>353</a></span><span class="kw">pub struct </span>ScanTelemetry {
+<a href=#354 id=354 data-nosnippet>354</a>    <span class="doccomment">/// Wall-clock cost per phase.
+<a href=#355 id=355 data-nosnippet>355</a>    </span><span class="kw">pub </span>phases: Vec&lt;PhaseTiming&gt;,
+<a href=#356 id=356 data-nosnippet>356</a>    <span class="doccomment">/// Files that dominated the lowering phase.
+<a href=#357 id=357 data-nosnippet>357</a>    </span><span class="kw">pub </span>slowest_files: Vec&lt;FileTiming&gt;,
+<a href=#358 id=358 data-nosnippet>358</a>    <span class="doccomment">/// Functions that dominated the taint phase.
+<a href=#359 id=359 data-nosnippet>359</a>    </span><span class="kw">pub </span>slowest_functions: Vec&lt;FunctionTiming&gt;,
+<a href=#360 id=360 data-nosnippet>360</a>    <span class="doccomment">/// Safety valves that fired, and what each cost.
+<a href=#361 id=361 data-nosnippet>361</a>    </span><span class="kw">pub </span>caps: Vec&lt;CapHit&gt;,
+<a href=#362 id=362 data-nosnippet>362</a>    <span class="doccomment">/// Findings dropped at the reporting gate, by reason.
+<a href=#363 id=363 data-nosnippet>363</a>    </span><span class="kw">pub </span>suppressed: Vec&lt;SuppressionCount&gt;,
+<a href=#364 id=364 data-nosnippet>364</a>    <span class="doccomment">/// What the scan was handed vs. what it could read.
+<a href=#365 id=365 data-nosnippet>365</a>    </span><span class="kw">pub </span>input: InputAccounting,
+<a href=#366 id=366 data-nosnippet>366</a>    <span class="doccomment">/// Backward-taint traversal counters (the demand-driven cost model).
+<a href=#367 id=367 data-nosnippet>367</a>    </span><span class="kw">pub </span>taint: BackwardStats,
+<a href=#368 id=368 data-nosnippet>368</a>    <span class="doccomment">/// Size of the program graph the taint phase walked.
+<a href=#369 id=369 data-nosnippet>369</a>    </span><span class="kw">pub </span>graph: GraphSize,
+<a href=#370 id=370 data-nosnippet>370</a>    <span class="doccomment">/// Where the taint phase's call sites left the analysis.
+<a href=#371 id=371 data-nosnippet>371</a>    </span><span class="kw">pub </span>funnel: TaintFunnel,
+<a href=#372 id=372 data-nosnippet>372</a>    <span class="doccomment">/// Check-by-check execution timings, findings count, and outcomes.
+<a href=#373 id=373 data-nosnippet>373</a>    </span><span class="kw">pub </span>checks: Vec&lt;CheckTelemetry&gt;,
+<a href=#374 id=374 data-nosnippet>374</a>    <span class="doccomment">/// Non-fatal scan errors (failed files, worker failures, unsupported input).
+<a href=#375 id=375 data-nosnippet>375</a>    </span><span class="kw">pub </span>errors: Vec&lt;String&gt;,
+<a href=#376 id=376 data-nosnippet>376</a>}
+<a href=#377 id=377 data-nosnippet>377</a>
+<a href=#378 id=378 data-nosnippet>378</a><span class="doccomment">/// How many entries the slow-file and slow-function lists keep.
+<a href=#379 id=379 data-nosnippet>379</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">const </span>SLOW_SAMPLE: usize = <span class="number">10</span>;
+<a href=#380 id=380 data-nosnippet>380</a>
+<a href=#381 id=381 data-nosnippet>381</a><span class="kw">impl </span>ScanTelemetry {
+<a href=#382 id=382 data-nosnippet>382</a>    <span class="doccomment">/// Fold another scan's telemetry in (the CLI scans one group per
+<a href=#383 id=383 data-nosnippet>383</a>    /// language family).
+<a href=#384 id=384 data-nosnippet>384</a>    </span><span class="kw">pub fn </span>merge(<span class="kw-2">&amp;mut </span><span class="self">self</span>, other: ScanTelemetry) {
+<a href=#385 id=385 data-nosnippet>385</a>        <span class="self">self</span>.phases.extend(other.phases);
+<a href=#386 id=386 data-nosnippet>386</a>        <span class="self">self</span>.slowest_files.extend(other.slowest_files);
+<a href=#387 id=387 data-nosnippet>387</a>        <span class="self">self</span>.slowest_functions.extend(other.slowest_functions);
+<a href=#388 id=388 data-nosnippet>388</a>        <span class="self">self</span>.caps.extend(other.caps);
+<a href=#389 id=389 data-nosnippet>389</a>        <span class="self">self</span>.suppressed.extend(other.suppressed);
+<a href=#390 id=390 data-nosnippet>390</a>        <span class="self">self</span>.errors.extend(other.errors);
+<a href=#391 id=391 data-nosnippet>391</a>        <span class="self">self</span>.input.submitted += other.input.submitted;
+<a href=#392 id=392 data-nosnippet>392</a>        <span class="self">self</span>.input.scanned += other.input.scanned;
+<a href=#393 id=393 data-nosnippet>393</a>        <span class="self">self</span>.input.failed += other.input.failed;
+<a href=#394 id=394 data-nosnippet>394</a>        <span class="self">self</span>.input.unsupported += other.input.unsupported;
+<a href=#395 id=395 data-nosnippet>395</a>        <span class="self">self</span>.input.failed_files.extend(other.input.failed_files);
+<a href=#396 id=396 data-nosnippet>396</a>        <span class="self">self</span>.input.parse_partial += other.input.parse_partial;
+<a href=#397 id=397 data-nosnippet>397</a>        <span class="self">self</span>.input
+<a href=#398 id=398 data-nosnippet>398</a>            .parse_partial_files
+<a href=#399 id=399 data-nosnippet>399</a>            .extend(other.input.parse_partial_files);
+<a href=#400 id=400 data-nosnippet>400</a>        <span class="self">self</span>.input.functions += other.input.functions;
+<a href=#401 id=401 data-nosnippet>401</a>        <span class="self">self</span>.taint.nodes_visited += other.taint.nodes_visited;
+<a href=#402 id=402 data-nosnippet>402</a>        <span class="self">self</span>.taint.functions_visited += other.taint.functions_visited;
+<a href=#403 id=403 data-nosnippet>403</a>        <span class="self">self</span>.taint.sink_args_explored += other.taint.sink_args_explored;
+<a href=#404 id=404 data-nosnippet>404</a>        <span class="self">self</span>.taint.vulnerable += other.taint.vulnerable;
+<a href=#405 id=405 data-nosnippet>405</a>        <span class="self">self</span>.taint.sanitized += other.taint.sanitized;
+<a href=#406 id=406 data-nosnippet>406</a>        <span class="self">self</span>.taint.unknown += other.taint.unknown;
+<a href=#407 id=407 data-nosnippet>407</a>        <span class="self">self</span>.taint.clean += other.taint.clean;
+<a href=#408 id=408 data-nosnippet>408</a>        <span class="self">self</span>.graph.merge(<span class="kw-2">&amp;</span>other.graph);
+<a href=#409 id=409 data-nosnippet>409</a>        <span class="self">self</span>.funnel.merge(<span class="kw-2">&amp;</span>other.funnel);
+<a href=#410 id=410 data-nosnippet>410</a>        <span class="self">self</span>.checks.extend(other.checks);
+<a href=#411 id=411 data-nosnippet>411</a>    }
+<a href=#412 id=412 data-nosnippet>412</a>
+<a href=#413 id=413 data-nosnippet>413</a>    <span class="doccomment">/// Collapse per-group rows into one per-phase row, cap hits summed by
+<a href=#414 id=414 data-nosnippet>414</a>    /// name, suppressions summed by reason, and the slow lists trimmed to
+<a href=#415 id=415 data-nosnippet>415</a>    /// `SLOW_SAMPLE`. Call once, after every group has been merged.
+<a href=#416 id=416 data-nosnippet>416</a>    </span><span class="kw">pub fn </span>finalize(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
+<a href=#417 id=417 data-nosnippet>417</a>        <span class="kw">let </span><span class="kw-2">mut </span>phases: Vec&lt;PhaseTiming&gt; = Vec::new();
+<a href=#418 id=418 data-nosnippet>418</a>        <span class="kw">for </span>p <span class="kw">in </span><span class="kw-2">&amp;</span><span class="self">self</span>.phases {
+<a href=#419 id=419 data-nosnippet>419</a>            <span class="kw">match </span>phases.iter_mut().find(|e| e.phase == p.phase) {
+<a href=#420 id=420 data-nosnippet>420</a>                <span class="prelude-val">Some</span>(e) =&gt; e.ms += p.ms,
+<a href=#421 id=421 data-nosnippet>421</a>                <span class="prelude-val">None </span>=&gt; phases.push(p.clone()),
+<a href=#422 id=422 data-nosnippet>422</a>            }
+<a href=#423 id=423 data-nosnippet>423</a>        }
+<a href=#424 id=424 data-nosnippet>424</a>        <span class="self">self</span>.phases = phases;
+<a href=#425 id=425 data-nosnippet>425</a>
+<a href=#426 id=426 data-nosnippet>426</a>        <span class="kw">let </span><span class="kw-2">mut </span>caps: Vec&lt;CapHit&gt; = Vec::new();
+<a href=#427 id=427 data-nosnippet>427</a>        <span class="kw">for </span>c <span class="kw">in </span><span class="self">self</span>.caps.drain(..) {
+<a href=#428 id=428 data-nosnippet>428</a>            <span class="kw">match </span>caps.iter_mut().find(|e| e.cap == c.cap) {
+<a href=#429 id=429 data-nosnippet>429</a>                <span class="prelude-val">Some</span>(e) =&gt; e.hits += c.hits,
+<a href=#430 id=430 data-nosnippet>430</a>                <span class="prelude-val">None </span>=&gt; caps.push(c),
+<a href=#431 id=431 data-nosnippet>431</a>            }
+<a href=#432 id=432 data-nosnippet>432</a>        }
+<a href=#433 id=433 data-nosnippet>433</a>        <span class="self">self</span>.caps = caps;
+<a href=#434 id=434 data-nosnippet>434</a>
+<a href=#435 id=435 data-nosnippet>435</a>        <span class="kw">let </span><span class="kw-2">mut </span>suppressed: Vec&lt;SuppressionCount&gt; = Vec::new();
+<a href=#436 id=436 data-nosnippet>436</a>        <span class="kw">for </span>s <span class="kw">in </span><span class="self">self</span>.suppressed.drain(..) {
+<a href=#437 id=437 data-nosnippet>437</a>            <span class="kw">match </span>suppressed.iter_mut().find(|e| e.reason == s.reason) {
+<a href=#438 id=438 data-nosnippet>438</a>                <span class="prelude-val">Some</span>(e) =&gt; e.count += s.count,
+<a href=#439 id=439 data-nosnippet>439</a>                <span class="prelude-val">None </span>=&gt; suppressed.push(s),
+<a href=#440 id=440 data-nosnippet>440</a>            }
+<a href=#441 id=441 data-nosnippet>441</a>        }
+<a href=#442 id=442 data-nosnippet>442</a>        <span class="self">self</span>.suppressed = suppressed;
+<a href=#443 id=443 data-nosnippet>443</a>
+<a href=#444 id=444 data-nosnippet>444</a>        <span class="kw">let </span><span class="kw-2">mut </span>checks: Vec&lt;CheckTelemetry&gt; = Vec::new();
+<a href=#445 id=445 data-nosnippet>445</a>        <span class="kw">for </span>c <span class="kw">in </span><span class="self">self</span>.checks.drain(..) {
+<a href=#446 id=446 data-nosnippet>446</a>            <span class="kw">match </span>checks
+<a href=#447 id=447 data-nosnippet>447</a>                .iter_mut()
+<a href=#448 id=448 data-nosnippet>448</a>                .find(|e| e.id == c.id &amp;&amp; e.scope == c.scope)
+<a href=#449 id=449 data-nosnippet>449</a>            {
+<a href=#450 id=450 data-nosnippet>450</a>                <span class="prelude-val">Some</span>(e) =&gt; {
+<a href=#451 id=451 data-nosnippet>451</a>                    e.ran += c.ran;
+<a href=#452 id=452 data-nosnippet>452</a>                    e.findings += c.findings;
+<a href=#453 id=453 data-nosnippet>453</a>                    e.millis += c.millis;
+<a href=#454 id=454 data-nosnippet>454</a>                    <span class="kw">if </span><span class="macro">matches!</span>(e.outcome, CheckOutcome::Ok)
+<a href=#455 id=455 data-nosnippet>455</a>                        &amp;&amp; !<span class="macro">matches!</span>(c.outcome, CheckOutcome::Ok)
+<a href=#456 id=456 data-nosnippet>456</a>                    {
+<a href=#457 id=457 data-nosnippet>457</a>                        e.outcome = c.outcome;
+<a href=#458 id=458 data-nosnippet>458</a>                    }
+<a href=#459 id=459 data-nosnippet>459</a>                }
+<a href=#460 id=460 data-nosnippet>460</a>                <span class="prelude-val">None </span>=&gt; checks.push(c),
+<a href=#461 id=461 data-nosnippet>461</a>            }
+<a href=#462 id=462 data-nosnippet>462</a>        }
+<a href=#463 id=463 data-nosnippet>463</a>        <span class="self">self</span>.checks = checks;
+<a href=#464 id=464 data-nosnippet>464</a>
+<a href=#465 id=465 data-nosnippet>465</a>        <span class="self">self</span>.slowest_files.sort_by_key(|b| std::cmp::Reverse(b.ms));
+<a href=#466 id=466 data-nosnippet>466</a>        <span class="self">self</span>.slowest_files.truncate(SLOW_SAMPLE);
+<a href=#467 id=467 data-nosnippet>467</a>        <span class="self">self</span>.slowest_functions
+<a href=#468 id=468 data-nosnippet>468</a>            .sort_by_key(|b| std::cmp::Reverse(b.ms));
+<a href=#469 id=469 data-nosnippet>469</a>        <span class="self">self</span>.slowest_functions.truncate(SLOW_SAMPLE);
+<a href=#470 id=470 data-nosnippet>470</a>        <span class="self">self</span>.input.failed_files.sort();
+<a href=#471 id=471 data-nosnippet>471</a>        <span class="self">self</span>.input.failed_files.dedup();
+<a href=#472 id=472 data-nosnippet>472</a>        <span class="self">self</span>.input.failed_files.truncate(PARTIAL_SAMPLE);
+<a href=#473 id=473 data-nosnippet>473</a>        <span class="self">self</span>.input.parse_partial_files.truncate(PARTIAL_SAMPLE);
+<a href=#474 id=474 data-nosnippet>474</a>        <span class="self">self</span>.errors.sort();
+<a href=#475 id=475 data-nosnippet>475</a>        <span class="self">self</span>.errors.dedup();
+<a href=#476 id=476 data-nosnippet>476</a>        <span class="self">self</span>.errors.truncate(PARTIAL_SAMPLE);
+<a href=#477 id=477 data-nosnippet>477</a>    }
+<a href=#478 id=478 data-nosnippet>478</a>
+<a href=#479 id=479 data-nosnippet>479</a>    <span class="doccomment">/// True when nothing truncated, nothing degraded, every check succeeded, and every file parsed
+<a href=#480 id=480 data-nosnippet>480</a>    /// cleanly - i.e. when "no findings" actually means "nothing to find".
+<a href=#481 id=481 data-nosnippet>481</a>    ///
+<a href=#482 id=482 data-nosnippet>482</a>    /// ```
+<a href=#483 id=483 data-nosnippet>483</a>    /// use frensense_engine::analysis::taint::config::TaintConfig;
+<a href=#484 id=484 data-nosnippet>484</a>    /// use frensense_engine::analysis::taint::facts::FactTable;
+<a href=#485 id=485 data-nosnippet>485</a>    /// use frensense_engine::scan::scan;
+<a href=#486 id=486 data-nosnippet>486</a>    ///
+<a href=#487 id=487 data-nosnippet>487</a>    /// let config = TaintConfig::default();
+<a href=#488 id=488 data-nosnippet>488</a>    /// let facts = FactTable::from_config(&amp;config);
+<a href=#489 id=489 data-nosnippet>489</a>    /// let run = |path: &amp;str, src: &amp;str, ext: &amp;str| {
+<a href=#490 id=490 data-nosnippet>490</a>    ///     scan(&amp;[(path.into(), src.into(), ext.into())], &amp;config, &amp;facts).telemetry
+<a href=#491 id=491 data-nosnippet>491</a>    /// };
+<a href=#492 id=492 data-nosnippet>492</a>    ///
+<a href=#493 id=493 data-nosnippet>493</a>    /// // Every file parsed and every check ran: "no findings" means nothing to find.
+<a href=#494 id=494 data-nosnippet>494</a>    /// assert!(run("a.ts", "export function f() { return 1 }", "ts").is_complete());
+<a href=#495 id=495 data-nosnippet>495</a>    /// // A file the engine could not read is counted, so an empty result is not "clean".
+<a href=#496 id=496 data-nosnippet>496</a>    /// let t = run("a.zzz", "hello", "zzz");
+<a href=#497 id=497 data-nosnippet>497</a>    /// assert_eq!(t.input.failed, 1);
 <a href=#498 id=498 data-nosnippet>498</a>    /// assert!(!t.is_complete());
-<a href=#499 id=499 data-nosnippet>499</a>    /// ```
-<a href=#500 id=500 data-nosnippet>500</a>    </span><span class="attr">#[must_use]
-<a href=#501 id=501 data-nosnippet>501</a>    </span><span class="kw">pub fn </span>is_complete(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; bool {
-<a href=#502 id=502 data-nosnippet>502</a>        <span class="self">self</span>.caps.is_empty()
-<a href=#503 id=503 data-nosnippet>503</a>            &amp;&amp; <span class="self">self</span>.input.failed == <span class="number">0
-<a href=#504 id=504 data-nosnippet>504</a>            </span>&amp;&amp; (<span class="self">self</span>.input.unsupported == <span class="number">0 </span>|| <span class="self">self</span>.input.scanned &gt; <span class="number">0</span>)
-<a href=#505 id=505 data-nosnippet>505</a>            &amp;&amp; <span class="self">self</span>.errors.is_empty()
-<a href=#506 id=506 data-nosnippet>506</a>            &amp;&amp; <span class="self">self</span>.input.parse_partial == <span class="number">0
-<a href=#507 id=507 data-nosnippet>507</a>            </span>&amp;&amp; <span class="self">self
-<a href=#508 id=508 data-nosnippet>508</a>                </span>.checks
-<a href=#509 id=509 data-nosnippet>509</a>                .iter()
-<a href=#510 id=510 data-nosnippet>510</a>                .all(|c| <span class="macro">matches!</span>(c.outcome, CheckOutcome::Ok))
-<a href=#511 id=511 data-nosnippet>511</a>    }
-<a href=#512 id=512 data-nosnippet>512</a>}
-<a href=#513 id=513 data-nosnippet>513</a>
-<a href=#514 id=514 data-nosnippet>514</a><span class="doccomment">/// Milliseconds elapsed since `start`, as a reportable number.
-<a href=#515 id=515 data-nosnippet>515</a></span><span class="attr">#[must_use]
-<a href=#516 id=516 data-nosnippet>516</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>millis_since(start: std::time::Instant) -&gt; u128 {
-<a href=#517 id=517 data-nosnippet>517</a>    start.elapsed().as_millis()
-<a href=#518 id=518 data-nosnippet>518</a>}
-<a href=#519 id=519 data-nosnippet>519</a>
-<a href=#520 id=520 data-nosnippet>520</a><span class="attr">#[cfg(test)]
-<a href=#521 id=521 data-nosnippet>521</a></span><span class="kw">mod </span>tests {
-<a href=#522 id=522 data-nosnippet>522</a>    <span class="kw">use super</span>::{
-<a href=#523 id=523 data-nosnippet>523</a>        Cap, GraphSize, MISSED_CALLEE_SAMPLE, MISSED_CALLEE_TRACKED, ScanTelemetry, TaintFunnel,
-<a href=#524 id=524 data-nosnippet>524</a>        drain_caps,
-<a href=#525 id=525 data-nosnippet>525</a>    };
-<a href=#526 id=526 data-nosnippet>526</a>
-<a href=#527 id=527 data-nosnippet>527</a>    <span class="doccomment">/// The CLI scans one group per language family and merges the results: a
-<a href=#528 id=528 data-nosnippet>528</a>    /// group that walked no calls must not erase another group's counters, and
-<a href=#529 id=529 data-nosnippet>529</a>    /// the partition has to survive the fold.
-<a href=#530 id=530 data-nosnippet>530</a>    </span><span class="attr">#[test]
-<a href=#531 id=531 data-nosnippet>531</a>    </span><span class="kw">fn </span>merge_adds_the_graph_size_and_the_funnel() {
-<a href=#532 id=532 data-nosnippet>532</a>        <span class="kw">let </span><span class="kw-2">mut </span>a = ScanTelemetry {
-<a href=#533 id=533 data-nosnippet>533</a>            graph: GraphSize::new(<span class="number">3</span>, <span class="number">10</span>, <span class="number">12</span>, <span class="number">2</span>),
-<a href=#534 id=534 data-nosnippet>534</a>            <span class="comment">// 1 + 2 + 0 skipped + 4 unmatched + 2 sinks = 9 examined.
-<a href=#535 id=535 data-nosnippet>535</a>            </span>funnel: TaintFunnel::new(<span class="number">9</span>, (<span class="number">1</span>, <span class="number">2</span>, <span class="number">0</span>), <span class="number">4</span>, <span class="number">2</span>),
-<a href=#536 id=536 data-nosnippet>536</a>            ..ScanTelemetry::default()
-<a href=#537 id=537 data-nosnippet>537</a>        };
-<a href=#538 id=538 data-nosnippet>538</a>        <span class="kw">let </span>b = ScanTelemetry {
-<a href=#539 id=539 data-nosnippet>539</a>            graph: GraphSize::new(<span class="number">5</span>, <span class="number">20</span>, <span class="number">25</span>, <span class="number">7</span>),
-<a href=#540 id=540 data-nosnippet>540</a>            <span class="comment">// 0 + 1 + 3 skipped + 5 unmatched + 2 sinks = 11 examined.
-<a href=#541 id=541 data-nosnippet>541</a>            </span>funnel: TaintFunnel::new(<span class="number">11</span>, (<span class="number">0</span>, <span class="number">1</span>, <span class="number">3</span>), <span class="number">5</span>, <span class="number">2</span>),
-<a href=#542 id=542 data-nosnippet>542</a>            ..ScanTelemetry::default()
-<a href=#543 id=543 data-nosnippet>543</a>        };
-<a href=#544 id=544 data-nosnippet>544</a>
-<a href=#545 id=545 data-nosnippet>545</a>        a.merge(b);
-<a href=#546 id=546 data-nosnippet>546</a>
-<a href=#547 id=547 data-nosnippet>547</a>        <span class="macro">assert_eq!</span>(a.graph.functions, <span class="number">8</span>);
-<a href=#548 id=548 data-nosnippet>548</a>        <span class="macro">assert_eq!</span>(a.graph.nodes, <span class="number">30</span>);
-<a href=#549 id=549 data-nosnippet>549</a>        <span class="macro">assert_eq!</span>(a.graph.edges, <span class="number">37</span>);
-<a href=#550 id=550 data-nosnippet>550</a>        <span class="macro">assert_eq!</span>(a.graph.cross_edges, <span class="number">9</span>);
-<a href=#551 id=551 data-nosnippet>551</a>        <span class="macro">assert_eq!</span>(a.funnel.calls_examined, <span class="number">20</span>);
-<a href=#552 id=552 data-nosnippet>552</a>        <span class="macro">assert_eq!</span>(a.funnel.skipped(), <span class="number">7</span>);
-<a href=#553 id=553 data-nosnippet>553</a>        <span class="macro">assert_eq!</span>(a.funnel.not_a_sink, <span class="number">9</span>);
-<a href=#554 id=554 data-nosnippet>554</a>        <span class="macro">assert_eq!</span>(a.funnel.sink_calls, <span class="number">4</span>);
-<a href=#555 id=555 data-nosnippet>555</a>        <span class="macro">assert_eq!</span>(
-<a href=#556 id=556 data-nosnippet>556</a>            a.funnel.calls_examined,
-<a href=#557 id=557 data-nosnippet>557</a>            a.funnel.skipped() + a.funnel.not_a_sink + a.funnel.sink_calls,
-<a href=#558 id=558 data-nosnippet>558</a>            <span class="string">"the partition must survive the merge"
-<a href=#559 id=559 data-nosnippet>559</a>        </span>);
-<a href=#560 id=560 data-nosnippet>560</a>
-<a href=#561 id=561 data-nosnippet>561</a>        <span class="comment">// A group that analysed nothing contributes nothing.
-<a href=#562 id=562 data-nosnippet>562</a>        </span>a.merge(ScanTelemetry::default());
-<a href=#563 id=563 data-nosnippet>563</a>        <span class="macro">assert_eq!</span>(a.graph.nodes, <span class="number">30</span>);
-<a href=#564 id=564 data-nosnippet>564</a>        <span class="macro">assert_eq!</span>(a.funnel.calls_examined, <span class="number">20</span>);
-<a href=#565 id=565 data-nosnippet>565</a>    }
-<a href=#566 id=566 data-nosnippet>566</a>
-<a href=#567 id=567 data-nosnippet>567</a>    <span class="doccomment">/// The funnel names the callees it rejected, and a per-group fold sums
-<a href=#568 id=568 data-nosnippet>568</a>    /// the same name instead of duplicating it.
-<a href=#569 id=569 data-nosnippet>569</a>    </span><span class="attr">#[test]
-<a href=#570 id=570 data-nosnippet>570</a>    </span><span class="kw">fn </span>the_funnel_names_and_merges_the_callees_it_rejected() {
-<a href=#571 id=571 data-nosnippet>571</a>        <span class="kw">let </span><span class="kw-2">mut </span>a = TaintFunnel::default();
-<a href=#572 id=572 data-nosnippet>572</a>        a.record_unmatched(<span class="string">"read"</span>);
-<a href=#573 id=573 data-nosnippet>573</a>        a.record_unmatched(<span class="string">"read"</span>);
-<a href=#574 id=574 data-nosnippet>574</a>        a.record_unmatched(<span class="string">"noop"</span>);
-<a href=#575 id=575 data-nosnippet>575</a>
-<a href=#576 id=576 data-nosnippet>576</a>        <span class="kw">let </span><span class="kw-2">mut </span>b = TaintFunnel::default();
-<a href=#577 id=577 data-nosnippet>577</a>        b.record_unmatched(<span class="string">"read"</span>);
-<a href=#578 id=578 data-nosnippet>578</a>        b.record_unmatched(<span class="string">"deserialize"</span>);
-<a href=#579 id=579 data-nosnippet>579</a>
-<a href=#580 id=580 data-nosnippet>580</a>        a.merge(<span class="kw-2">&amp;</span>b);
-<a href=#581 id=581 data-nosnippet>581</a>
-<a href=#582 id=582 data-nosnippet>582</a>        <span class="macro">assert_eq!</span>(a.not_a_sink, <span class="number">5</span>);
-<a href=#583 id=583 data-nosnippet>583</a>        <span class="kw">let </span>top: Vec&lt;(<span class="kw-2">&amp;</span>str, usize)&gt; = a
-<a href=#584 id=584 data-nosnippet>584</a>            .top_unmatched()
-<a href=#585 id=585 data-nosnippet>585</a>            .into_iter()
-<a href=#586 id=586 data-nosnippet>586</a>            .map(|entry| (entry.callee.as_str(), entry.calls))
-<a href=#587 id=587 data-nosnippet>587</a>            .collect();
-<a href=#588 id=588 data-nosnippet>588</a>        <span class="macro">assert_eq!</span>(
-<a href=#589 id=589 data-nosnippet>589</a>            top,
-<a href=#590 id=590 data-nosnippet>590</a>            <span class="macro">vec!</span>[(<span class="string">"read"</span>, <span class="number">3</span>), (<span class="string">"deserialize"</span>, <span class="number">1</span>), (<span class="string">"noop"</span>, <span class="number">1</span>)],
-<a href=#591 id=591 data-nosnippet>591</a>            <span class="string">"busiest first, then by name: {top:?}"
-<a href=#592 id=592 data-nosnippet>592</a>        </span>);
-<a href=#593 id=593 data-nosnippet>593</a>    }
-<a href=#594 id=594 data-nosnippet>594</a>
-<a href=#595 id=595 data-nosnippet>595</a>    <span class="doccomment">/// The tracked list is bounded so a wide vocabulary cannot turn every
-<a href=#596 id=596 data-nosnippet>596</a>    /// report into a name dump; the count it explains is not.
-<a href=#597 id=597 data-nosnippet>597</a>    </span><span class="attr">#[test]
-<a href=#598 id=598 data-nosnippet>598</a>    </span><span class="kw">fn </span>the_tracked_callee_list_is_bounded_and_the_count_is_not() {
-<a href=#599 id=599 data-nosnippet>599</a>        <span class="kw">let </span><span class="kw-2">mut </span>wide = TaintFunnel::default();
-<a href=#600 id=600 data-nosnippet>600</a>        <span class="kw">for </span>i <span class="kw">in </span><span class="number">0</span>..(MISSED_CALLEE_TRACKED + <span class="number">5</span>) {
-<a href=#601 id=601 data-nosnippet>601</a>            wide.record_unmatched(<span class="kw-2">&amp;</span><span class="macro">format!</span>(<span class="string">"callee_{i}"</span>));
-<a href=#602 id=602 data-nosnippet>602</a>        }
-<a href=#603 id=603 data-nosnippet>603</a>        <span class="macro">assert_eq!</span>(
-<a href=#604 id=604 data-nosnippet>604</a>            wide.not_a_sink,
-<a href=#605 id=605 data-nosnippet>605</a>            MISSED_CALLEE_TRACKED + <span class="number">5</span>,
-<a href=#606 id=606 data-nosnippet>606</a>            <span class="string">"every rejected call is counted, even when its name is not kept"
-<a href=#607 id=607 data-nosnippet>607</a>        </span>);
-<a href=#608 id=608 data-nosnippet>608</a>        <span class="macro">assert_eq!</span>(wide.unmatched_callees.len(), MISSED_CALLEE_TRACKED);
-<a href=#609 id=609 data-nosnippet>609</a>        <span class="macro">assert_eq!</span>(
-<a href=#610 id=610 data-nosnippet>610</a>            wide.top_unmatched().len(),
-<a href=#611 id=611 data-nosnippet>611</a>            MISSED_CALLEE_SAMPLE,
-<a href=#612 id=612 data-nosnippet>612</a>            <span class="string">"the report keeps only the busiest handful"
-<a href=#613 id=613 data-nosnippet>613</a>        </span>);
-<a href=#614 id=614 data-nosnippet>614</a>
-<a href=#615 id=615 data-nosnippet>615</a>        <span class="comment">// Folding a second wide group in cannot grow the list past the bound.
-<a href=#616 id=616 data-nosnippet>616</a>        </span><span class="kw">let </span><span class="kw-2">mut </span>other = TaintFunnel::default();
-<a href=#617 id=617 data-nosnippet>617</a>        <span class="kw">for </span>i <span class="kw">in </span><span class="number">0</span>..MISSED_CALLEE_TRACKED {
-<a href=#618 id=618 data-nosnippet>618</a>            other.record_unmatched(<span class="kw-2">&amp;</span><span class="macro">format!</span>(<span class="string">"other_{i}"</span>));
-<a href=#619 id=619 data-nosnippet>619</a>        }
-<a href=#620 id=620 data-nosnippet>620</a>        wide.merge(<span class="kw-2">&amp;</span>other);
-<a href=#621 id=621 data-nosnippet>621</a>        <span class="macro">assert_eq!</span>(wide.unmatched_callees.len(), MISSED_CALLEE_TRACKED);
-<a href=#622 id=622 data-nosnippet>622</a>        <span class="macro">assert_eq!</span>(
-<a href=#623 id=623 data-nosnippet>623</a>            wide.top_unmatched()[<span class="number">0</span>].callee,
-<a href=#624 id=624 data-nosnippet>624</a>            <span class="string">"callee_0"</span>,
-<a href=#625 id=625 data-nosnippet>625</a>            <span class="string">"every count is tied, so the name decides the order"
-<a href=#626 id=626 data-nosnippet>626</a>        </span>);
-<a href=#627 id=627 data-nosnippet>627</a>    }
-<a href=#628 id=628 data-nosnippet>628</a>
-<a href=#629 id=629 data-nosnippet>629</a>    <span class="doccomment">/// The caps that used to truncate silently must reach the report with
-<a href=#630 id=630 data-nosnippet>630</a>    /// their stable ids, and a drain must reset them for the next scan.
-<a href=#631 id=631 data-nosnippet>631</a>    </span><span class="attr">#[test]
-<a href=#632 id=632 data-nosnippet>632</a>    </span><span class="kw">fn </span>formerly_silent_caps_reach_the_report() {
-<a href=#633 id=633 data-nosnippet>633</a>        <span class="kw">let _ </span>= drain_caps();
-<a href=#634 id=634 data-nosnippet>634</a>
-<a href=#635 id=635 data-nosnippet>635</a>        Cap::UafWalkNodes.record();
-<a href=#636 id=636 data-nosnippet>636</a>        Cap::UafWalkNodes.record();
-<a href=#637 id=637 data-nosnippet>637</a>        Cap::UafCalleeScanNodes.record();
-<a href=#638 id=638 data-nosnippet>638</a>        Cap::SsaDegraded.record();
-<a href=#639 id=639 data-nosnippet>639</a>
-<a href=#640 id=640 data-nosnippet>640</a>        <span class="kw">let </span>hits = drain_caps();
-<a href=#641 id=641 data-nosnippet>641</a>        <span class="kw">let </span>hits_for = |id: <span class="kw-2">&amp;</span>str| hits.iter().find(|hit| hit.cap == id).map(|hit| hit.hits);
-<a href=#642 id=642 data-nosnippet>642</a>        <span class="macro">assert_eq!</span>(hits_for(<span class="string">"uaf_walk_nodes"</span>), <span class="prelude-val">Some</span>(<span class="number">2</span>));
-<a href=#643 id=643 data-nosnippet>643</a>        <span class="macro">assert_eq!</span>(hits_for(<span class="string">"uaf_callee_scan_nodes"</span>), <span class="prelude-val">Some</span>(<span class="number">1</span>));
-<a href=#644 id=644 data-nosnippet>644</a>        <span class="macro">assert_eq!</span>(hits_for(<span class="string">"ssa_degraded"</span>), <span class="prelude-val">Some</span>(<span class="number">1</span>));
-<a href=#645 id=645 data-nosnippet>645</a>        <span class="macro">assert!</span>(drain_caps().is_empty(), <span class="string">"drain resets every cap counter"</span>);
-<a href=#646 id=646 data-nosnippet>646</a>    }
-<a href=#647 id=647 data-nosnippet>647</a>}
+<a href=#499 id=499 data-nosnippet>499</a>    /// // A file with syntax errors is analyzed from the recovered tree and flagged partial.
+<a href=#500 id=500 data-nosnippet>500</a>    /// let t = run("a.ts", "export function f( { return 1 ", "ts");
+<a href=#501 id=501 data-nosnippet>501</a>    /// assert_eq!(t.input.parse_partial, 1);
+<a href=#502 id=502 data-nosnippet>502</a>    /// assert!(!t.is_complete());
+<a href=#503 id=503 data-nosnippet>503</a>    /// ```
+<a href=#504 id=504 data-nosnippet>504</a>    </span><span class="attr">#[must_use]
+<a href=#505 id=505 data-nosnippet>505</a>    </span><span class="kw">pub fn </span>is_complete(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; bool {
+<a href=#506 id=506 data-nosnippet>506</a>        <span class="self">self</span>.caps.is_empty()
+<a href=#507 id=507 data-nosnippet>507</a>            &amp;&amp; <span class="self">self</span>.input.failed == <span class="number">0
+<a href=#508 id=508 data-nosnippet>508</a>            </span>&amp;&amp; (<span class="self">self</span>.input.unsupported == <span class="number">0 </span>|| <span class="self">self</span>.input.scanned &gt; <span class="number">0</span>)
+<a href=#509 id=509 data-nosnippet>509</a>            &amp;&amp; <span class="self">self</span>.errors.is_empty()
+<a href=#510 id=510 data-nosnippet>510</a>            &amp;&amp; <span class="self">self</span>.input.parse_partial == <span class="number">0
+<a href=#511 id=511 data-nosnippet>511</a>            </span>&amp;&amp; <span class="self">self
+<a href=#512 id=512 data-nosnippet>512</a>                </span>.checks
+<a href=#513 id=513 data-nosnippet>513</a>                .iter()
+<a href=#514 id=514 data-nosnippet>514</a>                .all(|c| <span class="macro">matches!</span>(c.outcome, CheckOutcome::Ok))
+<a href=#515 id=515 data-nosnippet>515</a>    }
+<a href=#516 id=516 data-nosnippet>516</a>}
+<a href=#517 id=517 data-nosnippet>517</a>
+<a href=#518 id=518 data-nosnippet>518</a><span class="doccomment">/// Milliseconds elapsed since `start`, as a reportable number.
+<a href=#519 id=519 data-nosnippet>519</a></span><span class="attr">#[must_use]
+<a href=#520 id=520 data-nosnippet>520</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>millis_since(start: std::time::Instant) -&gt; u128 {
+<a href=#521 id=521 data-nosnippet>521</a>    start.elapsed().as_millis()
+<a href=#522 id=522 data-nosnippet>522</a>}
+<a href=#523 id=523 data-nosnippet>523</a>
+<a href=#524 id=524 data-nosnippet>524</a><span class="attr">#[cfg(test)]
+<a href=#525 id=525 data-nosnippet>525</a></span><span class="kw">mod </span>tests;
 </code></pre></div></section></main></body></html>

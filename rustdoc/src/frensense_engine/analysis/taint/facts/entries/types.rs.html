@@ -474,5 +474,16 @@
 <a href=#474 id=474 data-nosnippet>474</a>        <span class="doccomment">/// Role string, `&lt;snake_case role&gt;[:&lt;label slug&gt;]`.
 <a href=#475 id=475 data-nosnippet>475</a>        </span>role: String,
 <a href=#476 id=476 data-nosnippet>476</a>    },
-<a href=#477 id=477 data-nosnippet>477</a>}
+<a href=#477 id=477 data-nosnippet>477</a>    <span class="doccomment">/// An HTTP client call that issues a request from inside the program
+<a href=#478 id=478 data-nosnippet>478</a>    /// (`fetch`, `axios.get`, `requests.get`, `http.Get`), keyed by language.
+<a href=#479 id=479 data-nosnippet>479</a>    /// This is the client side of the cross-runtime route join: the server
+<a href=#480 id=480 data-nosnippet>480</a>    /// side is `LanguageRoutePattern` plus the handler IR's `route_paths`.
+<a href=#481 id=481 data-nosnippet>481</a>    </span>LanguageHttpClient {
+<a href=#482 id=482 data-nosnippet>482</a>        <span class="doccomment">/// Language key the entry applies to.
+<a href=#483 id=483 data-nosnippet>483</a>        </span>language: String,
+<a href=#484 id=484 data-nosnippet>484</a>        <span class="doccomment">/// Client call as it appears at the call site (dotted for method
+<a href=#485 id=485 data-nosnippet>485</a>        /// calls: `axios.get`, `requests.post`, `http.Get`).
+<a href=#486 id=486 data-nosnippet>486</a>        </span>call: String,
+<a href=#487 id=487 data-nosnippet>487</a>    },
+<a href=#488 id=488 data-nosnippet>488</a>}
 </code></pre></div></section></main></body></html>

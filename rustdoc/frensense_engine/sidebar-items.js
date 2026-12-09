@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"constant":["VERSION"],"macro":[["dbg_trace",1]],"mod":["analysis","checks","debug_flags","graph","harness","ir","scan","telemetry"],"struct":["FileId"]};
+window.SIDEBAR_ITEMS = {"constant":["VERSION"],"mod":["analysis","checks","debug_flags","graph","harness","ir","scan","telemetry"],"struct":["FileId"]};

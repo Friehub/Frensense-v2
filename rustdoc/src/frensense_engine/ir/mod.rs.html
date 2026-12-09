@@ -27,7 +27,7 @@
 <a href=#27 id=27 data-nosnippet>27</a>/// after the script body, so the value's definition is in scope and no source
 <a href=#28 id=28 data-nosnippet>28</a>/// bytes are consumed. `frensense-packgen` declares this name as the XSS sink;
 <a href=#29 id=29 data-nosnippet>29</a>/// nothing else may use it.
-<a href=#30 id=30 data-nosnippet>30</a></span><span class="kw">pub const </span>TEMPLATE_SINK_CALL: <span class="kw-2">&amp;</span>str = <span class="string">"vhtml"</span>;
+<a href=#30 id=30 data-nosnippet>30</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">const </span>TEMPLATE_SINK_CALL: <span class="kw-2">&amp;</span>str = <span class="string">"vhtml"</span>;
 <a href=#31 id=31 data-nosnippet>31</a>
 <a href=#32 id=32 data-nosnippet>32</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">mod </span>control;
 <a href=#33 id=33 data-nosnippet>33</a><span class="kw">pub mod </span>function;

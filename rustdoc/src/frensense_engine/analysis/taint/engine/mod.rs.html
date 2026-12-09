@@ -104,7 +104,7 @@
 <a href=#104 id=104 data-nosnippet>104</a>/// `#[non_exhaustive]`: an evolving diagnostic DTO.
 <a href=#105 id=105 data-nosnippet>105</a></span><span class="attr">#[derive(Debug, Clone, PartialEq, Eq)]
 <a href=#106 id=106 data-nosnippet>106</a>#[non_exhaustive]
-<a href=#107 id=107 data-nosnippet>107</a></span><span class="kw">pub struct </span>CutSite {
+<a href=#107 id=107 data-nosnippet>107</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">struct </span>CutSite {
 <a href=#108 id=108 data-nosnippet>108</a>    <span class="doccomment">/// Reason class of the stop site; see the list above.
 <a href=#109 id=109 data-nosnippet>109</a>    </span><span class="kw">pub </span>kind: <span class="kw-2">&amp;</span><span class="lifetime">'static </span>str,
 <a href=#110 id=110 data-nosnippet>110</a>    <span class="doccomment">/// Function whose body contains the stop site.
@@ -347,497 +347,482 @@
 <a href=#347 id=347 data-nosnippet>347</a>        <span class="self">self</span>.source_desc = v;
 <a href=#348 id=348 data-nosnippet>348</a>        <span class="self">self
 <a href=#349 id=349 data-nosnippet>349</a>    </span>}
-<a href=#350 id=350 data-nosnippet>350</a>    <span class="doccomment">/// Set the byte range of the sink call.
-<a href=#351 id=351 data-nosnippet>351</a>    </span><span class="kw">pub fn </span>sink_span(<span class="kw-2">mut </span><span class="self">self</span>, v: <span class="prelude-ty">Option</span>&lt;(usize, usize)&gt;) -&gt; <span class="self">Self </span>{
-<a href=#352 id=352 data-nosnippet>352</a>        <span class="self">self</span>.sink_span = v;
+<a href=#350 id=350 data-nosnippet>350</a>    <span class="doccomment">/// Set the reconstructed source-to-sink chain.
+<a href=#351 id=351 data-nosnippet>351</a>    </span><span class="kw">pub fn </span>path(<span class="kw-2">mut </span><span class="self">self</span>, v: TaintPath) -&gt; <span class="self">Self </span>{
+<a href=#352 id=352 data-nosnippet>352</a>        <span class="self">self</span>.path = v;
 <a href=#353 id=353 data-nosnippet>353</a>        <span class="self">self
 <a href=#354 id=354 data-nosnippet>354</a>    </span>}
-<a href=#355 id=355 data-nosnippet>355</a>    <span class="doccomment">/// Set the reconstructed source-to-sink chain.
-<a href=#356 id=356 data-nosnippet>356</a>    </span><span class="kw">pub fn </span>path(<span class="kw-2">mut </span><span class="self">self</span>, v: TaintPath) -&gt; <span class="self">Self </span>{
-<a href=#357 id=357 data-nosnippet>357</a>        <span class="self">self</span>.path = v;
+<a href=#355 id=355 data-nosnippet>355</a>    <span class="doccomment">/// Set the distinct reasons the backward walk was cut short.
+<a href=#356 id=356 data-nosnippet>356</a>    </span><span class="kw">pub fn </span>cut_reasons(<span class="kw-2">mut </span><span class="self">self</span>, v: Vec&lt;<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str&gt;) -&gt; <span class="self">Self </span>{
+<a href=#357 id=357 data-nosnippet>357</a>        <span class="self">self</span>.cut_reasons = v;
 <a href=#358 id=358 data-nosnippet>358</a>        <span class="self">self
 <a href=#359 id=359 data-nosnippet>359</a>    </span>}
-<a href=#360 id=360 data-nosnippet>360</a>    <span class="doccomment">/// Set the distinct reasons the backward walk was cut short.
-<a href=#361 id=361 data-nosnippet>361</a>    </span><span class="kw">pub fn </span>cut_reasons(<span class="kw-2">mut </span><span class="self">self</span>, v: Vec&lt;<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str&gt;) -&gt; <span class="self">Self </span>{
-<a href=#362 id=362 data-nosnippet>362</a>        <span class="self">self</span>.cut_reasons = v;
-<a href=#363 id=363 data-nosnippet>363</a>        <span class="self">self
-<a href=#364 id=364 data-nosnippet>364</a>    </span>}
-<a href=#365 id=365 data-nosnippet>365</a>    <span class="doccomment">/// Set the concrete unresolvable stop sites.
-<a href=#366 id=366 data-nosnippet>366</a>    </span><span class="kw">pub fn </span>cut_sites(<span class="kw-2">mut </span><span class="self">self</span>, v: Vec&lt;CutSite&gt;) -&gt; <span class="self">Self </span>{
-<a href=#367 id=367 data-nosnippet>367</a>        <span class="self">self</span>.cut_sites = v;
-<a href=#368 id=368 data-nosnippet>368</a>        <span class="self">self
-<a href=#369 id=369 data-nosnippet>369</a>    </span>}
-<a href=#370 id=370 data-nosnippet>370</a>    <span class="doccomment">/// Set the bundle sanitizer facts that silenced this argument.
-<a href=#371 id=371 data-nosnippet>371</a>    </span><span class="kw">pub fn </span>suppressions(<span class="kw-2">mut </span><span class="self">self</span>, v: Vec&lt;SanitizerSuppression&gt;) -&gt; <span class="self">Self </span>{
-<a href=#372 id=372 data-nosnippet>372</a>        <span class="self">self</span>.suppressions = v;
-<a href=#373 id=373 data-nosnippet>373</a>        <span class="self">self
-<a href=#374 id=374 data-nosnippet>374</a>    </span>}
-<a href=#375 id=375 data-nosnippet>375</a>    <span class="doccomment">/// Finish, returning the [`SinkFinding`].
-<a href=#376 id=376 data-nosnippet>376</a>    </span><span class="kw">pub fn </span>build(<span class="self">self</span>) -&gt; SinkFinding {
-<a href=#377 id=377 data-nosnippet>377</a>        SinkFinding {
-<a href=#378 id=378 data-nosnippet>378</a>            function: <span class="self">self</span>.function,
-<a href=#379 id=379 data-nosnippet>379</a>            sink: <span class="self">self</span>.sink,
-<a href=#380 id=380 data-nosnippet>380</a>            arg_slot: <span class="self">self</span>.arg_slot,
-<a href=#381 id=381 data-nosnippet>381</a>            alert: <span class="self">self</span>.alert,
-<a href=#382 id=382 data-nosnippet>382</a>            verdict: <span class="self">self</span>.verdict,
-<a href=#383 id=383 data-nosnippet>383</a>            finding_class: <span class="self">self</span>.finding_class,
-<a href=#384 id=384 data-nosnippet>384</a>            role: <span class="self">self</span>.role,
-<a href=#385 id=385 data-nosnippet>385</a>            label: <span class="self">self</span>.label,
-<a href=#386 id=386 data-nosnippet>386</a>            source_desc: <span class="self">self</span>.source_desc,
-<a href=#387 id=387 data-nosnippet>387</a>            sink_span: <span class="self">self</span>.sink_span,
-<a href=#388 id=388 data-nosnippet>388</a>            path: <span class="self">self</span>.path,
-<a href=#389 id=389 data-nosnippet>389</a>            cut_reasons: <span class="self">self</span>.cut_reasons,
-<a href=#390 id=390 data-nosnippet>390</a>            cut_sites: <span class="self">self</span>.cut_sites,
-<a href=#391 id=391 data-nosnippet>391</a>            suppressions: <span class="self">self</span>.suppressions,
-<a href=#392 id=392 data-nosnippet>392</a>        }
-<a href=#393 id=393 data-nosnippet>393</a>    }
-<a href=#394 id=394 data-nosnippet>394</a>}
-<a href=#395 id=395 data-nosnippet>395</a>
-<a href=#396 id=396 data-nosnippet>396</a><span class="comment">// ---------------------------------------------------------------------------
-<a href=#397 id=397 data-nosnippet>397</a>// Engine
-<a href=#398 id=398 data-nosnippet>398</a>// ---------------------------------------------------------------------------
+<a href=#360 id=360 data-nosnippet>360</a>    <span class="doccomment">/// Finish, returning the [`SinkFinding`].
+<a href=#361 id=361 data-nosnippet>361</a>    </span><span class="kw">pub fn </span>build(<span class="self">self</span>) -&gt; SinkFinding {
+<a href=#362 id=362 data-nosnippet>362</a>        SinkFinding {
+<a href=#363 id=363 data-nosnippet>363</a>            function: <span class="self">self</span>.function,
+<a href=#364 id=364 data-nosnippet>364</a>            sink: <span class="self">self</span>.sink,
+<a href=#365 id=365 data-nosnippet>365</a>            arg_slot: <span class="self">self</span>.arg_slot,
+<a href=#366 id=366 data-nosnippet>366</a>            alert: <span class="self">self</span>.alert,
+<a href=#367 id=367 data-nosnippet>367</a>            verdict: <span class="self">self</span>.verdict,
+<a href=#368 id=368 data-nosnippet>368</a>            finding_class: <span class="self">self</span>.finding_class,
+<a href=#369 id=369 data-nosnippet>369</a>            role: <span class="self">self</span>.role,
+<a href=#370 id=370 data-nosnippet>370</a>            label: <span class="self">self</span>.label,
+<a href=#371 id=371 data-nosnippet>371</a>            source_desc: <span class="self">self</span>.source_desc,
+<a href=#372 id=372 data-nosnippet>372</a>            sink_span: <span class="self">self</span>.sink_span,
+<a href=#373 id=373 data-nosnippet>373</a>            path: <span class="self">self</span>.path,
+<a href=#374 id=374 data-nosnippet>374</a>            cut_reasons: <span class="self">self</span>.cut_reasons,
+<a href=#375 id=375 data-nosnippet>375</a>            cut_sites: <span class="self">self</span>.cut_sites,
+<a href=#376 id=376 data-nosnippet>376</a>            suppressions: <span class="self">self</span>.suppressions,
+<a href=#377 id=377 data-nosnippet>377</a>        }
+<a href=#378 id=378 data-nosnippet>378</a>    }
+<a href=#379 id=379 data-nosnippet>379</a>}
+<a href=#380 id=380 data-nosnippet>380</a>
+<a href=#381 id=381 data-nosnippet>381</a><span class="comment">// ---------------------------------------------------------------------------
+<a href=#382 id=382 data-nosnippet>382</a>// Engine
+<a href=#383 id=383 data-nosnippet>383</a>// ---------------------------------------------------------------------------
+<a href=#384 id=384 data-nosnippet>384</a>
+<a href=#385 id=385 data-nosnippet>385</a></span><span class="doccomment">/// One link in an interned k=1 call-site stack (phase 5): the call through
+<a href=#386 id=386 data-nosnippet>386</a>/// which the current function was entered, chained to the previous link.
+<a href=#387 id=387 data-nosnippet>387</a></span><span class="attr">#[derive(Debug, Clone, Copy)]
+<a href=#388 id=388 data-nosnippet>388</a></span><span class="kw">struct </span>CtxLink {
+<a href=#389 id=389 data-nosnippet>389</a>    parent: u32,
+<a href=#390 id=390 data-nosnippet>390</a>    caller_fn: usize,
+<a href=#391 id=391 data-nosnippet>391</a>    site: NodeKey,
+<a href=#392 id=392 data-nosnippet>392</a>}
+<a href=#393 id=393 data-nosnippet>393</a>
+<a href=#394 id=394 data-nosnippet>394</a><span class="doccomment">/// Safety valve: stack depth and total interned chains; beyond the cap the
+<a href=#395 id=395 data-nosnippet>395</a>/// context collapses to the empty stack (k=0 for that walk - sound, merely
+<a href=#396 id=396 data-nosnippet>396</a>/// less precise).
+<a href=#397 id=397 data-nosnippet>397</a></span><span class="kw">const </span>MAX_CTX_DEPTH: usize = <span class="number">8</span>;
+<a href=#398 id=398 data-nosnippet>398</a><span class="kw">const </span>MAX_CTX_CHAINS: usize = <span class="number">4096</span>;
 <a href=#399 id=399 data-nosnippet>399</a>
-<a href=#400 id=400 data-nosnippet>400</a></span><span class="doccomment">/// One link in an interned k=1 call-site stack (phase 5): the call through
-<a href=#401 id=401 data-nosnippet>401</a>/// which the current function was entered, chained to the previous link.
-<a href=#402 id=402 data-nosnippet>402</a></span><span class="attr">#[derive(Debug, Clone, Copy)]
-<a href=#403 id=403 data-nosnippet>403</a></span><span class="kw">struct </span>CtxLink {
-<a href=#404 id=404 data-nosnippet>404</a>    parent: u32,
-<a href=#405 id=405 data-nosnippet>405</a>    caller_fn: usize,
-<a href=#406 id=406 data-nosnippet>406</a>    site: NodeKey,
-<a href=#407 id=407 data-nosnippet>407</a>}
+<a href=#400 id=400 data-nosnippet>400</a><span class="doccomment">/// Route-registration predicate for the engine's per-call-site framing
+<a href=#401 id=401 data-nosnippet>401</a>/// (schema §5.1): the harness's `is_route_registration`, file path included.
+<a href=#402 id=402 data-nosnippet>402</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">type </span>RouteRegistration = <span class="kw">fn</span>(
+<a href=#403 id=403 data-nosnippet>403</a>    callee_text: <span class="kw-2">&amp;</span>str,
+<a href=#404 id=404 data-nosnippet>404</a>    path: <span class="kw-2">&amp;</span>str,
+<a href=#405 id=405 data-nosnippet>405</a>    spec: <span class="kw-2">&amp;</span><span class="kw">dyn </span>frensense_lang::spec::LanguageSpec,
+<a href=#406 id=406 data-nosnippet>406</a>    facts: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>FactTable&gt;,
+<a href=#407 id=407 data-nosnippet>407</a>) -&gt; bool;
 <a href=#408 id=408 data-nosnippet>408</a>
-<a href=#409 id=409 data-nosnippet>409</a><span class="doccomment">/// Safety valve: stack depth and total interned chains; beyond the cap the
-<a href=#410 id=410 data-nosnippet>410</a>/// context collapses to the empty stack (k=0 for that walk - sound, merely
-<a href=#411 id=411 data-nosnippet>411</a>/// less precise).
-<a href=#412 id=412 data-nosnippet>412</a></span><span class="kw">const </span>MAX_CTX_DEPTH: usize = <span class="number">8</span>;
-<a href=#413 id=413 data-nosnippet>413</a><span class="kw">const </span>MAX_CTX_CHAINS: usize = <span class="number">4096</span>;
-<a href=#414 id=414 data-nosnippet>414</a>
-<a href=#415 id=415 data-nosnippet>415</a><span class="doccomment">/// Route-registration predicate for the engine's per-call-site framing
-<a href=#416 id=416 data-nosnippet>416</a>/// (schema §5.1): the harness's `is_route_registration`, file path included.
-<a href=#417 id=417 data-nosnippet>417</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">type </span>RouteRegistration = <span class="kw">fn</span>(
-<a href=#418 id=418 data-nosnippet>418</a>    callee_text: <span class="kw-2">&amp;</span>str,
-<a href=#419 id=419 data-nosnippet>419</a>    path: <span class="kw-2">&amp;</span>str,
-<a href=#420 id=420 data-nosnippet>420</a>    spec: <span class="kw-2">&amp;</span><span class="kw">dyn </span>frensense_lang::spec::LanguageSpec,
-<a href=#421 id=421 data-nosnippet>421</a>    facts: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>FactTable&gt;,
-<a href=#422 id=422 data-nosnippet>422</a>) -&gt; bool;
-<a href=#423 id=423 data-nosnippet>423</a>
-<a href=#424 id=424 data-nosnippet>424</a><span class="doccomment">/// Per-call-site origin memo key: `(fn, block, instruction) → origin`.
-<a href=#425 id=425 data-nosnippet>425</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">type </span>CallSiteOrigins =
-<a href=#426 id=426 data-nosnippet>426</a>    std::cell::RefCell&lt;FxHashMap&lt;(usize, usize, usize), <span class="prelude-ty">Option</span>&lt;String&gt;&gt;&gt;;
-<a href=#427 id=427 data-nosnippet>427</a>
-<a href=#428 id=428 data-nosnippet>428</a><span class="doccomment">/// Demand-driven backward taint engine over the whole-program SVFG.
-<a href=#429 id=429 data-nosnippet>429</a></span><span class="attr">#[derive(Debug)]
-<a href=#430 id=430 data-nosnippet>430</a></span><span class="kw">pub struct </span>BackwardTaintEngine&lt;<span class="lifetime">'a</span>&gt; {
-<a href=#431 id=431 data-nosnippet>431</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) prog: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>ProgramSvfg&lt;<span class="lifetime">'a</span>&gt;,
-<a href=#432 id=432 data-nosnippet>432</a>    config: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>TaintConfig,
-<a href=#433 id=433 data-nosnippet>433</a>    <span class="doccomment">/// Merged fact table (sink signatures + sanitizer facts), built once.
-<a href=#434 id=434 data-nosnippet>434</a>    </span>facts: FactTable,
-<a href=#435 id=435 data-nosnippet>435</a>    <span class="doccomment">/// If `true` (the default), honour summary-driven pass-through
-<a href=#436 id=436 data-nosnippet>436</a>    /// suppression, this is what makes "stop when you hit a sanitizer →
-<a href=#437 id=437 data-nosnippet>437</a>    /// safe" work across call boundaries: a sanitizing callee's summary
-<a href=#438 id=438 data-nosnippet>438</a>    /// removes the local arg→dest leak edge, so the backward walk proceeds
-<a href=#439 id=439 data-nosnippet>439</a>    /// through the callee's FormalRet (past its sanitizer) instead.
-<a href=#440 id=440 data-nosnippet>440</a>    </span>honour_suppression: bool,
-<a href=#441 id=441 data-nosnippet>441</a>    <span class="doccomment">/// Reverse cross-edge index, built lazily on first use:
-<a href=#442 id=442 data-nosnippet>442</a>    /// `(callee_fn, to_node) → [(caller_fn, from_node)]`.
-<a href=#443 id=443 data-nosnippet>443</a>    </span>reverse_cross: FxHashMap&lt;(usize, NodeKey), Vec&lt;(usize, NodeKey)&gt;&gt;,
-<a href=#444 id=444 data-nosnippet>444</a>
-<a href=#445 id=445 data-nosnippet>445</a>    <span class="doccomment">/// Every explored sink argument with its verdict.
-<a href=#446 id=446 data-nosnippet>446</a>    </span><span class="kw">pub </span>findings: Vec&lt;SinkFinding&gt;,
-<a href=#447 id=447 data-nosnippet>447</a>    <span class="doccomment">/// Exploration statistics.
-<a href=#448 id=448 data-nosnippet>448</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) stats: BackwardStats,
-<a href=#449 id=449 data-nosnippet>449</a>    <span class="doccomment">/// Where call sites left the analysis, counted as they are examined (see
-<a href=#450 id=450 data-nosnippet>450</a>    /// [`crate::telemetry::TaintFunnel`]).
-<a href=#451 id=451 data-nosnippet>451</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) funnel: <span class="kw">crate</span>::telemetry::TaintFunnel,
-<a href=#452 id=452 data-nosnippet>452</a>    <span class="doccomment">/// Per-function guard maps, built lazily on first entry into the fn.
-<a href=#453 id=453 data-nosnippet>453</a>    </span>guard_maps: FxHashMap&lt;usize, GuardMap&gt;,
-<a href=#454 id=454 data-nosnippet>454</a>    <span class="doccomment">/// Per-function value lattices, built lazily on first walk into the fn.
-<a href=#455 id=455 data-nosnippet>455</a>    /// Used to cut backward branches at provably constant/range values.
-<a href=#456 id=456 data-nosnippet>456</a>    </span>value_infos: FxHashMap&lt;usize, <span class="kw">crate</span>::analysis::value::ValueInfo&gt;,
-<a href=#457 id=457 data-nosnippet>457</a>    <span class="doccomment">/// Bounded k=1 call-site stacks (phase 5): interned chains of
-<a href=#458 id=458 data-nosnippet>458</a>    /// `(caller_fn, call_site)` entries. Id 0 is the empty stack (k=0).
-<a href=#459 id=459 data-nosnippet>459</a>    /// The stack top is the call site through which the *current* function
-<a href=#460 id=460 data-nosnippet>460</a>    /// was entered; `FormalParam` crossings keep only that site's actual
-<a href=#461 id=461 data-nosnippet>461</a>    /// arguments. Over-cap chains collapse to 0 (k→0, sound).
-<a href=#462 id=462 data-nosnippet>462</a>    </span>ctx_chains: Vec&lt;CtxLink&gt;,
-<a href=#463 id=463 data-nosnippet>463</a>    ctx_interner: FxHashMap&lt;(u32, usize, NodeKey), u32&gt;,
-<a href=#464 id=464 data-nosnippet>464</a>    <span class="doccomment">/// Function-name → source-file mapping for path step locations
-<a href=#465 id=465 data-nosnippet>465</a>    /// (populated via [`with_fn_file`]; empty in tests without files).
-<a href=#466 id=466 data-nosnippet>466</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) fn_file: FxHashMap&lt;String, String&gt;,
-<a href=#467 id=467 data-nosnippet>467</a>    <span class="doccomment">/// Per-call-site origin record (see [`CallSiteOrigins`]).
-<a href=#468 id=468 data-nosnippet>468</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) call_site_origins: CallSiteOrigins,
-<a href=#469 id=469 data-nosnippet>469</a>    <span class="doccomment">/// Per-file external package imports: `file_path -&gt; local_name -&gt; PackageImport`.
-<a href=#470 id=470 data-nosnippet>470</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) file_package_imports:
-<a href=#471 id=471 data-nosnippet>471</a>        FxHashMap&lt;String, FxHashMap&lt;String, <span class="kw">crate</span>::graph::module::PackageImport&gt;&gt;,
-<a href=#472 id=472 data-nosnippet>472</a>    <span class="doccomment">/// Route-registration predicate for per-call-site framing, wired from
-<a href=#473 id=473 data-nosnippet>473</a>    /// the harness via `BackwardTaintEngine::with_route_registration`
-<a href=#474 id=474 data-nosnippet>474</a>    /// (schema §5.1 of the framework-scope doc). Consulted before a
-<a href=#475 id=475 data-nosnippet>475</a>    /// framework-stemmable receiver is treated as a source; `None` keeps
-<a href=#476 id=476 data-nosnippet>476</a>    /// the pre-wiring behaviour (spec verbs only, no pack route patterns).
-<a href=#477 id=477 data-nosnippet>477</a>    </span><span class="kw">pub </span>route_registration: <span class="prelude-ty">Option</span>&lt;RouteRegistration&gt;,
-<a href=#478 id=478 data-nosnippet>478</a>    <span class="doccomment">/// When `true`, reconstruct the walked source→sink chain per vulnerable
-<a href=#479 id=479 data-nosnippet>479</a>    /// finding (small extra bookkeeping; path reporting needs it).
-<a href=#480 id=480 data-nosnippet>480</a>    </span>capture_paths: bool,
-<a href=#481 id=481 data-nosnippet>481</a>    <span class="doccomment">/// BFS parent of each visited node for the *current* root exploration,
-<a href=#482 id=482 data-nosnippet>482</a>    /// consumed right after `explore_from` in `explore_call_site`.
-<a href=#483 id=483 data-nosnippet>483</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) current_parents: FxHashMap&lt;(usize, NodeKey), (usize, NodeKey)&gt;,
-<a href=#484 id=484 data-nosnippet>484</a>    <span class="doccomment">/// Sink-argument node of the walk in progress; it never gets a parent.
-<a href=#485 id=485 data-nosnippet>485</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) current_root: <span class="prelude-ty">Option</span>&lt;(usize, NodeKey)&gt;,
-<a href=#486 id=486 data-nosnippet>486</a>    <span class="doccomment">/// The functions whose sink exploration dominated the run, kept as a
-<a href=#487 id=487 data-nosnippet>487</a>    /// bounded top-`SLOW_SAMPLE` list rather than one row per function: a
-<a href=#488 id=488 data-nosnippet>488</a>    /// report that says "93% of the time was these ten functions" is the
-<a href=#489 id=489 data-nosnippet>489</a>    /// starting point for a performance fix, a per-function dump is not.
-<a href=#490 id=490 data-nosnippet>490</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) fn_timings: Vec&lt;<span class="kw">crate</span>::telemetry::FunctionTiming&gt;,
-<a href=#491 id=491 data-nosnippet>491</a>}
-<a href=#492 id=492 data-nosnippet>492</a>
-<a href=#493 id=493 data-nosnippet>493</a><span class="doccomment">/// Per-root exploration state (not per-node: a node can be re-explored from
-<a href=#494 id=494 data-nosnippet>494</a>/// another sink root with a different outcome, that's the point of verdicts).
-<a href=#495 id=495 data-nosnippet>495</a></span><span class="attr">#[derive(Default)]
-<a href=#496 id=496 data-nosnippet>496</a></span><span class="kw">struct </span>ExploreState {
-<a href=#497 id=497 data-nosnippet>497</a>    sink_role: <span class="kw">crate</span>::analysis::taint::role::SinkRole,
-<a href=#498 id=498 data-nosnippet>498</a>    sink_label: <span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#499 id=499 data-nosnippet>499</a>    <span class="doccomment">/// Sink call name as configured/declared. Config-declared sinks carry no
-<a href=#500 id=500 data-nosnippet>500</a>    /// label, so this is the fallback that gives them a class.
-<a href=#501 id=501 data-nosnippet>501</a>    </span>sink_name: String,
-<a href=#502 id=502 data-nosnippet>502</a>    <span class="doccomment">/// Resolved class for this sink (vocabulary label first, then call
-<a href=#503 id=503 data-nosnippet>503</a>    /// name); class-scoped sanitizer and guard matching use it.
-<a href=#504 id=504 data-nosnippet>504</a>    </span>sink_class: <span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#505 id=505 data-nosnippet>505</a>    saw_source: bool,
-<a href=#506 id=506 data-nosnippet>506</a>    <span class="doccomment">/// The first source node reached (for path reconstruction).
-<a href=#507 id=507 data-nosnippet>507</a>    </span>source_node: <span class="prelude-ty">Option</span>&lt;(usize, NodeKey)&gt;,
-<a href=#508 id=508 data-nosnippet>508</a>    <span class="doccomment">/// Human description of the first source found (access path / call name).
-<a href=#509 id=509 data-nosnippet>509</a>    </span>source_desc: <span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#510 id=510 data-nosnippet>510</a>    saw_sanitized_root_only: bool,
-<a href=#511 id=511 data-nosnippet>511</a>    saw_unknown: bool,
-<a href=#512 id=512 data-nosnippet>512</a>    <span class="doccomment">/// Nodes whose predecessors were fully expanded for this root, keyed by
-<a href=#513 id=513 data-nosnippet>513</a>    /// `(function, node, use-context block, field-demand, call-site context)`.
-<a href=#514 id=514 data-nosnippet>514</a>    /// The context is part of the key because the guard-stop decision is
-<a href=#515 id=515 data-nosnippet>515</a>    /// context-dependent: a shared node first visited with a guard-stopped
-<a href=#516 id=516 data-nosnippet>516</a>    /// context must still be expanded when reached again with an unguarded
-<a href=#517 id=517 data-nosnippet>517</a>    /// context (bounded by O(E) - a node re-enqueues at most once per
-<a href=#518 id=518 data-nosnippet>518</a>    /// distinct consumer block).
-<a href=#519 id=519 data-nosnippet>519</a>    ///
-<a href=#520 id=520 data-nosnippet>520</a>    /// The demand flag distinguishes walks that read a *specific field*
-<a href=#521 id=521 data-nosnippet>521</a>    /// (`sink(o.f)` - value arrives only through field-matching store edges)
-<a href=#522 id=522 data-nosnippet>522</a>    /// from walks that consume the container *as a whole* (`sink(o)` - every
-<a href=#523 id=523 data-nosnippet>523</a>    /// stored value counts). A field-demand walk reaching an allocation must
-<a href=#524 id=524 data-nosnippet>524</a>    /// not follow the whole-container fill edges back into sibling stores.
-<a href=#525 id=525 data-nosnippet>525</a>    ///
-<a href=#526 id=526 data-nosnippet>526</a>    /// The context is the interned k=1 call-site stack (phase 5): the same
-<a href=#527 id=527 data-nosnippet>527</a>    /// node entered through a different invocation is a distinct state.
-<a href=#528 id=528 data-nosnippet>528</a>    </span>visited: FxHashSet&lt;(usize, NodeKey, BlockId, bool, u32)&gt;,
-<a href=#529 id=529 data-nosnippet>529</a>    <span class="doccomment">/// Distinct `(function, node)` pairs seen, for stats only.
-<a href=#530 id=530 data-nosnippet>530</a>    </span>seen_nodes: FxHashSet&lt;(usize, NodeKey)&gt;,
-<a href=#531 id=531 data-nosnippet>531</a>    <span class="doccomment">/// Silent stop sites hit during this root's exploration, for
-<a href=#532 id=532 data-nosnippet>532</a>    /// `--explain` diagnostics (pure bookkeeping; no analysis effect).
-<a href=#533 id=533 data-nosnippet>533</a>    </span>cuts: Vec&lt;<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str&gt;,
-<a href=#534 id=534 data-nosnippet>534</a>    <span class="doccomment">/// Concrete unresolvable stop sites behind the `"unresolvable"` cut.
-<a href=#535 id=535 data-nosnippet>535</a>    </span>cut_sites: Vec&lt;CutSite&gt;,
-<a href=#536 id=536 data-nosnippet>536</a>    <span class="doccomment">/// Bundle sanitizer facts that cut this root's exploration.
-<a href=#537 id=537 data-nosnippet>537</a>    </span>suppressions: Vec&lt;SanitizerSuppression&gt;,
-<a href=#538 id=538 data-nosnippet>538</a>}
-<a href=#539 id=539 data-nosnippet>539</a>
-<a href=#540 id=540 data-nosnippet>540</a><span class="doccomment">/// Human-readable description of the taint origin at a source node:
-<a href=#541 id=541 data-nosnippet>541</a>/// the source call name (`.getQuery()`) or the member access path
-<a href=#542 id=542 data-nosnippet>542</a>/// (`req.body.args`). Returns `None` when the node is not a source.
-<a href=#543 id=543 data-nosnippet>543</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>source_description(
-<a href=#544 id=544 data-nosnippet>544</a>    ir: <span class="kw-2">&amp;</span>FunctionIR,
-<a href=#545 id=545 data-nosnippet>545</a>    config: <span class="kw-2">&amp;</span>TaintConfig,
-<a href=#546 id=546 data-nosnippet>546</a>    facts: <span class="kw-2">&amp;</span>FactTable,
-<a href=#547 id=547 data-nosnippet>547</a>    key: <span class="kw-2">&amp;</span>NodeKey,
-<a href=#548 id=548 data-nosnippet>548</a>) -&gt; <span class="prelude-ty">Option</span>&lt;String&gt; {
-<a href=#549 id=549 data-nosnippet>549</a>    <span class="kw">let </span>sources = <span class="kw">crate</span>::analysis::forward::SourceScope::for_ir(config, facts, ir);
-<a href=#550 id=550 data-nosnippet>550</a>    <span class="kw">let </span>NodeKey {
-<a href=#551 id=551 data-nosnippet>551</a>        block,
-<a href=#552 id=552 data-nosnippet>552</a>        instr_idx: <span class="prelude-val">Some</span>(idx),
-<a href=#553 id=553 data-nosnippet>553</a>        var,
-<a href=#554 id=554 data-nosnippet>554</a>    } = <span class="kw-2">*</span>key
-<a href=#555 id=555 data-nosnippet>555</a>    <span class="kw">else </span>{
-<a href=#556 id=556 data-nosnippet>556</a>        <span class="kw">return </span><span class="prelude-val">None</span>;
-<a href=#557 id=557 data-nosnippet>557</a>    };
-<a href=#558 id=558 data-nosnippet>558</a>    <span class="kw">let </span>b = ir.blocks.get(<span class="kw-2">&amp;</span>block)<span class="question-mark">?</span>;
-<a href=#559 id=559 data-nosnippet>559</a>    <span class="kw">if </span>idx &gt;= b.instructions.len() {
-<a href=#560 id=560 data-nosnippet>560</a>        <span class="comment">// Parameter sentinel. The source is the parameter's own name when
-<a href=#561 id=561 data-nosnippet>561</a>        // that name is registered; when it was matched by its TYPE instead
-<a href=#562 id=562 data-nosnippet>562</a>        // (`Path(q): Path&lt;P&gt;`, `*http.Request`), the name is all we can
-<a href=#563 id=563 data-nosnippet>563</a>        // report - returning `None` used to render the origin as
-<a href=#564 id=564 data-nosnippet>564</a>        // "unknown origin", which read like an engine bug.
-<a href=#565 id=565 data-nosnippet>565</a>        </span><span class="kw">let </span>meta = ir.var_metadata.get(<span class="kw-2">&amp;</span>var)<span class="question-mark">?</span>;
-<a href=#566 id=566 data-nosnippet>566</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(name) = meta.source_name.clone()
-<a href=#567 id=567 data-nosnippet>567</a>            &amp;&amp; sources.contains(<span class="kw-2">&amp;</span>name)
-<a href=#568 id=568 data-nosnippet>568</a>        {
-<a href=#569 id=569 data-nosnippet>569</a>            <span class="kw">return </span><span class="prelude-val">Some</span>(name);
-<a href=#570 id=570 data-nosnippet>570</a>        }
-<a href=#571 id=571 data-nosnippet>571</a>        <span class="kw">let </span>ty = meta.type_name.clone()<span class="question-mark">?</span>;
-<a href=#572 id=572 data-nosnippet>572</a>        <span class="kw">let </span>matched = <span class="kw">crate</span>::analysis::forward::predicates::source_path_matches(
-<a href=#573 id=573 data-nosnippet>573</a>            <span class="kw-2">&amp;</span>sources,
-<a href=#574 id=574 data-nosnippet>574</a>            <span class="kw-2">&amp;</span>ty,
-<a href=#575 id=575 data-nosnippet>575</a>            ty.split(<span class="string">"::"</span>).next().unwrap_or(<span class="kw-2">&amp;</span>ty),
-<a href=#576 id=576 data-nosnippet>576</a>        );
-<a href=#577 id=577 data-nosnippet>577</a>        <span class="kw">return </span>matched.then(|| meta.source_name.clone().unwrap_or(ty));
-<a href=#578 id=578 data-nosnippet>578</a>    }
-<a href=#579 id=579 data-nosnippet>579</a>    <span class="kw">match </span><span class="kw-2">&amp;</span>b.instructions[idx] {
-<a href=#580 id=580 data-nosnippet>580</a>        Instruction::CallStatic {
-<a href=#581 id=581 data-nosnippet>581</a>            func,
-<a href=#582 id=582 data-nosnippet>582</a>            dest: <span class="prelude-val">Some</span>(d),
-<a href=#583 id=583 data-nosnippet>583</a>            ..
-<a href=#584 id=584 data-nosnippet>584</a>        } <span class="kw">if </span>sources.contains(func) &amp;&amp; <span class="kw-2">*</span>d == var =&gt; <span class="prelude-val">Some</span>(func.clone()),
-<a href=#585 id=585 data-nosnippet>585</a>        Instruction::CallVirtual {
-<a href=#586 id=586 data-nosnippet>586</a>            method,
-<a href=#587 id=587 data-nosnippet>587</a>            dest: <span class="prelude-val">Some</span>(d),
-<a href=#588 id=588 data-nosnippet>588</a>            receiver,
-<a href=#589 id=589 data-nosnippet>589</a>            ..
-<a href=#590 id=590 data-nosnippet>590</a>        } <span class="kw">if </span><span class="kw-2">*</span>d == var =&gt; {
-<a href=#591 id=591 data-nosnippet>591</a>            <span class="comment">// Module-qualified calls (`random.randint(...)`) lower as
-<a href=#592 id=592 data-nosnippet>592</a>            // CallVirtual: prefer the full `receiver.method` path (dotted
-<a href=#593 id=593 data-nosnippet>593</a>            // source facts), fall back to the bare method name.
-<a href=#594 id=594 data-nosnippet>594</a>            </span><span class="kw">if </span>sources.contains(method) {
-<a href=#595 id=595 data-nosnippet>595</a>                <span class="kw">return </span><span class="prelude-val">Some</span>(method.clone());
-<a href=#596 id=596 data-nosnippet>596</a>            }
-<a href=#597 id=597 data-nosnippet>597</a>            <span class="kw">if let </span>Operand::Var(r) = receiver
-<a href=#598 id=598 data-nosnippet>598</a>                &amp;&amp; <span class="kw">let </span><span class="prelude-val">Some</span>(root) = <span class="kw">crate</span>::analysis::taint::facts::FactTable::receiver_root(ir, <span class="kw-2">*</span>r)
-<a href=#599 id=599 data-nosnippet>599</a>            {
-<a href=#600 id=600 data-nosnippet>600</a>                <span class="kw">let </span>path = <span class="macro">format!</span>(<span class="string">"{root}.{method}"</span>);
-<a href=#601 id=601 data-nosnippet>601</a>                <span class="kw">if </span>sources.contains(<span class="kw-2">&amp;</span>path)
-<a href=#602 id=602 data-nosnippet>602</a>                    || sources.iter().any(|s| {
-<a href=#603 id=603 data-nosnippet>603</a>                        path.starts_with(s.as_str()) &amp;&amp; path.as_bytes().get(s.len()) == <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span><span class="string">b'.'</span>)
-<a href=#604 id=604 data-nosnippet>604</a>                    })
-<a href=#605 id=605 data-nosnippet>605</a>                {
-<a href=#606 id=606 data-nosnippet>606</a>                    <span class="kw">return </span><span class="prelude-val">Some</span>(path);
-<a href=#607 id=607 data-nosnippet>607</a>                }
-<a href=#608 id=608 data-nosnippet>608</a>            }
-<a href=#609 id=609 data-nosnippet>609</a>            <span class="prelude-val">None
-<a href=#610 id=610 data-nosnippet>610</a>        </span>}
-<a href=#611 id=611 data-nosnippet>611</a>        Instruction::LoadField { base, field, .. } =&gt; {
-<a href=#612 id=612 data-nosnippet>612</a>            <span class="kw">let </span>path = member_access_path(ir, <span class="kw-2">*</span>base, field);
-<a href=#613 id=613 data-nosnippet>613</a>            <span class="kw">let </span>root = path.split(<span class="string">'.'</span>).next().unwrap_or(<span class="string">""</span>);
-<a href=#614 id=614 data-nosnippet>614</a>            <span class="kw">if </span>source_path_matches(<span class="kw-2">&amp;</span>sources, <span class="kw-2">&amp;</span>path, root) {
-<a href=#615 id=615 data-nosnippet>615</a>                <span class="prelude-val">Some</span>(path)
-<a href=#616 id=616 data-nosnippet>616</a>            } <span class="kw">else </span>{
-<a href=#617 id=617 data-nosnippet>617</a>                <span class="prelude-val">None
-<a href=#618 id=618 data-nosnippet>618</a>            </span>}
-<a href=#619 id=619 data-nosnippet>619</a>        }
-<a href=#620 id=620 data-nosnippet>620</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
-<a href=#621 id=621 data-nosnippet>621</a>    }
-<a href=#622 id=622 data-nosnippet>622</a>}
-<a href=#623 id=623 data-nosnippet>623</a>
-<a href=#624 id=624 data-nosnippet>624</a><span class="kw">impl</span>&lt;<span class="lifetime">'a</span>&gt; BackwardTaintEngine&lt;<span class="lifetime">'a</span>&gt; {
-<a href=#625 id=625 data-nosnippet>625</a>    <span class="doccomment">/// Creates an engine over `prog` using `config`, with the fact table derived from the config, summary suppression on and path capture on.
-<a href=#626 id=626 data-nosnippet>626</a>    </span><span class="kw">pub fn </span>new(prog: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>ProgramSvfg&lt;<span class="lifetime">'a</span>&gt;, config: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>TaintConfig) -&gt; <span class="self">Self </span>{
-<a href=#627 id=627 data-nosnippet>627</a>        <span class="self">Self </span>{
-<a href=#628 id=628 data-nosnippet>628</a>            prog,
-<a href=#629 id=629 data-nosnippet>629</a>            config,
-<a href=#630 id=630 data-nosnippet>630</a>            facts: FactTable::from_config(config),
-<a href=#631 id=631 data-nosnippet>631</a>            route_registration: <span class="prelude-val">None</span>,
-<a href=#632 id=632 data-nosnippet>632</a>            honour_suppression: <span class="bool-val">true</span>,
-<a href=#633 id=633 data-nosnippet>633</a>            reverse_cross: FxHashMap::default(),
-<a href=#634 id=634 data-nosnippet>634</a>            guard_maps: FxHashMap::default(),
-<a href=#635 id=635 data-nosnippet>635</a>            value_infos: FxHashMap::default(),
-<a href=#636 id=636 data-nosnippet>636</a>            ctx_chains: <span class="macro">vec!</span>[CtxLink {
-<a href=#637 id=637 data-nosnippet>637</a>                parent: <span class="number">0</span>,
-<a href=#638 id=638 data-nosnippet>638</a>                caller_fn: <span class="number">0</span>,
-<a href=#639 id=639 data-nosnippet>639</a>                site: NodeKey::phi(BlockId(<span class="number">0</span>), VarId(<span class="number">0</span>)),
-<a href=#640 id=640 data-nosnippet>640</a>            }],
-<a href=#641 id=641 data-nosnippet>641</a>            ctx_interner: FxHashMap::default(),
-<a href=#642 id=642 data-nosnippet>642</a>            capture_paths: <span class="bool-val">true</span>,
-<a href=#643 id=643 data-nosnippet>643</a>            current_parents: FxHashMap::default(),
-<a href=#644 id=644 data-nosnippet>644</a>            current_root: <span class="prelude-val">None</span>,
-<a href=#645 id=645 data-nosnippet>645</a>            fn_timings: Vec::new(),
-<a href=#646 id=646 data-nosnippet>646</a>            fn_file: FxHashMap::default(),
-<a href=#647 id=647 data-nosnippet>647</a>            call_site_origins: std::cell::RefCell::new(FxHashMap::default()),
-<a href=#648 id=648 data-nosnippet>648</a>            file_package_imports: FxHashMap::default(),
-<a href=#649 id=649 data-nosnippet>649</a>            findings: Vec::new(),
-<a href=#650 id=650 data-nosnippet>650</a>            stats: BackwardStats::default(),
-<a href=#651 id=651 data-nosnippet>651</a>            funnel: <span class="kw">crate</span>::telemetry::TaintFunnel::default(),
-<a href=#652 id=652 data-nosnippet>652</a>        }
-<a href=#653 id=653 data-nosnippet>653</a>    }
-<a href=#654 id=654 data-nosnippet>654</a>
-<a href=#655 id=655 data-nosnippet>655</a>    <span class="doccomment">/// Merge additional (e.g. bundle-learned) facts over the built-in table.
-<a href=#656 id=656 data-nosnippet>656</a>    /// Bundle-learned source patterns must be merged into the scan's
-<a href=#657 id=657 data-nosnippet>657</a>    /// `TaintConfig` by the caller (see `FactTable::source_patterns`):
-<a href=#658 id=658 data-nosnippet>658</a>    /// this engine holds the config behind a shared reference.
-<a href=#659 id=659 data-nosnippet>659</a>    </span><span class="kw">pub fn </span>with_fact_table(<span class="kw-2">mut </span><span class="self">self</span>, facts: <span class="kw-2">&amp;</span>FactTable) -&gt; <span class="self">Self </span>{
-<a href=#660 id=660 data-nosnippet>660</a>        <span class="self">self</span>.facts.merge(facts);
-<a href=#661 id=661 data-nosnippet>661</a>        <span class="self">self
-<a href=#662 id=662 data-nosnippet>662</a>    </span>}
-<a href=#663 id=663 data-nosnippet>663</a>
-<a href=#664 id=664 data-nosnippet>664</a>    <span class="doccomment">/// Provide the function-name → source-file mapping so captured taint
-<a href=#665 id=665 data-nosnippet>665</a>    /// paths carry real file locations per step (cross-function and
-<a href=#666 id=666 data-nosnippet>666</a>    /// cross-file flows otherwise report the function name as the file).
-<a href=#667 id=667 data-nosnippet>667</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>with_fn_file(<span class="kw-2">mut </span><span class="self">self</span>, fn_file: <span class="kw-2">&amp;</span>FxHashMap&lt;String, String&gt;) -&gt; <span class="self">Self </span>{
-<a href=#668 id=668 data-nosnippet>668</a>        <span class="self">self</span>.fn_file = fn_file.clone();
-<a href=#669 id=669 data-nosnippet>669</a>        <span class="self">self
-<a href=#670 id=670 data-nosnippet>670</a>    </span>}
-<a href=#671 id=671 data-nosnippet>671</a>
-<a href=#672 id=672 data-nosnippet>672</a>    <span class="doccomment">/// Wire the harness's `is_route_registration` predicate into the engine
-<a href=#673 id=673 data-nosnippet>673</a>    /// so the backward analysis consults it before arming a framework
-<a href=#674 id=674 data-nosnippet>674</a>    /// origin (schema §5.1 of the framework-scope doc).
-<a href=#675 id=675 data-nosnippet>675</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>with_route_registration(<span class="kw-2">mut </span><span class="self">self</span>, predicate: RouteRegistration) -&gt; <span class="self">Self </span>{
-<a href=#676 id=676 data-nosnippet>676</a>        <span class="self">self</span>.route_registration = <span class="prelude-val">Some</span>(predicate);
-<a href=#677 id=677 data-nosnippet>677</a>        <span class="self">self
-<a href=#678 id=678 data-nosnippet>678</a>    </span>}
-<a href=#679 id=679 data-nosnippet>679</a>
-<a href=#680 id=680 data-nosnippet>680</a>    <span class="doccomment">/// Provides, per file, the packages that file imports, so package-scoped sources, sinks and sanitizers only apply in files that import their package.
-<a href=#681 id=681 data-nosnippet>681</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>with_file_package_imports(
-<a href=#682 id=682 data-nosnippet>682</a>        <span class="kw-2">mut </span><span class="self">self</span>,
-<a href=#683 id=683 data-nosnippet>683</a>        imports: <span class="kw-2">&amp;</span>FxHashMap&lt;String, FxHashMap&lt;String, <span class="kw">crate</span>::graph::module::PackageImport&gt;&gt;,
-<a href=#684 id=684 data-nosnippet>684</a>    ) -&gt; <span class="self">Self </span>{
-<a href=#685 id=685 data-nosnippet>685</a>        <span class="self">self</span>.file_package_imports = imports.clone();
-<a href=#686 id=686 data-nosnippet>686</a>        <span class="self">self
-<a href=#687 id=687 data-nosnippet>687</a>    </span>}
-<a href=#688 id=688 data-nosnippet>688</a>
-<a href=#689 id=689 data-nosnippet>689</a>    <span class="doccomment">/// Disable summary-driven pass-through suppression (over-approximating
-<a href=#690 id=690 data-nosnippet>690</a>    /// mode: any caller-side arg→dest edge leaks the walk past sanitizing
-<a href=#691 id=691 data-nosnippet>691</a>    /// callees, so verdicts may be `Vulnerable` where the precise mode says
-<a href=#692 id=692 data-nosnippet>692</a>    /// `Sanitized`). Useful as a sound upper bound.
-<a href=#693 id=693 data-nosnippet>693</a>    </span><span class="attr">#[cfg(test)]
-<a href=#694 id=694 data-nosnippet>694</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>without_suppression(<span class="kw-2">mut </span><span class="self">self</span>) -&gt; <span class="self">Self </span>{
-<a href=#695 id=695 data-nosnippet>695</a>        <span class="self">self</span>.honour_suppression = <span class="bool-val">false</span>;
-<a href=#696 id=696 data-nosnippet>696</a>        <span class="self">self
-<a href=#697 id=697 data-nosnippet>697</a>    </span>}
-<a href=#698 id=698 data-nosnippet>698</a>
-<a href=#699 id=699 data-nosnippet>699</a>    <span class="doccomment">/// Build the reverse cross-edge index once.
-<a href=#700 id=700 data-nosnippet>700</a>    </span><span class="kw">fn </span>ensure_reverse_index(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
-<a href=#701 id=701 data-nosnippet>701</a>        <span class="kw">if </span>!<span class="self">self</span>.reverse_cross.is_empty() {
-<a href=#702 id=702 data-nosnippet>702</a>            <span class="kw">return</span>;
-<a href=#703 id=703 data-nosnippet>703</a>        }
-<a href=#704 id=704 data-nosnippet>704</a>        <span class="kw">for </span>((from_f, from_k), edges) <span class="kw">in </span><span class="kw-2">&amp;</span><span class="self">self</span>.prog.cross_edges {
-<a href=#705 id=705 data-nosnippet>705</a>            <span class="kw">for </span>(to_f, to_k) <span class="kw">in </span>edges {
-<a href=#706 id=706 data-nosnippet>706</a>                <span class="self">self</span>.reverse_cross
-<a href=#707 id=707 data-nosnippet>707</a>                    .entry((<span class="kw-2">*</span>to_f, <span class="kw-2">*</span>to_k))
-<a href=#708 id=708 data-nosnippet>708</a>                    .or_default()
-<a href=#709 id=709 data-nosnippet>709</a>                    .push((<span class="kw-2">*</span>from_f, <span class="kw-2">*</span>from_k));
-<a href=#710 id=710 data-nosnippet>710</a>            }
-<a href=#711 id=711 data-nosnippet>711</a>        }
-<a href=#712 id=712 data-nosnippet>712</a>        <span class="kw">for </span>v <span class="kw">in </span><span class="self">self</span>.reverse_cross.values_mut() {
-<a href=#713 id=713 data-nosnippet>713</a>            v.sort_by_key(|(f, k)| (<span class="kw-2">*</span>f, k.block.<span class="number">0</span>, k.instr_idx, k.var.<span class="number">0</span>));
-<a href=#714 id=714 data-nosnippet>714</a>            v.dedup();
-<a href=#715 id=715 data-nosnippet>715</a>        }
-<a href=#716 id=716 data-nosnippet>716</a>    }
-<a href=#717 id=717 data-nosnippet>717</a>
-<a href=#718 id=718 data-nosnippet>718</a>    <span class="doccomment">/// Record `node`'s BFS parent on first discovery only. `visited` is keyed
-<a href=#719 id=719 data-nosnippet>719</a>    /// by (node, block, field, context), so one node is reached several times;
-<a href=#720 id=720 data-nosnippet>720</a>    /// letting a later arrival overwrite the parent chained nodes into cycles
-<a href=#721 id=721 data-nosnippet>721</a>    /// and `reconstruct_path` then walked the cycle up to `len + 1` steps
-<a href=#722 id=722 data-nosnippet>722</a>    /// (paths of ~98 000 steps on redis, a 350 MB report). The first parent is
-<a href=#723 id=723 data-nosnippet>723</a>    /// the BFS-shortest and keeps the chain acyclic. The root never gets one.
-<a href=#724 id=724 data-nosnippet>724</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>record_parent(<span class="kw-2">&amp;mut </span><span class="self">self</span>, node: (usize, NodeKey), parent: (usize, NodeKey)) {
-<a href=#725 id=725 data-nosnippet>725</a>        <span class="kw">if </span><span class="prelude-val">Some</span>(node) == <span class="self">self</span>.current_root {
-<a href=#726 id=726 data-nosnippet>726</a>            <span class="kw">return</span>;
-<a href=#727 id=727 data-nosnippet>727</a>        }
-<a href=#728 id=728 data-nosnippet>728</a>        <span class="self">self</span>.current_parents.entry(node).or_insert(parent);
-<a href=#729 id=729 data-nosnippet>729</a>    }
-<a href=#730 id=730 data-nosnippet>730</a>
-<a href=#731 id=731 data-nosnippet>731</a>    <span class="doccomment">/// The per-function value lattice for `fi`, computed once on first use.
-<a href=#732 id=732 data-nosnippet>732</a>    </span><span class="kw">fn </span>value_info_for(<span class="kw-2">&amp;mut </span><span class="self">self</span>, fi: usize) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span><span class="kw">crate</span>::analysis::value::ValueInfo&gt; {
-<a href=#733 id=733 data-nosnippet>733</a>        <span class="kw">if </span>!<span class="self">self</span>.value_infos.contains_key(<span class="kw-2">&amp;</span>fi) {
-<a href=#734 id=734 data-nosnippet>734</a>            <span class="kw">let </span>ir = <span class="self">self</span>.prog.functions[fi].ir;
-<a href=#735 id=735 data-nosnippet>735</a>            <span class="self">self</span>.value_infos
-<a href=#736 id=736 data-nosnippet>736</a>                .insert(fi, <span class="kw">crate</span>::analysis::value::analyze(ir));
-<a href=#737 id=737 data-nosnippet>737</a>        }
-<a href=#738 id=738 data-nosnippet>738</a>        <span class="self">self</span>.value_infos.get(<span class="kw-2">&amp;</span>fi)
-<a href=#739 id=739 data-nosnippet>739</a>    }
-<a href=#740 id=740 data-nosnippet>740</a>
-<a href=#741 id=741 data-nosnippet>741</a>    <span class="doccomment">/// Run the demand-driven analysis over every configured sink argument.
-<a href=#742 id=742 data-nosnippet>742</a>    </span><span class="kw">pub fn </span>run(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
-<a href=#743 id=743 data-nosnippet>743</a>        <span class="self">self</span>.ensure_reverse_index();
-<a href=#744 id=744 data-nosnippet>744</a>
-<a href=#745 id=745 data-nosnippet>745</a>        <span class="kw">let </span>probe = <span class="kw">crate</span>::debug_flags::DebugFlags::get().mem;
-<a href=#746 id=746 data-nosnippet>746</a>        <span class="kw">let </span><span class="kw-2">mut </span>last_rss = <span class="kw">crate</span>::debug_flags::rss_kb();
-<a href=#747 id=747 data-nosnippet>747</a>        <span class="kw">for </span>fi <span class="kw">in </span><span class="number">0</span>..<span class="self">self</span>.prog.functions.len() {
-<a href=#748 id=748 data-nosnippet>748</a>            <span class="kw">let </span>fn_started = std::time::Instant::now();
-<a href=#749 id=749 data-nosnippet>749</a>            <span class="kw">let </span>args_before = <span class="self">self</span>.stats.sink_args_explored;
-<a href=#750 id=750 data-nosnippet>750</a>            <span class="kw">let </span>ir = <span class="self">self</span>.prog.functions[fi].ir;
-<a href=#751 id=751 data-nosnippet>751</a>            <span class="comment">// Guard map per function (task 8.3): guards + dominators.
-<a href=#752 id=752 data-nosnippet>752</a>            // Package-import context arms package-scoped guard-style
-<a href=#753 id=753 data-nosnippet>753</a>            // sanitizers through their import origin (single-file
-<a href=#754 id=754 data-nosnippet>754</a>            // fallback when the function's own file is untracked).
-<a href=#755 id=755 data-nosnippet>755</a>            </span><span class="kw">let </span>fn_name = <span class="self">self</span>.prog.functions[fi].name.clone();
-<a href=#756 id=756 data-nosnippet>756</a>            <span class="kw">let </span>imports = <span class="kw">crate</span>::graph::module::imports_for_function(
-<a href=#757 id=757 data-nosnippet>757</a>                <span class="kw-2">&amp;</span><span class="self">self</span>.fn_file,
-<a href=#758 id=758 data-nosnippet>758</a>                <span class="kw-2">&amp;</span><span class="self">self</span>.file_package_imports,
-<a href=#759 id=759 data-nosnippet>759</a>                <span class="kw-2">&amp;</span>fn_name,
-<a href=#760 id=760 data-nosnippet>760</a>            );
-<a href=#761 id=761 data-nosnippet>761</a>            <span class="self">self</span>.guard_maps
-<a href=#762 id=762 data-nosnippet>762</a>                .entry(fi)
-<a href=#763 id=763 data-nosnippet>763</a>                .or_insert_with(|| GuardMap::build(ir, <span class="kw-2">&amp;</span><span class="self">self</span>.facts, <span class="self">self</span>.config, imports));
-<a href=#764 id=764 data-nosnippet>764</a>            <span class="kw">let </span><span class="kw-2">mut </span>block_ids: Vec&lt;BlockId&gt; = ir.blocks.keys().copied().collect();
-<a href=#765 id=765 data-nosnippet>765</a>            block_ids.sort_by_key(|b| b.<span class="number">0</span>);
-<a href=#766 id=766 data-nosnippet>766</a>
-<a href=#767 id=767 data-nosnippet>767</a>            <span class="kw">for </span><span class="kw-2">&amp;</span>block <span class="kw">in </span><span class="kw-2">&amp;</span>block_ids {
-<a href=#768 id=768 data-nosnippet>768</a>                <span class="kw">let </span>bdata = <span class="kw-2">&amp;</span>ir.blocks[<span class="kw-2">&amp;</span>block];
-<a href=#769 id=769 data-nosnippet>769</a>                <span class="kw">for </span>(idx, instr) <span class="kw">in </span>bdata.instructions.iter().enumerate() {
-<a href=#770 id=770 data-nosnippet>770</a>                    <span class="kw">let </span>before = <span class="kw">if </span>probe {
-<a href=#771 id=771 data-nosnippet>771</a>                        <span class="kw">crate</span>::debug_flags::rss_kb()
-<a href=#772 id=772 data-nosnippet>772</a>                    } <span class="kw">else </span>{
-<a href=#773 id=773 data-nosnippet>773</a>                        <span class="number">0
-<a href=#774 id=774 data-nosnippet>774</a>                    </span>};
-<a href=#775 id=775 data-nosnippet>775</a>                    <span class="self">self</span>.explore_call_site(fi, block, idx, instr);
-<a href=#776 id=776 data-nosnippet>776</a>                    <span class="kw">if </span>probe {
-<a href=#777 id=777 data-nosnippet>777</a>                        <span class="kw">let </span>now = <span class="kw">crate</span>::debug_flags::rss_kb();
-<a href=#778 id=778 data-nosnippet>778</a>                        <span class="kw">if </span>now.saturating_sub(before) &gt; <span class="number">5_000 </span>{
-<a href=#779 id=779 data-nosnippet>779</a>                            <span class="macro">eprintln!</span>(
-<a href=#780 id=780 data-nosnippet>780</a>                                <span class="string">"[mem]     site fn={} blk={} idx={} delta_kb={}"</span>,
-<a href=#781 id=781 data-nosnippet>781</a>                                <span class="self">self</span>.prog.functions[fi].name,
-<a href=#782 id=782 data-nosnippet>782</a>                                block.<span class="number">0</span>,
-<a href=#783 id=783 data-nosnippet>783</a>                                idx,
-<a href=#784 id=784 data-nosnippet>784</a>                                now - before
-<a href=#785 id=785 data-nosnippet>785</a>                            );
-<a href=#786 id=786 data-nosnippet>786</a>                        }
-<a href=#787 id=787 data-nosnippet>787</a>                    }
-<a href=#788 id=788 data-nosnippet>788</a>                }
-<a href=#789 id=789 data-nosnippet>789</a>            }
-<a href=#790 id=790 data-nosnippet>790</a>            <span class="kw">if </span>probe {
-<a href=#791 id=791 data-nosnippet>791</a>                <span class="kw">let </span>now = <span class="kw">crate</span>::debug_flags::rss_kb();
-<a href=#792 id=792 data-nosnippet>792</a>                <span class="kw">if </span>now.saturating_sub(last_rss) &gt; <span class="number">10_000 </span>{
-<a href=#793 id=793 data-nosnippet>793</a>                    <span class="macro">eprintln!</span>(
-<a href=#794 id=794 data-nosnippet>794</a>                        <span class="string">"[mem]   taint fn={} rss_kb={} delta_kb={} guards={} vals={}"</span>,
-<a href=#795 id=795 data-nosnippet>795</a>                        <span class="self">self</span>.prog.functions[fi].name,
-<a href=#796 id=796 data-nosnippet>796</a>                        now,
-<a href=#797 id=797 data-nosnippet>797</a>                        now - last_rss,
-<a href=#798 id=798 data-nosnippet>798</a>                        <span class="self">self</span>.guard_maps.len(),
-<a href=#799 id=799 data-nosnippet>799</a>                        <span class="self">self</span>.value_infos.len()
-<a href=#800 id=800 data-nosnippet>800</a>                    );
-<a href=#801 id=801 data-nosnippet>801</a>                }
-<a href=#802 id=802 data-nosnippet>802</a>                last_rss = now;
+<a href=#409 id=409 data-nosnippet>409</a><span class="doccomment">/// Per-call-site origin memo key: `(fn, block, instruction) → origin`.
+<a href=#410 id=410 data-nosnippet>410</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">type </span>CallSiteOrigins =
+<a href=#411 id=411 data-nosnippet>411</a>    std::cell::RefCell&lt;FxHashMap&lt;(usize, usize, usize), <span class="prelude-ty">Option</span>&lt;String&gt;&gt;&gt;;
+<a href=#412 id=412 data-nosnippet>412</a>
+<a href=#413 id=413 data-nosnippet>413</a><span class="doccomment">/// Demand-driven backward taint engine over the whole-program SVFG.
+<a href=#414 id=414 data-nosnippet>414</a></span><span class="attr">#[derive(Debug)]
+<a href=#415 id=415 data-nosnippet>415</a></span><span class="kw">pub struct </span>BackwardTaintEngine&lt;<span class="lifetime">'a</span>&gt; {
+<a href=#416 id=416 data-nosnippet>416</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) prog: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>ProgramSvfg&lt;<span class="lifetime">'a</span>&gt;,
+<a href=#417 id=417 data-nosnippet>417</a>    config: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>TaintConfig,
+<a href=#418 id=418 data-nosnippet>418</a>    <span class="doccomment">/// Merged fact table (sink signatures + sanitizer facts), built once.
+<a href=#419 id=419 data-nosnippet>419</a>    </span>facts: FactTable,
+<a href=#420 id=420 data-nosnippet>420</a>    <span class="doccomment">/// If `true` (the default), honour summary-driven pass-through
+<a href=#421 id=421 data-nosnippet>421</a>    /// suppression, this is what makes "stop when you hit a sanitizer →
+<a href=#422 id=422 data-nosnippet>422</a>    /// safe" work across call boundaries: a sanitizing callee's summary
+<a href=#423 id=423 data-nosnippet>423</a>    /// removes the local arg→dest leak edge, so the backward walk proceeds
+<a href=#424 id=424 data-nosnippet>424</a>    /// through the callee's FormalRet (past its sanitizer) instead.
+<a href=#425 id=425 data-nosnippet>425</a>    </span>honour_suppression: bool,
+<a href=#426 id=426 data-nosnippet>426</a>    <span class="doccomment">/// Reverse cross-edge index, built lazily on first use:
+<a href=#427 id=427 data-nosnippet>427</a>    /// `(callee_fn, to_node) → [(caller_fn, from_node)]`.
+<a href=#428 id=428 data-nosnippet>428</a>    </span>reverse_cross: FxHashMap&lt;(usize, NodeKey), Vec&lt;(usize, NodeKey)&gt;&gt;,
+<a href=#429 id=429 data-nosnippet>429</a>
+<a href=#430 id=430 data-nosnippet>430</a>    <span class="doccomment">/// Every explored sink argument with its verdict.
+<a href=#431 id=431 data-nosnippet>431</a>    </span><span class="kw">pub </span>findings: Vec&lt;SinkFinding&gt;,
+<a href=#432 id=432 data-nosnippet>432</a>    <span class="doccomment">/// Exploration statistics.
+<a href=#433 id=433 data-nosnippet>433</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) stats: BackwardStats,
+<a href=#434 id=434 data-nosnippet>434</a>    <span class="doccomment">/// Where call sites left the analysis, counted as they are examined (see
+<a href=#435 id=435 data-nosnippet>435</a>    /// [`crate::telemetry::TaintFunnel`]).
+<a href=#436 id=436 data-nosnippet>436</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) funnel: <span class="kw">crate</span>::telemetry::TaintFunnel,
+<a href=#437 id=437 data-nosnippet>437</a>    <span class="doccomment">/// Per-function guard maps, built lazily on first entry into the fn.
+<a href=#438 id=438 data-nosnippet>438</a>    </span>guard_maps: FxHashMap&lt;usize, GuardMap&gt;,
+<a href=#439 id=439 data-nosnippet>439</a>    <span class="doccomment">/// Per-function value lattices, built lazily on first walk into the fn.
+<a href=#440 id=440 data-nosnippet>440</a>    /// Used to cut backward branches at provably constant/range values.
+<a href=#441 id=441 data-nosnippet>441</a>    </span>value_infos: FxHashMap&lt;usize, <span class="kw">crate</span>::analysis::value::ValueInfo&gt;,
+<a href=#442 id=442 data-nosnippet>442</a>    <span class="doccomment">/// Bounded k=1 call-site stacks (phase 5): interned chains of
+<a href=#443 id=443 data-nosnippet>443</a>    /// `(caller_fn, call_site)` entries. Id 0 is the empty stack (k=0).
+<a href=#444 id=444 data-nosnippet>444</a>    /// The stack top is the call site through which the *current* function
+<a href=#445 id=445 data-nosnippet>445</a>    /// was entered; `FormalParam` crossings keep only that site's actual
+<a href=#446 id=446 data-nosnippet>446</a>    /// arguments. Over-cap chains collapse to 0 (k→0, sound).
+<a href=#447 id=447 data-nosnippet>447</a>    </span>ctx_chains: Vec&lt;CtxLink&gt;,
+<a href=#448 id=448 data-nosnippet>448</a>    ctx_interner: FxHashMap&lt;(u32, usize, NodeKey), u32&gt;,
+<a href=#449 id=449 data-nosnippet>449</a>    <span class="doccomment">/// Function-name → source-file mapping for path step locations
+<a href=#450 id=450 data-nosnippet>450</a>    /// (populated via [`with_fn_file`]; empty in tests without files).
+<a href=#451 id=451 data-nosnippet>451</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) fn_file: FxHashMap&lt;String, String&gt;,
+<a href=#452 id=452 data-nosnippet>452</a>    <span class="doccomment">/// Per-call-site origin record (see [`CallSiteOrigins`]).
+<a href=#453 id=453 data-nosnippet>453</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) call_site_origins: CallSiteOrigins,
+<a href=#454 id=454 data-nosnippet>454</a>    <span class="doccomment">/// Per-file external package imports: `file_path -&gt; local_name -&gt; PackageImport`.
+<a href=#455 id=455 data-nosnippet>455</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) file_package_imports:
+<a href=#456 id=456 data-nosnippet>456</a>        FxHashMap&lt;String, FxHashMap&lt;String, <span class="kw">crate</span>::graph::module::PackageImport&gt;&gt;,
+<a href=#457 id=457 data-nosnippet>457</a>    <span class="doccomment">/// Route-registration predicate for per-call-site framing, wired from
+<a href=#458 id=458 data-nosnippet>458</a>    /// the harness via `BackwardTaintEngine::with_route_registration`
+<a href=#459 id=459 data-nosnippet>459</a>    /// (schema §5.1 of the framework-scope doc). Consulted before a
+<a href=#460 id=460 data-nosnippet>460</a>    /// framework-stemmable receiver is treated as a source; `None` keeps
+<a href=#461 id=461 data-nosnippet>461</a>    /// the pre-wiring behaviour (spec verbs only, no pack route patterns).
+<a href=#462 id=462 data-nosnippet>462</a>    </span><span class="kw">pub </span>route_registration: <span class="prelude-ty">Option</span>&lt;RouteRegistration&gt;,
+<a href=#463 id=463 data-nosnippet>463</a>    <span class="doccomment">/// When `true`, reconstruct the walked source→sink chain per vulnerable
+<a href=#464 id=464 data-nosnippet>464</a>    /// finding (small extra bookkeeping; path reporting needs it).
+<a href=#465 id=465 data-nosnippet>465</a>    </span>capture_paths: bool,
+<a href=#466 id=466 data-nosnippet>466</a>    <span class="doccomment">/// BFS parent of each visited node for the *current* root exploration,
+<a href=#467 id=467 data-nosnippet>467</a>    /// consumed right after `explore_from` in `explore_call_site`.
+<a href=#468 id=468 data-nosnippet>468</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) current_parents: FxHashMap&lt;(usize, NodeKey), (usize, NodeKey)&gt;,
+<a href=#469 id=469 data-nosnippet>469</a>    <span class="doccomment">/// Sink-argument node of the walk in progress; it never gets a parent.
+<a href=#470 id=470 data-nosnippet>470</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) current_root: <span class="prelude-ty">Option</span>&lt;(usize, NodeKey)&gt;,
+<a href=#471 id=471 data-nosnippet>471</a>    <span class="doccomment">/// The functions whose sink exploration dominated the run, kept as a
+<a href=#472 id=472 data-nosnippet>472</a>    /// bounded top-`SLOW_SAMPLE` list rather than one row per function: a
+<a href=#473 id=473 data-nosnippet>473</a>    /// report that says "93% of the time was these ten functions" is the
+<a href=#474 id=474 data-nosnippet>474</a>    /// starting point for a performance fix, a per-function dump is not.
+<a href=#475 id=475 data-nosnippet>475</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) fn_timings: Vec&lt;<span class="kw">crate</span>::telemetry::FunctionTiming&gt;,
+<a href=#476 id=476 data-nosnippet>476</a>}
+<a href=#477 id=477 data-nosnippet>477</a>
+<a href=#478 id=478 data-nosnippet>478</a><span class="doccomment">/// Per-root exploration state (not per-node: a node can be re-explored from
+<a href=#479 id=479 data-nosnippet>479</a>/// another sink root with a different outcome, that's the point of verdicts).
+<a href=#480 id=480 data-nosnippet>480</a></span><span class="attr">#[derive(Default)]
+<a href=#481 id=481 data-nosnippet>481</a></span><span class="kw">struct </span>ExploreState {
+<a href=#482 id=482 data-nosnippet>482</a>    sink_role: <span class="kw">crate</span>::analysis::taint::role::SinkRole,
+<a href=#483 id=483 data-nosnippet>483</a>    sink_label: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#484 id=484 data-nosnippet>484</a>    <span class="doccomment">/// Sink call name as configured/declared. Config-declared sinks carry no
+<a href=#485 id=485 data-nosnippet>485</a>    /// label, so this is the fallback that gives them a class.
+<a href=#486 id=486 data-nosnippet>486</a>    </span>sink_name: String,
+<a href=#487 id=487 data-nosnippet>487</a>    <span class="doccomment">/// Resolved class for this sink (vocabulary label first, then call
+<a href=#488 id=488 data-nosnippet>488</a>    /// name); class-scoped sanitizer and guard matching use it.
+<a href=#489 id=489 data-nosnippet>489</a>    </span>sink_class: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#490 id=490 data-nosnippet>490</a>    saw_source: bool,
+<a href=#491 id=491 data-nosnippet>491</a>    <span class="doccomment">/// The first source node reached (for path reconstruction).
+<a href=#492 id=492 data-nosnippet>492</a>    </span>source_node: <span class="prelude-ty">Option</span>&lt;(usize, NodeKey)&gt;,
+<a href=#493 id=493 data-nosnippet>493</a>    <span class="doccomment">/// Human description of the first source found (access path / call name).
+<a href=#494 id=494 data-nosnippet>494</a>    </span>source_desc: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#495 id=495 data-nosnippet>495</a>    saw_sanitized_root_only: bool,
+<a href=#496 id=496 data-nosnippet>496</a>    saw_unknown: bool,
+<a href=#497 id=497 data-nosnippet>497</a>    <span class="doccomment">/// Nodes whose predecessors were fully expanded for this root, keyed by
+<a href=#498 id=498 data-nosnippet>498</a>    /// `(function, node, use-context block, field-demand, call-site context)`.
+<a href=#499 id=499 data-nosnippet>499</a>    /// The context is part of the key because the guard-stop decision is
+<a href=#500 id=500 data-nosnippet>500</a>    /// context-dependent: a shared node first visited with a guard-stopped
+<a href=#501 id=501 data-nosnippet>501</a>    /// context must still be expanded when reached again with an unguarded
+<a href=#502 id=502 data-nosnippet>502</a>    /// context (bounded by O(E) - a node re-enqueues at most once per
+<a href=#503 id=503 data-nosnippet>503</a>    /// distinct consumer block).
+<a href=#504 id=504 data-nosnippet>504</a>    ///
+<a href=#505 id=505 data-nosnippet>505</a>    /// The demand flag distinguishes walks that read a *specific field*
+<a href=#506 id=506 data-nosnippet>506</a>    /// (`sink(o.f)` - value arrives only through field-matching store edges)
+<a href=#507 id=507 data-nosnippet>507</a>    /// from walks that consume the container *as a whole* (`sink(o)` - every
+<a href=#508 id=508 data-nosnippet>508</a>    /// stored value counts). A field-demand walk reaching an allocation must
+<a href=#509 id=509 data-nosnippet>509</a>    /// not follow the whole-container fill edges back into sibling stores.
+<a href=#510 id=510 data-nosnippet>510</a>    ///
+<a href=#511 id=511 data-nosnippet>511</a>    /// The context is the interned k=1 call-site stack (phase 5): the same
+<a href=#512 id=512 data-nosnippet>512</a>    /// node entered through a different invocation is a distinct state.
+<a href=#513 id=513 data-nosnippet>513</a>    </span>visited: FxHashSet&lt;(usize, NodeKey, BlockId, bool, u32)&gt;,
+<a href=#514 id=514 data-nosnippet>514</a>    <span class="doccomment">/// Distinct `(function, node)` pairs seen, for stats only.
+<a href=#515 id=515 data-nosnippet>515</a>    </span>seen_nodes: FxHashSet&lt;(usize, NodeKey)&gt;,
+<a href=#516 id=516 data-nosnippet>516</a>    <span class="doccomment">/// Silent stop sites hit during this root's exploration, for
+<a href=#517 id=517 data-nosnippet>517</a>    /// `--explain` diagnostics (pure bookkeeping; no analysis effect).
+<a href=#518 id=518 data-nosnippet>518</a>    </span>cuts: Vec&lt;<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str&gt;,
+<a href=#519 id=519 data-nosnippet>519</a>    <span class="doccomment">/// Concrete unresolvable stop sites behind the `"unresolvable"` cut.
+<a href=#520 id=520 data-nosnippet>520</a>    </span>cut_sites: Vec&lt;CutSite&gt;,
+<a href=#521 id=521 data-nosnippet>521</a>    <span class="doccomment">/// Bundle sanitizer facts that cut this root's exploration.
+<a href=#522 id=522 data-nosnippet>522</a>    </span>suppressions: Vec&lt;SanitizerSuppression&gt;,
+<a href=#523 id=523 data-nosnippet>523</a>}
+<a href=#524 id=524 data-nosnippet>524</a>
+<a href=#525 id=525 data-nosnippet>525</a><span class="doccomment">/// Human-readable description of the taint origin at a source node:
+<a href=#526 id=526 data-nosnippet>526</a>/// the source call name (`.getQuery()`) or the member access path
+<a href=#527 id=527 data-nosnippet>527</a>/// (`req.body.args`). Returns `None` when the node is not a source.
+<a href=#528 id=528 data-nosnippet>528</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>source_description(
+<a href=#529 id=529 data-nosnippet>529</a>    ir: <span class="kw-2">&amp;</span>FunctionIR,
+<a href=#530 id=530 data-nosnippet>530</a>    config: <span class="kw-2">&amp;</span>TaintConfig,
+<a href=#531 id=531 data-nosnippet>531</a>    facts: <span class="kw-2">&amp;</span>FactTable,
+<a href=#532 id=532 data-nosnippet>532</a>    key: <span class="kw-2">&amp;</span>NodeKey,
+<a href=#533 id=533 data-nosnippet>533</a>) -&gt; <span class="prelude-ty">Option</span>&lt;String&gt; {
+<a href=#534 id=534 data-nosnippet>534</a>    <span class="kw">let </span>sources = <span class="kw">crate</span>::analysis::forward::SourceScope::for_ir(config, facts, ir);
+<a href=#535 id=535 data-nosnippet>535</a>    <span class="kw">let </span>NodeKey {
+<a href=#536 id=536 data-nosnippet>536</a>        block,
+<a href=#537 id=537 data-nosnippet>537</a>        instr_idx: <span class="prelude-val">Some</span>(idx),
+<a href=#538 id=538 data-nosnippet>538</a>        var,
+<a href=#539 id=539 data-nosnippet>539</a>    } = <span class="kw-2">*</span>key
+<a href=#540 id=540 data-nosnippet>540</a>    <span class="kw">else </span>{
+<a href=#541 id=541 data-nosnippet>541</a>        <span class="kw">return </span><span class="prelude-val">None</span>;
+<a href=#542 id=542 data-nosnippet>542</a>    };
+<a href=#543 id=543 data-nosnippet>543</a>    <span class="kw">let </span>b = ir.blocks.get(<span class="kw-2">&amp;</span>block)<span class="question-mark">?</span>;
+<a href=#544 id=544 data-nosnippet>544</a>    <span class="kw">if </span>idx &gt;= b.instructions.len() {
+<a href=#545 id=545 data-nosnippet>545</a>        <span class="comment">// Parameter sentinel. The source is the parameter's own name when
+<a href=#546 id=546 data-nosnippet>546</a>        // that name is registered; when it was matched by its TYPE instead
+<a href=#547 id=547 data-nosnippet>547</a>        // (`Path(q): Path&lt;P&gt;`, `*http.Request`), the name is all we can
+<a href=#548 id=548 data-nosnippet>548</a>        // report - returning `None` used to render the origin as
+<a href=#549 id=549 data-nosnippet>549</a>        // "unknown origin", which read like an engine bug.
+<a href=#550 id=550 data-nosnippet>550</a>        </span><span class="kw">let </span>meta = ir.var_metadata.get(<span class="kw-2">&amp;</span>var)<span class="question-mark">?</span>;
+<a href=#551 id=551 data-nosnippet>551</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(name) = meta.source_name.clone()
+<a href=#552 id=552 data-nosnippet>552</a>            &amp;&amp; sources.contains(<span class="kw-2">&amp;</span>name)
+<a href=#553 id=553 data-nosnippet>553</a>        {
+<a href=#554 id=554 data-nosnippet>554</a>            <span class="kw">return </span><span class="prelude-val">Some</span>(name);
+<a href=#555 id=555 data-nosnippet>555</a>        }
+<a href=#556 id=556 data-nosnippet>556</a>        <span class="kw">let </span>ty = meta.type_name.clone()<span class="question-mark">?</span>;
+<a href=#557 id=557 data-nosnippet>557</a>        <span class="kw">let </span>matched = <span class="kw">crate</span>::analysis::forward::predicates::source_path_matches(
+<a href=#558 id=558 data-nosnippet>558</a>            <span class="kw-2">&amp;</span>sources,
+<a href=#559 id=559 data-nosnippet>559</a>            <span class="kw-2">&amp;</span>ty,
+<a href=#560 id=560 data-nosnippet>560</a>            ty.split(<span class="string">"::"</span>).next().unwrap_or(<span class="kw-2">&amp;</span>ty),
+<a href=#561 id=561 data-nosnippet>561</a>        );
+<a href=#562 id=562 data-nosnippet>562</a>        <span class="kw">return </span>matched.then(|| meta.source_name.clone().unwrap_or(ty));
+<a href=#563 id=563 data-nosnippet>563</a>    }
+<a href=#564 id=564 data-nosnippet>564</a>    <span class="kw">match </span><span class="kw-2">&amp;</span>b.instructions[idx] {
+<a href=#565 id=565 data-nosnippet>565</a>        Instruction::CallStatic {
+<a href=#566 id=566 data-nosnippet>566</a>            func,
+<a href=#567 id=567 data-nosnippet>567</a>            dest: <span class="prelude-val">Some</span>(d),
+<a href=#568 id=568 data-nosnippet>568</a>            ..
+<a href=#569 id=569 data-nosnippet>569</a>        } <span class="kw">if </span>sources.contains(func) &amp;&amp; <span class="kw-2">*</span>d == var =&gt; <span class="prelude-val">Some</span>(func.clone()),
+<a href=#570 id=570 data-nosnippet>570</a>        Instruction::CallVirtual {
+<a href=#571 id=571 data-nosnippet>571</a>            method,
+<a href=#572 id=572 data-nosnippet>572</a>            dest: <span class="prelude-val">Some</span>(d),
+<a href=#573 id=573 data-nosnippet>573</a>            receiver,
+<a href=#574 id=574 data-nosnippet>574</a>            ..
+<a href=#575 id=575 data-nosnippet>575</a>        } <span class="kw">if </span><span class="kw-2">*</span>d == var =&gt; {
+<a href=#576 id=576 data-nosnippet>576</a>            <span class="comment">// Module-qualified calls (`random.randint(...)`) lower as
+<a href=#577 id=577 data-nosnippet>577</a>            // CallVirtual: prefer the full `receiver.method` path (dotted
+<a href=#578 id=578 data-nosnippet>578</a>            // source facts), fall back to the bare method name.
+<a href=#579 id=579 data-nosnippet>579</a>            </span><span class="kw">if </span>sources.contains(method) {
+<a href=#580 id=580 data-nosnippet>580</a>                <span class="kw">return </span><span class="prelude-val">Some</span>(method.clone());
+<a href=#581 id=581 data-nosnippet>581</a>            }
+<a href=#582 id=582 data-nosnippet>582</a>            <span class="kw">if let </span>Operand::Var(r) = receiver
+<a href=#583 id=583 data-nosnippet>583</a>                &amp;&amp; <span class="kw">let </span><span class="prelude-val">Some</span>(root) = <span class="kw">crate</span>::analysis::taint::facts::FactTable::receiver_root(ir, <span class="kw-2">*</span>r)
+<a href=#584 id=584 data-nosnippet>584</a>            {
+<a href=#585 id=585 data-nosnippet>585</a>                <span class="kw">let </span>path = <span class="macro">format!</span>(<span class="string">"{root}.{method}"</span>);
+<a href=#586 id=586 data-nosnippet>586</a>                <span class="kw">if </span>sources.contains(<span class="kw-2">&amp;</span>path)
+<a href=#587 id=587 data-nosnippet>587</a>                    || sources.iter().any(|s| {
+<a href=#588 id=588 data-nosnippet>588</a>                        path.starts_with(s.as_str()) &amp;&amp; path.as_bytes().get(s.len()) == <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span><span class="string">b'.'</span>)
+<a href=#589 id=589 data-nosnippet>589</a>                    })
+<a href=#590 id=590 data-nosnippet>590</a>                {
+<a href=#591 id=591 data-nosnippet>591</a>                    <span class="kw">return </span><span class="prelude-val">Some</span>(path);
+<a href=#592 id=592 data-nosnippet>592</a>                }
+<a href=#593 id=593 data-nosnippet>593</a>            }
+<a href=#594 id=594 data-nosnippet>594</a>            <span class="prelude-val">None
+<a href=#595 id=595 data-nosnippet>595</a>        </span>}
+<a href=#596 id=596 data-nosnippet>596</a>        Instruction::LoadField { base, field, .. } =&gt; {
+<a href=#597 id=597 data-nosnippet>597</a>            <span class="kw">let </span>path = member_access_path(ir, <span class="kw-2">*</span>base, field);
+<a href=#598 id=598 data-nosnippet>598</a>            <span class="kw">let </span>root = path.split(<span class="string">'.'</span>).next().unwrap_or(<span class="string">""</span>);
+<a href=#599 id=599 data-nosnippet>599</a>            <span class="kw">if </span>source_path_matches(<span class="kw-2">&amp;</span>sources, <span class="kw-2">&amp;</span>path, root) {
+<a href=#600 id=600 data-nosnippet>600</a>                <span class="prelude-val">Some</span>(path)
+<a href=#601 id=601 data-nosnippet>601</a>            } <span class="kw">else </span>{
+<a href=#602 id=602 data-nosnippet>602</a>                <span class="prelude-val">None
+<a href=#603 id=603 data-nosnippet>603</a>            </span>}
+<a href=#604 id=604 data-nosnippet>604</a>        }
+<a href=#605 id=605 data-nosnippet>605</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
+<a href=#606 id=606 data-nosnippet>606</a>    }
+<a href=#607 id=607 data-nosnippet>607</a>}
+<a href=#608 id=608 data-nosnippet>608</a>
+<a href=#609 id=609 data-nosnippet>609</a><span class="kw">impl</span>&lt;<span class="lifetime">'a</span>&gt; BackwardTaintEngine&lt;<span class="lifetime">'a</span>&gt; {
+<a href=#610 id=610 data-nosnippet>610</a>    <span class="doccomment">/// Creates an engine over `prog` using `config`, with the fact table derived from the config, summary suppression on and path capture on.
+<a href=#611 id=611 data-nosnippet>611</a>    </span><span class="kw">pub fn </span>new(prog: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>ProgramSvfg&lt;<span class="lifetime">'a</span>&gt;, config: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>TaintConfig) -&gt; <span class="self">Self </span>{
+<a href=#612 id=612 data-nosnippet>612</a>        <span class="self">Self </span>{
+<a href=#613 id=613 data-nosnippet>613</a>            prog,
+<a href=#614 id=614 data-nosnippet>614</a>            config,
+<a href=#615 id=615 data-nosnippet>615</a>            facts: FactTable::from_config(config),
+<a href=#616 id=616 data-nosnippet>616</a>            route_registration: <span class="prelude-val">None</span>,
+<a href=#617 id=617 data-nosnippet>617</a>            honour_suppression: <span class="bool-val">true</span>,
+<a href=#618 id=618 data-nosnippet>618</a>            reverse_cross: FxHashMap::default(),
+<a href=#619 id=619 data-nosnippet>619</a>            guard_maps: FxHashMap::default(),
+<a href=#620 id=620 data-nosnippet>620</a>            value_infos: FxHashMap::default(),
+<a href=#621 id=621 data-nosnippet>621</a>            ctx_chains: <span class="macro">vec!</span>[CtxLink {
+<a href=#622 id=622 data-nosnippet>622</a>                parent: <span class="number">0</span>,
+<a href=#623 id=623 data-nosnippet>623</a>                caller_fn: <span class="number">0</span>,
+<a href=#624 id=624 data-nosnippet>624</a>                site: NodeKey::phi(BlockId(<span class="number">0</span>), VarId(<span class="number">0</span>)),
+<a href=#625 id=625 data-nosnippet>625</a>            }],
+<a href=#626 id=626 data-nosnippet>626</a>            ctx_interner: FxHashMap::default(),
+<a href=#627 id=627 data-nosnippet>627</a>            capture_paths: <span class="bool-val">true</span>,
+<a href=#628 id=628 data-nosnippet>628</a>            current_parents: FxHashMap::default(),
+<a href=#629 id=629 data-nosnippet>629</a>            current_root: <span class="prelude-val">None</span>,
+<a href=#630 id=630 data-nosnippet>630</a>            fn_timings: Vec::new(),
+<a href=#631 id=631 data-nosnippet>631</a>            fn_file: FxHashMap::default(),
+<a href=#632 id=632 data-nosnippet>632</a>            call_site_origins: std::cell::RefCell::new(FxHashMap::default()),
+<a href=#633 id=633 data-nosnippet>633</a>            file_package_imports: FxHashMap::default(),
+<a href=#634 id=634 data-nosnippet>634</a>            findings: Vec::new(),
+<a href=#635 id=635 data-nosnippet>635</a>            stats: BackwardStats::default(),
+<a href=#636 id=636 data-nosnippet>636</a>            funnel: <span class="kw">crate</span>::telemetry::TaintFunnel::default(),
+<a href=#637 id=637 data-nosnippet>637</a>        }
+<a href=#638 id=638 data-nosnippet>638</a>    }
+<a href=#639 id=639 data-nosnippet>639</a>
+<a href=#640 id=640 data-nosnippet>640</a>    <span class="doccomment">/// Merge additional (e.g. bundle-learned) facts over the built-in table.
+<a href=#641 id=641 data-nosnippet>641</a>    /// Bundle-learned source patterns must be merged into the scan's
+<a href=#642 id=642 data-nosnippet>642</a>    /// `TaintConfig` by the caller (see `FactTable::source_patterns`):
+<a href=#643 id=643 data-nosnippet>643</a>    /// this engine holds the config behind a shared reference.
+<a href=#644 id=644 data-nosnippet>644</a>    </span><span class="kw">pub fn </span>with_fact_table(<span class="kw-2">mut </span><span class="self">self</span>, facts: <span class="kw-2">&amp;</span>FactTable) -&gt; <span class="self">Self </span>{
+<a href=#645 id=645 data-nosnippet>645</a>        <span class="self">self</span>.facts.merge(facts);
+<a href=#646 id=646 data-nosnippet>646</a>        <span class="self">self
+<a href=#647 id=647 data-nosnippet>647</a>    </span>}
+<a href=#648 id=648 data-nosnippet>648</a>
+<a href=#649 id=649 data-nosnippet>649</a>    <span class="doccomment">/// Provide the function-name → source-file mapping so captured taint
+<a href=#650 id=650 data-nosnippet>650</a>    /// paths carry real file locations per step (cross-function and
+<a href=#651 id=651 data-nosnippet>651</a>    /// cross-file flows otherwise report the function name as the file).
+<a href=#652 id=652 data-nosnippet>652</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>with_fn_file(<span class="kw-2">mut </span><span class="self">self</span>, fn_file: <span class="kw-2">&amp;</span>FxHashMap&lt;String, String&gt;) -&gt; <span class="self">Self </span>{
+<a href=#653 id=653 data-nosnippet>653</a>        <span class="self">self</span>.fn_file = fn_file.clone();
+<a href=#654 id=654 data-nosnippet>654</a>        <span class="self">self
+<a href=#655 id=655 data-nosnippet>655</a>    </span>}
+<a href=#656 id=656 data-nosnippet>656</a>
+<a href=#657 id=657 data-nosnippet>657</a>    <span class="doccomment">/// Wire the harness's `is_route_registration` predicate into the engine
+<a href=#658 id=658 data-nosnippet>658</a>    /// so the backward analysis consults it before arming a framework
+<a href=#659 id=659 data-nosnippet>659</a>    /// origin (schema §5.1 of the framework-scope doc).
+<a href=#660 id=660 data-nosnippet>660</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>with_route_registration(<span class="kw-2">mut </span><span class="self">self</span>, predicate: RouteRegistration) -&gt; <span class="self">Self </span>{
+<a href=#661 id=661 data-nosnippet>661</a>        <span class="self">self</span>.route_registration = <span class="prelude-val">Some</span>(predicate);
+<a href=#662 id=662 data-nosnippet>662</a>        <span class="self">self
+<a href=#663 id=663 data-nosnippet>663</a>    </span>}
+<a href=#664 id=664 data-nosnippet>664</a>
+<a href=#665 id=665 data-nosnippet>665</a>    <span class="doccomment">/// Provides, per file, the packages that file imports, so package-scoped sources, sinks and sanitizers only apply in files that import their package.
+<a href=#666 id=666 data-nosnippet>666</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>with_file_package_imports(
+<a href=#667 id=667 data-nosnippet>667</a>        <span class="kw-2">mut </span><span class="self">self</span>,
+<a href=#668 id=668 data-nosnippet>668</a>        imports: <span class="kw-2">&amp;</span>FxHashMap&lt;String, FxHashMap&lt;String, <span class="kw">crate</span>::graph::module::PackageImport&gt;&gt;,
+<a href=#669 id=669 data-nosnippet>669</a>    ) -&gt; <span class="self">Self </span>{
+<a href=#670 id=670 data-nosnippet>670</a>        <span class="self">self</span>.file_package_imports = imports.clone();
+<a href=#671 id=671 data-nosnippet>671</a>        <span class="self">self
+<a href=#672 id=672 data-nosnippet>672</a>    </span>}
+<a href=#673 id=673 data-nosnippet>673</a>
+<a href=#674 id=674 data-nosnippet>674</a>    <span class="doccomment">/// Disable summary-driven pass-through suppression (over-approximating
+<a href=#675 id=675 data-nosnippet>675</a>    /// mode: any caller-side arg→dest edge leaks the walk past sanitizing
+<a href=#676 id=676 data-nosnippet>676</a>    /// callees, so verdicts may be `Vulnerable` where the precise mode says
+<a href=#677 id=677 data-nosnippet>677</a>    /// `Sanitized`). Useful as a sound upper bound.
+<a href=#678 id=678 data-nosnippet>678</a>    </span><span class="attr">#[cfg(test)]
+<a href=#679 id=679 data-nosnippet>679</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>without_suppression(<span class="kw-2">mut </span><span class="self">self</span>) -&gt; <span class="self">Self </span>{
+<a href=#680 id=680 data-nosnippet>680</a>        <span class="self">self</span>.honour_suppression = <span class="bool-val">false</span>;
+<a href=#681 id=681 data-nosnippet>681</a>        <span class="self">self
+<a href=#682 id=682 data-nosnippet>682</a>    </span>}
+<a href=#683 id=683 data-nosnippet>683</a>
+<a href=#684 id=684 data-nosnippet>684</a>    <span class="doccomment">/// Build the reverse cross-edge index once.
+<a href=#685 id=685 data-nosnippet>685</a>    </span><span class="kw">fn </span>ensure_reverse_index(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
+<a href=#686 id=686 data-nosnippet>686</a>        <span class="kw">if </span>!<span class="self">self</span>.reverse_cross.is_empty() {
+<a href=#687 id=687 data-nosnippet>687</a>            <span class="kw">return</span>;
+<a href=#688 id=688 data-nosnippet>688</a>        }
+<a href=#689 id=689 data-nosnippet>689</a>        <span class="kw">for </span>((from_f, from_k), edges) <span class="kw">in </span><span class="kw-2">&amp;</span><span class="self">self</span>.prog.cross_edges {
+<a href=#690 id=690 data-nosnippet>690</a>            <span class="kw">for </span>(to_f, to_k) <span class="kw">in </span>edges {
+<a href=#691 id=691 data-nosnippet>691</a>                <span class="self">self</span>.reverse_cross
+<a href=#692 id=692 data-nosnippet>692</a>                    .entry((<span class="kw-2">*</span>to_f, <span class="kw-2">*</span>to_k))
+<a href=#693 id=693 data-nosnippet>693</a>                    .or_default()
+<a href=#694 id=694 data-nosnippet>694</a>                    .push((<span class="kw-2">*</span>from_f, <span class="kw-2">*</span>from_k));
+<a href=#695 id=695 data-nosnippet>695</a>            }
+<a href=#696 id=696 data-nosnippet>696</a>        }
+<a href=#697 id=697 data-nosnippet>697</a>        <span class="kw">for </span>v <span class="kw">in </span><span class="self">self</span>.reverse_cross.values_mut() {
+<a href=#698 id=698 data-nosnippet>698</a>            v.sort_by_key(|(f, k)| (<span class="kw-2">*</span>f, k.block.<span class="number">0</span>, k.instr_idx, k.var.<span class="number">0</span>));
+<a href=#699 id=699 data-nosnippet>699</a>            v.dedup();
+<a href=#700 id=700 data-nosnippet>700</a>        }
+<a href=#701 id=701 data-nosnippet>701</a>    }
+<a href=#702 id=702 data-nosnippet>702</a>
+<a href=#703 id=703 data-nosnippet>703</a>    <span class="doccomment">/// Record `node`'s BFS parent on first discovery only. `visited` is keyed
+<a href=#704 id=704 data-nosnippet>704</a>    /// by (node, block, field, context), so one node is reached several times;
+<a href=#705 id=705 data-nosnippet>705</a>    /// letting a later arrival overwrite the parent chained nodes into cycles
+<a href=#706 id=706 data-nosnippet>706</a>    /// and `reconstruct_path` then walked the cycle up to `len + 1` steps
+<a href=#707 id=707 data-nosnippet>707</a>    /// (paths of ~98 000 steps on redis, a 350 MB report). The first parent is
+<a href=#708 id=708 data-nosnippet>708</a>    /// the BFS-shortest and keeps the chain acyclic. The root never gets one.
+<a href=#709 id=709 data-nosnippet>709</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>record_parent(<span class="kw-2">&amp;mut </span><span class="self">self</span>, node: (usize, NodeKey), parent: (usize, NodeKey)) {
+<a href=#710 id=710 data-nosnippet>710</a>        <span class="kw">if </span><span class="prelude-val">Some</span>(node) == <span class="self">self</span>.current_root {
+<a href=#711 id=711 data-nosnippet>711</a>            <span class="kw">return</span>;
+<a href=#712 id=712 data-nosnippet>712</a>        }
+<a href=#713 id=713 data-nosnippet>713</a>        <span class="self">self</span>.current_parents.entry(node).or_insert(parent);
+<a href=#714 id=714 data-nosnippet>714</a>    }
+<a href=#715 id=715 data-nosnippet>715</a>
+<a href=#716 id=716 data-nosnippet>716</a>    <span class="doccomment">/// The per-function value lattice for `fi`, computed once on first use.
+<a href=#717 id=717 data-nosnippet>717</a>    </span><span class="kw">fn </span>value_info_for(<span class="kw-2">&amp;mut </span><span class="self">self</span>, fi: usize) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span><span class="kw">crate</span>::analysis::value::ValueInfo&gt; {
+<a href=#718 id=718 data-nosnippet>718</a>        <span class="kw">if </span>!<span class="self">self</span>.value_infos.contains_key(<span class="kw-2">&amp;</span>fi) {
+<a href=#719 id=719 data-nosnippet>719</a>            <span class="kw">let </span>ir = <span class="self">self</span>.prog.functions[fi].ir;
+<a href=#720 id=720 data-nosnippet>720</a>            <span class="self">self</span>.value_infos
+<a href=#721 id=721 data-nosnippet>721</a>                .insert(fi, <span class="kw">crate</span>::analysis::value::analyze(ir));
+<a href=#722 id=722 data-nosnippet>722</a>        }
+<a href=#723 id=723 data-nosnippet>723</a>        <span class="self">self</span>.value_infos.get(<span class="kw-2">&amp;</span>fi)
+<a href=#724 id=724 data-nosnippet>724</a>    }
+<a href=#725 id=725 data-nosnippet>725</a>
+<a href=#726 id=726 data-nosnippet>726</a>    <span class="doccomment">/// Run the demand-driven analysis over every configured sink argument.
+<a href=#727 id=727 data-nosnippet>727</a>    </span><span class="kw">pub fn </span>run(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
+<a href=#728 id=728 data-nosnippet>728</a>        <span class="self">self</span>.ensure_reverse_index();
+<a href=#729 id=729 data-nosnippet>729</a>
+<a href=#730 id=730 data-nosnippet>730</a>        <span class="kw">let </span>probe = <span class="kw">crate</span>::debug_flags::DebugFlags::get().mem;
+<a href=#731 id=731 data-nosnippet>731</a>        <span class="kw">let </span><span class="kw-2">mut </span>last_rss = <span class="kw">crate</span>::debug_flags::rss_kb();
+<a href=#732 id=732 data-nosnippet>732</a>        <span class="kw">for </span>fi <span class="kw">in </span><span class="number">0</span>..<span class="self">self</span>.prog.functions.len() {
+<a href=#733 id=733 data-nosnippet>733</a>            <span class="kw">let </span>fn_started = std::time::Instant::now();
+<a href=#734 id=734 data-nosnippet>734</a>            <span class="kw">let </span>args_before = <span class="self">self</span>.stats.sink_args_explored;
+<a href=#735 id=735 data-nosnippet>735</a>            <span class="kw">let </span>ir = <span class="self">self</span>.prog.functions[fi].ir;
+<a href=#736 id=736 data-nosnippet>736</a>            <span class="comment">// Guard map per function (task 8.3): guards + dominators.
+<a href=#737 id=737 data-nosnippet>737</a>            // Package-import context arms package-scoped guard-style
+<a href=#738 id=738 data-nosnippet>738</a>            // sanitizers through their import origin (single-file
+<a href=#739 id=739 data-nosnippet>739</a>            // fallback when the function's own file is untracked).
+<a href=#740 id=740 data-nosnippet>740</a>            </span><span class="kw">let </span>fn_name = <span class="self">self</span>.prog.functions[fi].name.clone();
+<a href=#741 id=741 data-nosnippet>741</a>            <span class="kw">let </span>imports = <span class="kw">crate</span>::graph::module::imports_for_function(
+<a href=#742 id=742 data-nosnippet>742</a>                <span class="kw-2">&amp;</span><span class="self">self</span>.fn_file,
+<a href=#743 id=743 data-nosnippet>743</a>                <span class="kw-2">&amp;</span><span class="self">self</span>.file_package_imports,
+<a href=#744 id=744 data-nosnippet>744</a>                <span class="kw-2">&amp;</span>fn_name,
+<a href=#745 id=745 data-nosnippet>745</a>            );
+<a href=#746 id=746 data-nosnippet>746</a>            <span class="self">self</span>.guard_maps
+<a href=#747 id=747 data-nosnippet>747</a>                .entry(fi)
+<a href=#748 id=748 data-nosnippet>748</a>                .or_insert_with(|| GuardMap::build(ir, <span class="kw-2">&amp;</span><span class="self">self</span>.facts, <span class="self">self</span>.config, imports));
+<a href=#749 id=749 data-nosnippet>749</a>            <span class="kw">let </span><span class="kw-2">mut </span>block_ids: Vec&lt;BlockId&gt; = ir.blocks.keys().copied().collect();
+<a href=#750 id=750 data-nosnippet>750</a>            block_ids.sort_by_key(|b| b.<span class="number">0</span>);
+<a href=#751 id=751 data-nosnippet>751</a>
+<a href=#752 id=752 data-nosnippet>752</a>            <span class="kw">for </span><span class="kw-2">&amp;</span>block <span class="kw">in </span><span class="kw-2">&amp;</span>block_ids {
+<a href=#753 id=753 data-nosnippet>753</a>                <span class="kw">let </span>bdata = <span class="kw-2">&amp;</span>ir.blocks[<span class="kw-2">&amp;</span>block];
+<a href=#754 id=754 data-nosnippet>754</a>                <span class="kw">for </span>(idx, instr) <span class="kw">in </span>bdata.instructions.iter().enumerate() {
+<a href=#755 id=755 data-nosnippet>755</a>                    <span class="kw">let </span>before = <span class="kw">if </span>probe {
+<a href=#756 id=756 data-nosnippet>756</a>                        <span class="kw">crate</span>::debug_flags::rss_kb()
+<a href=#757 id=757 data-nosnippet>757</a>                    } <span class="kw">else </span>{
+<a href=#758 id=758 data-nosnippet>758</a>                        <span class="number">0
+<a href=#759 id=759 data-nosnippet>759</a>                    </span>};
+<a href=#760 id=760 data-nosnippet>760</a>                    <span class="self">self</span>.explore_call_site(fi, block, idx, instr);
+<a href=#761 id=761 data-nosnippet>761</a>                    <span class="kw">if </span>probe {
+<a href=#762 id=762 data-nosnippet>762</a>                        <span class="kw">let </span>now = <span class="kw">crate</span>::debug_flags::rss_kb();
+<a href=#763 id=763 data-nosnippet>763</a>                        <span class="kw">if </span>now.saturating_sub(before) &gt; <span class="number">5_000 </span>{
+<a href=#764 id=764 data-nosnippet>764</a>                            <span class="macro">eprintln!</span>(
+<a href=#765 id=765 data-nosnippet>765</a>                                <span class="string">"[mem]     site fn={} blk={} idx={} delta_kb={}"</span>,
+<a href=#766 id=766 data-nosnippet>766</a>                                <span class="self">self</span>.prog.functions[fi].name,
+<a href=#767 id=767 data-nosnippet>767</a>                                block.<span class="number">0</span>,
+<a href=#768 id=768 data-nosnippet>768</a>                                idx,
+<a href=#769 id=769 data-nosnippet>769</a>                                now - before
+<a href=#770 id=770 data-nosnippet>770</a>                            );
+<a href=#771 id=771 data-nosnippet>771</a>                        }
+<a href=#772 id=772 data-nosnippet>772</a>                    }
+<a href=#773 id=773 data-nosnippet>773</a>                }
+<a href=#774 id=774 data-nosnippet>774</a>            }
+<a href=#775 id=775 data-nosnippet>775</a>            <span class="kw">if </span>probe {
+<a href=#776 id=776 data-nosnippet>776</a>                <span class="kw">let </span>now = <span class="kw">crate</span>::debug_flags::rss_kb();
+<a href=#777 id=777 data-nosnippet>777</a>                <span class="kw">if </span>now.saturating_sub(last_rss) &gt; <span class="number">10_000 </span>{
+<a href=#778 id=778 data-nosnippet>778</a>                    <span class="macro">eprintln!</span>(
+<a href=#779 id=779 data-nosnippet>779</a>                        <span class="string">"[mem]   taint fn={} rss_kb={} delta_kb={} guards={} vals={}"</span>,
+<a href=#780 id=780 data-nosnippet>780</a>                        <span class="self">self</span>.prog.functions[fi].name,
+<a href=#781 id=781 data-nosnippet>781</a>                        now,
+<a href=#782 id=782 data-nosnippet>782</a>                        now - last_rss,
+<a href=#783 id=783 data-nosnippet>783</a>                        <span class="self">self</span>.guard_maps.len(),
+<a href=#784 id=784 data-nosnippet>784</a>                        <span class="self">self</span>.value_infos.len()
+<a href=#785 id=785 data-nosnippet>785</a>                    );
+<a href=#786 id=786 data-nosnippet>786</a>                }
+<a href=#787 id=787 data-nosnippet>787</a>                last_rss = now;
+<a href=#788 id=788 data-nosnippet>788</a>            }
+<a href=#789 id=789 data-nosnippet>789</a>
+<a href=#790 id=790 data-nosnippet>790</a>            <span class="kw">let </span>ms = fn_started.elapsed().as_millis();
+<a href=#791 id=791 data-nosnippet>791</a>            <span class="kw">if </span>ms &gt; <span class="number">0 </span>{
+<a href=#792 id=792 data-nosnippet>792</a>                <span class="kw">let </span>name = <span class="self">self</span>.prog.functions[fi].name.clone();
+<a href=#793 id=793 data-nosnippet>793</a>                <span class="kw">let </span>file = <span class="self">self</span>.fn_file.get(<span class="kw-2">&amp;</span>name).cloned().unwrap_or_default();
+<a href=#794 id=794 data-nosnippet>794</a>                keep_slowest(
+<a href=#795 id=795 data-nosnippet>795</a>                    <span class="kw-2">&amp;mut </span><span class="self">self</span>.fn_timings,
+<a href=#796 id=796 data-nosnippet>796</a>                    <span class="kw">crate</span>::telemetry::FunctionTiming {
+<a href=#797 id=797 data-nosnippet>797</a>                        function: name,
+<a href=#798 id=798 data-nosnippet>798</a>                        file,
+<a href=#799 id=799 data-nosnippet>799</a>                        ms,
+<a href=#800 id=800 data-nosnippet>800</a>                        sink_args: <span class="self">self</span>.stats.sink_args_explored - args_before,
+<a href=#801 id=801 data-nosnippet>801</a>                    },
+<a href=#802 id=802 data-nosnippet>802</a>                );
 <a href=#803 id=803 data-nosnippet>803</a>            }
-<a href=#804 id=804 data-nosnippet>804</a>
-<a href=#805 id=805 data-nosnippet>805</a>            <span class="kw">let </span>ms = fn_started.elapsed().as_millis();
-<a href=#806 id=806 data-nosnippet>806</a>            <span class="kw">if </span>ms &gt; <span class="number">0 </span>{
-<a href=#807 id=807 data-nosnippet>807</a>                <span class="kw">let </span>name = <span class="self">self</span>.prog.functions[fi].name.clone();
-<a href=#808 id=808 data-nosnippet>808</a>                <span class="kw">let </span>file = <span class="self">self</span>.fn_file.get(<span class="kw-2">&amp;</span>name).cloned().unwrap_or_default();
-<a href=#809 id=809 data-nosnippet>809</a>                keep_slowest(
-<a href=#810 id=810 data-nosnippet>810</a>                    <span class="kw-2">&amp;mut </span><span class="self">self</span>.fn_timings,
-<a href=#811 id=811 data-nosnippet>811</a>                    <span class="kw">crate</span>::telemetry::FunctionTiming {
-<a href=#812 id=812 data-nosnippet>812</a>                        function: name,
-<a href=#813 id=813 data-nosnippet>813</a>                        file,
-<a href=#814 id=814 data-nosnippet>814</a>                        ms,
-<a href=#815 id=815 data-nosnippet>815</a>                        sink_args: <span class="self">self</span>.stats.sink_args_explored - args_before,
-<a href=#816 id=816 data-nosnippet>816</a>                    },
-<a href=#817 id=817 data-nosnippet>817</a>                );
-<a href=#818 id=818 data-nosnippet>818</a>            }
-<a href=#819 id=819 data-nosnippet>819</a>        }
-<a href=#820 id=820 data-nosnippet>820</a>    }
-<a href=#821 id=821 data-nosnippet>821</a>}
-<a href=#822 id=822 data-nosnippet>822</a>
-<a href=#823 id=823 data-nosnippet>823</a><span class="doccomment">/// Keep `slowest` as the top [`crate::telemetry::SLOW_SAMPLE`] by time,
-<a href=#824 id=824 data-nosnippet>824</a>/// inserting in place so the hot loop stays allocation-free in the common
-<a href=#825 id=825 data-nosnippet>825</a>/// case (the new entry is slower than the slowest one already tracked).
-<a href=#826 id=826 data-nosnippet>826</a></span><span class="kw">fn </span>keep_slowest(
-<a href=#827 id=827 data-nosnippet>827</a>    slowest: <span class="kw-2">&amp;mut </span>Vec&lt;<span class="kw">crate</span>::telemetry::FunctionTiming&gt;,
-<a href=#828 id=828 data-nosnippet>828</a>    entry: <span class="kw">crate</span>::telemetry::FunctionTiming,
-<a href=#829 id=829 data-nosnippet>829</a>) {
-<a href=#830 id=830 data-nosnippet>830</a>    <span class="kw">use </span><span class="kw">crate</span>::telemetry::SLOW_SAMPLE;
-<a href=#831 id=831 data-nosnippet>831</a>    <span class="kw">if </span>slowest.len() &lt; SLOW_SAMPLE {
-<a href=#832 id=832 data-nosnippet>832</a>        slowest.push(entry);
-<a href=#833 id=833 data-nosnippet>833</a>        <span class="kw">if </span>slowest.len() == SLOW_SAMPLE {
-<a href=#834 id=834 data-nosnippet>834</a>            slowest.sort_by_key(|b| std::cmp::Reverse(b.ms));
-<a href=#835 id=835 data-nosnippet>835</a>        }
-<a href=#836 id=836 data-nosnippet>836</a>        <span class="kw">return</span>;
-<a href=#837 id=837 data-nosnippet>837</a>    }
-<a href=#838 id=838 data-nosnippet>838</a>    <span class="kw">if </span>entry.ms &gt; slowest[SLOW_SAMPLE - <span class="number">1</span>].ms {
-<a href=#839 id=839 data-nosnippet>839</a>        slowest[SLOW_SAMPLE - <span class="number">1</span>] = entry;
-<a href=#840 id=840 data-nosnippet>840</a>        slowest.sort_by_key(|b| std::cmp::Reverse(b.ms));
-<a href=#841 id=841 data-nosnippet>841</a>    }
-<a href=#842 id=842 data-nosnippet>842</a>}
+<a href=#804 id=804 data-nosnippet>804</a>        }
+<a href=#805 id=805 data-nosnippet>805</a>    }
+<a href=#806 id=806 data-nosnippet>806</a>}
+<a href=#807 id=807 data-nosnippet>807</a>
+<a href=#808 id=808 data-nosnippet>808</a><span class="doccomment">/// Keep `slowest` as the top [`crate::telemetry::SLOW_SAMPLE`] by time,
+<a href=#809 id=809 data-nosnippet>809</a>/// inserting in place so the hot loop stays allocation-free in the common
+<a href=#810 id=810 data-nosnippet>810</a>/// case (the new entry is slower than the slowest one already tracked).
+<a href=#811 id=811 data-nosnippet>811</a></span><span class="kw">fn </span>keep_slowest(
+<a href=#812 id=812 data-nosnippet>812</a>    slowest: <span class="kw-2">&amp;mut </span>Vec&lt;<span class="kw">crate</span>::telemetry::FunctionTiming&gt;,
+<a href=#813 id=813 data-nosnippet>813</a>    entry: <span class="kw">crate</span>::telemetry::FunctionTiming,
+<a href=#814 id=814 data-nosnippet>814</a>) {
+<a href=#815 id=815 data-nosnippet>815</a>    <span class="kw">use </span><span class="kw">crate</span>::telemetry::SLOW_SAMPLE;
+<a href=#816 id=816 data-nosnippet>816</a>    <span class="kw">if </span>slowest.len() &lt; SLOW_SAMPLE {
+<a href=#817 id=817 data-nosnippet>817</a>        slowest.push(entry);
+<a href=#818 id=818 data-nosnippet>818</a>        <span class="kw">if </span>slowest.len() == SLOW_SAMPLE {
+<a href=#819 id=819 data-nosnippet>819</a>            slowest.sort_by_key(|b| std::cmp::Reverse(b.ms));
+<a href=#820 id=820 data-nosnippet>820</a>        }
+<a href=#821 id=821 data-nosnippet>821</a>        <span class="kw">return</span>;
+<a href=#822 id=822 data-nosnippet>822</a>    }
+<a href=#823 id=823 data-nosnippet>823</a>    <span class="kw">if </span>entry.ms &gt; slowest[SLOW_SAMPLE - <span class="number">1</span>].ms {
+<a href=#824 id=824 data-nosnippet>824</a>        slowest[SLOW_SAMPLE - <span class="number">1</span>] = entry;
+<a href=#825 id=825 data-nosnippet>825</a>        slowest.sort_by_key(|b| std::cmp::Reverse(b.ms));
+<a href=#826 id=826 data-nosnippet>826</a>    }
+<a href=#827 id=827 data-nosnippet>827</a>}
 </code></pre></div></section></main></body></html>

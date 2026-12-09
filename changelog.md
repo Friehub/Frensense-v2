@@ -25,6 +25,55 @@ Sections below `0.8.0` predate that split and are the combined release
 narrative of the tagged binaries. `frensense-devtools` is an unpublished
 harness and keeps no changelog.
 
+## \[0.9.5]
+
+### Added
+
+* **A finished scan says what it could not conclude.** The text report now
+  ends with two lists, printed by every complete scan whether or not it
+  decided every site. `Undecided Sinks` names the sink sites whose walk
+  reached no verdict, with file and line, instead of only counting them in a
+  caveat. `Knowledge Gaps` names the calls the engine has no fact for (the
+  walk flowed through them, assuming the result carries its arguments), then
+  the bundle download page, since a `.frc` rule bundle is what teaches a
+  missing fact. Sites print relative to the scan target, so the reader does
+  not re-read the checkout prefix on every row. Both lists are capped at
+  `frensense-engine::telemetry::REPORT_SAMPLE` (8), the same bound the funnel
+  uses for its busiest unmatched callees, and `--explain` prints every
+  entry of both; the callee data is `ScanResult::knowledge_gaps`
+  (`frensense-engine` 0.16.0).
+
+### Fixed
+
+Three false negatives reported with exact reproducers are closed
+(`frensense-engine` 0.16.0, `frensense-lang` 0.10.1).
+
+* **A tuple assignment binds each name to its own element.** `a, b = q, "x"`
+  gave both names the last element, so a query built from `a` went unreported
+  (#196). A returned tuple (`return q, "x"`) now carries the taint of every
+  element to the caller that unpacks it.
+
+* **A comprehension evaluates its element.** `["SELECT " + q for _ in
+  range(2)]` lowered no element expression at all, so `qs[0]` was clean
+  (#197, Python case; the JavaScript `.map` form is still open).
+
+* **Not fixed, recorded:** lowering `try`/`except` as a branch instead of
+  straight-line code (#195) fixes the reported shape but loses the
+  cross-function flow into a body's parameters, so it stays open.
+
+* **A finding names the slot it reached.** The flow summary formatted the raw
+  slot number, and a method call's receiver is stored as `usize::MAX`, so a
+  report read `flows to `Open` (argument 18446744073709551615)`. The slot now
+  goes through the one label the other surfaces already use: `(receiver)` or
+  `(arg 3)`. The JSON `arg_slot` is unchanged, and `arg` beside it is the
+  label.
+
+On the CVE corpus the release reports 157 findings over 152 cases (was 160):
+two `check.authz-object-access` findings on non-query comprehension lines
+(`[p.id for p in posts]`) were false positives, and one `taint.path-traversal`
+reached a method receiver (the slot this release no longer prints as a
+number). The five real-repository scans are unchanged (7 findings).
+
 ## \[0.9.4]
 
 ### Added

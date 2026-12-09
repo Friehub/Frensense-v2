@@ -51,11 +51,6 @@ impl<'a> frensense_engine::analysis::taint::engine::BackwardTaintEngine<'a>
 pub fn frensense_engine::analysis::taint::engine::BackwardTaintEngine<'a>::new(&'a frensense_engine::analysis::forward::ProgramSvfg<'a>, &'a frensense_engine::analysis::taint::config::TaintConfig) -> Self
 pub fn frensense_engine::analysis::taint::engine::BackwardTaintEngine<'a>::run(&mut self)
 pub fn frensense_engine::analysis::taint::engine::BackwardTaintEngine<'a>::with_fact_table(self, &frensense_engine::analysis::taint::facts::FactTable) -> Self
-#[non_exhaustive] pub struct frensense_engine::analysis::taint::engine::CutSite
-pub frensense_engine::analysis::taint::engine::CutSite::detail: alloc::string::String
-pub frensense_engine::analysis::taint::engine::CutSite::function: alloc::string::String
-pub frensense_engine::analysis::taint::engine::CutSite::kind: &'static str
-pub frensense_engine::analysis::taint::engine::CutSite::span: core::option::Option<(usize, usize)>
 pub struct frensense_engine::analysis::taint::engine::SanitizerSuppression
 pub frensense_engine::analysis::taint::engine::SanitizerSuppression::call: alloc::string::String
 pub frensense_engine::analysis::taint::engine::SanitizerSuppression::classes: alloc::vec::Vec<alloc::string::String>
@@ -82,16 +77,13 @@ pub fn frensense_engine::analysis::taint::engine::SinkFindingBuilder::alert(self
 pub fn frensense_engine::analysis::taint::engine::SinkFindingBuilder::arg_slot(self, usize) -> Self
 pub fn frensense_engine::analysis::taint::engine::SinkFindingBuilder::build(self) -> frensense_engine::analysis::taint::engine::SinkFinding
 pub fn frensense_engine::analysis::taint::engine::SinkFindingBuilder::cut_reasons(self, alloc::vec::Vec<&'static str>) -> Self
-pub fn frensense_engine::analysis::taint::engine::SinkFindingBuilder::cut_sites(self, alloc::vec::Vec<frensense_engine::analysis::taint::engine::CutSite>) -> Self
 pub fn frensense_engine::analysis::taint::engine::SinkFindingBuilder::finding_class(self, frensense_engine::analysis::taint::engine::FindingClass) -> Self
 pub fn frensense_engine::analysis::taint::engine::SinkFindingBuilder::function(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn frensense_engine::analysis::taint::engine::SinkFindingBuilder::label(self, core::option::Option<alloc::string::String>) -> Self
 pub fn frensense_engine::analysis::taint::engine::SinkFindingBuilder::path(self, frensense_engine::analysis::taint::path::TaintPath) -> Self
 pub fn frensense_engine::analysis::taint::engine::SinkFindingBuilder::role(self, frensense_lang::severity::SinkRole) -> Self
 pub fn frensense_engine::analysis::taint::engine::SinkFindingBuilder::sink(self, impl core::convert::Into<alloc::string::String>) -> Self
-pub fn frensense_engine::analysis::taint::engine::SinkFindingBuilder::sink_span(self, core::option::Option<(usize, usize)>) -> Self
 pub fn frensense_engine::analysis::taint::engine::SinkFindingBuilder::source_desc(self, core::option::Option<alloc::string::String>) -> Self
-pub fn frensense_engine::analysis::taint::engine::SinkFindingBuilder::suppressions(self, alloc::vec::Vec<frensense_engine::analysis::taint::engine::SanitizerSuppression>) -> Self
 pub fn frensense_engine::analysis::taint::engine::SinkFindingBuilder::verdict(self, frensense_engine::analysis::taint::engine::BackwardVerdict) -> Self
 pub mod frensense_engine::analysis::taint::facts
 pub enum frensense_engine::analysis::taint::facts::AllocCapacity
@@ -117,6 +109,7 @@ pub frensense_engine::analysis::taint::facts::GrammarFeature::TemplateString
 pub frensense_engine::analysis::taint::facts::GrammarFeature::TernaryStraightLine
 pub enum frensense_engine::analysis::taint::facts::HintKind
 pub frensense_engine::analysis::taint::facts::HintKind::AuthGuard
+pub frensense_engine::analysis::taint::facts::HintKind::BenignMember
 pub frensense_engine::analysis::taint::facts::HintKind::CredentialContext
 pub frensense_engine::analysis::taint::facts::HintKind::JwtAlgorithm
 pub frensense_engine::analysis::taint::facts::HintKind::KdfReceiver
@@ -127,7 +120,7 @@ pub frensense_engine::analysis::taint::facts::HintKind::UrlLiteral
 pub frensense_engine::analysis::taint::facts::HintKind::UrlParam
 pub frensense_engine::analysis::taint::facts::HintKind::WeakHashDisclaimer
 impl frensense_engine::analysis::taint::facts::HintKind
-pub const frensense_engine::analysis::taint::facts::HintKind::ALL: [frensense_engine::analysis::taint::facts::HintKind; 10]
+pub const frensense_engine::analysis::taint::facts::HintKind::ALL: [frensense_engine::analysis::taint::facts::HintKind; 11]
 pub const fn frensense_engine::analysis::taint::facts::HintKind::index(self) -> usize
 pub const fn frensense_engine::analysis::taint::facts::HintKind::name(self) -> &'static str
 pub enum frensense_engine::analysis::taint::facts::LearnedFactEntry
@@ -195,6 +188,9 @@ pub frensense_engine::analysis::taint::facts::LearnedFactEntry::KeySizeRule::slo
 pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageAmbiguousVerbs
 pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageAmbiguousVerbs::language: alloc::string::String
 pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageAmbiguousVerbs::values: alloc::vec::Vec<alloc::string::String>
+pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageHttpClient
+pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageHttpClient::call: alloc::string::String
+pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageHttpClient::language: alloc::string::String
 pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageIdorSink
 pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageIdorSink::call: alloc::string::String
 pub frensense_engine::analysis::taint::facts::LearnedFactEntry::LanguageIdorSink::keys: alloc::vec::Vec<alloc::string::String>
@@ -394,6 +390,7 @@ pub frensense_engine::analysis::taint::facts::BufferBuiltinSpec::src_arg: core::
 pub struct frensense_engine::analysis::taint::facts::FactTable
 pub frensense_engine::analysis::taint::facts::FactTable::auth_guard_hints: rustc_hash::FxHashSet<alloc::string::String>
 pub frensense_engine::analysis::taint::facts::FactTable::bare_sink_names: rustc_hash::FxHashSet<alloc::string::String>
+pub frensense_engine::analysis::taint::facts::FactTable::benign_member_hints: rustc_hash::FxHashSet<alloc::string::String>
 pub frensense_engine::analysis::taint::facts::FactTable::buffer_builtins: alloc::vec::Vec<frensense_engine::analysis::taint::facts::BufferBuiltinSpec>
 pub frensense_engine::analysis::taint::facts::FactTable::client_roots: rustc_hash::FxHashSet<alloc::string::String>
 pub frensense_engine::analysis::taint::facts::FactTable::collection_constructors: rustc_hash::FxHashSet<alloc::string::String>
@@ -406,6 +403,7 @@ pub frensense_engine::analysis::taint::facts::FactTable::custom_deallocators: ru
 pub frensense_engine::analysis::taint::facts::FactTable::grammar_features: rustc_hash::FxHashMap<(alloc::string::String, alloc::string::String), rustc_hash::FxHashSet<frensense_engine::analysis::taint::facts::GrammarFeature>>
 pub frensense_engine::analysis::taint::facts::FactTable::grammar_roles: rustc_hash::FxHashMap<(alloc::string::String, alloc::string::String), frensense_engine::analysis::taint::facts::TeachableNodeRole>
 pub frensense_engine::analysis::taint::facts::FactTable::guard_denylist_patterns: alloc::vec::Vec<alloc::string::String>
+pub frensense_engine::analysis::taint::facts::FactTable::http_clients: rustc_hash::FxHashSet<alloc::string::String>
 pub frensense_engine::analysis::taint::facts::FactTable::idor_finder_sinks: rustc_hash::FxHashSet<alloc::string::String>
 pub frensense_engine::analysis::taint::facts::FactTable::idor_keys: rustc_hash::FxHashSet<alloc::string::String>
 pub frensense_engine::analysis::taint::facts::FactTable::insecure_config_selectors: alloc::vec::Vec<frensense_engine::analysis::taint::facts::InsecureConfigRule>
@@ -452,16 +450,9 @@ pub frensense_engine::analysis::taint::facts::FactTable::weak_crypto_rules: allo
 pub frensense_engine::analysis::taint::facts::FactTable::weak_hash_disclaimer_tokens: rustc_hash::FxHashSet<alloc::string::String>
 pub frensense_engine::analysis::taint::facts::FactTable::weak_hash_rules: alloc::vec::Vec<frensense_engine::analysis::taint::facts::WeakPrimitiveRule>
 impl frensense_engine::analysis::taint::facts::FactTable
-pub fn frensense_engine::analysis::taint::facts::FactTable::add_class_scoped_sanitizer(&mut self, frensense_engine::analysis::taint::facts::SanitizerFact, &[alloc::string::String])
-pub fn frensense_engine::analysis::taint::facts::FactTable::qualify_sanitizer(&mut self, &str, core::option::Option<&str>, &[alloc::string::String], &[usize]) -> bool
-pub fn frensense_engine::analysis::taint::facts::FactTable::sanitizer_classes(&self, &str, core::option::Option<&str>) -> alloc::vec::Vec<alloc::string::String>
-pub fn frensense_engine::analysis::taint::facts::FactTable::sanitizer_fact(&self, &str) -> core::option::Option<&frensense_engine::analysis::taint::facts::SanitizerFact>
-pub fn frensense_engine::analysis::taint::facts::FactTable::scope_sanitizer(&mut self, &str, core::option::Option<&str>, &[alloc::string::String]) -> bool
-impl frensense_engine::analysis::taint::facts::FactTable
 pub fn frensense_engine::analysis::taint::facts::FactTable::apply_sink_base_kinds<'a, I>(&mut self, I) -> usize where I: core::iter::traits::collect::IntoIterator<Item = (&'a str, core::option::Option<&'a str>, &'a [alloc::string::String])>
 impl frensense_engine::analysis::taint::facts::FactTable
 pub fn frensense_engine::analysis::taint::facts::FactTable::apply_sink_roles<'a, I>(&mut self, I) -> usize where I: core::iter::traits::collect::IntoIterator<Item = (&'a str, core::option::Option<&'a str>, frensense_lang::severity::SinkRole, core::option::Option<&'a str>)>
-pub fn frensense_engine::analysis::taint::facts::FactTable::qualify_sink_role(&mut self, &str, core::option::Option<&str>, frensense_lang::severity::SinkRole, core::option::Option<&str>) -> bool
 impl frensense_engine::analysis::taint::facts::FactTable
 pub fn frensense_engine::analysis::taint::facts::FactTable::from_config(&frensense_engine::analysis::taint::config::TaintConfig) -> Self
 pub fn frensense_engine::analysis::taint::facts::FactTable::get_grammar_role(&self, &str, &str) -> core::option::Option<frensense_lang::spec::NodeRole>
@@ -470,14 +461,15 @@ pub fn frensense_engine::analysis::taint::facts::FactTable::is_idor_finder_sink(
 pub fn frensense_engine::analysis::taint::facts::FactTable::is_idor_key(&self, &str) -> bool
 pub fn frensense_engine::analysis::taint::facts::FactTable::language_sources(&self, &str) -> core::option::Option<&rustc_hash::FxHashSet<alloc::string::String>>
 pub fn frensense_engine::analysis::taint::facts::FactTable::merge(&mut self, &frensense_engine::analysis::taint::facts::FactTable)
-pub fn frensense_engine::analysis::taint::facts::FactTable::propagator_blocks_receiver(&self, &str) -> bool
 pub fn frensense_engine::analysis::taint::facts::FactTable::sink_signature_for_language(&self, &str, core::option::Option<&str>) -> core::option::Option<&frensense_engine::analysis::taint::facts::SinkSignature>
-pub fn frensense_engine::analysis::taint::facts::FactTable::source_patterns(&self) -> impl core::iter::traits::iterator::Iterator<Item = &str>
 impl frensense_engine::analysis::taint::facts::FactTable
-pub fn frensense_engine::analysis::taint::facts::FactTable::is_sink_call_scoped(&self, &str, core::option::Option<&str>, core::option::Option<&str>, core::option::Option<&str>) -> bool
+pub fn frensense_engine::analysis::taint::facts::FactTable::qualify_sanitizer(&mut self, &str, core::option::Option<&str>, &[alloc::string::String], &[usize]) -> bool
+pub fn frensense_engine::analysis::taint::facts::FactTable::sanitizer_fact(&self, &str) -> core::option::Option<&frensense_engine::analysis::taint::facts::SanitizerFact>
+pub fn frensense_engine::analysis::taint::facts::FactTable::scope_sanitizer(&mut self, &str, core::option::Option<&str>, &[alloc::string::String]) -> bool
+impl frensense_engine::analysis::taint::facts::FactTable
 pub fn frensense_engine::analysis::taint::facts::FactTable::sink_signature(&self, &str) -> core::option::Option<&frensense_engine::analysis::taint::facts::SinkSignature>
 impl frensense_engine::analysis::taint::facts::FactTable
-pub fn frensense_engine::analysis::taint::facts::FactTable::qualify_sink_base_kinds(&mut self, &str, core::option::Option<&str>, &[alloc::string::String]) -> bool
+pub fn frensense_engine::analysis::taint::facts::FactTable::source_patterns(&self) -> impl core::iter::traits::iterator::Iterator<Item = &str>
 pub struct frensense_engine::analysis::taint::facts::GuardBypassFact
 pub frensense_engine::analysis::taint::facts::GuardBypassFact::containment_callees: alloc::vec::Vec<alloc::string::String>
 pub frensense_engine::analysis::taint::facts::GuardBypassFact::credential_params: alloc::vec::Vec<alloc::string::String>
@@ -627,9 +619,6 @@ pub frensense_engine::analysis::value::Value::IntConst(i64)
 pub frensense_engine::analysis::value::Value::Range(i64, i64)
 pub frensense_engine::analysis::value::Value::StrConst(alloc::string::String)
 pub frensense_engine::analysis::value::Value::Top
-impl frensense_engine::analysis::value::Value
-pub fn frensense_engine::analysis::value::Value::interval(&self) -> core::option::Option<(i64, i64)>
-pub fn frensense_engine::analysis::value::Value::join(&self, &frensense_engine::analysis::value::Value) -> frensense_engine::analysis::value::Value
 pub struct frensense_engine::analysis::value::ValueInfo
 pub frensense_engine::analysis::value::ValueInfo::block_entry_states: rustc_hash::FxHashMap<frensense_engine::ir::function::BlockId, rustc_hash::FxHashMap<frensense_engine::ir::function::VarId, frensense_engine::analysis::value::Value>>
 pub frensense_engine::analysis::value::ValueInfo::blocks: usize
@@ -641,6 +630,24 @@ pub fn frensense_engine::analysis::value::ValueInfo::const_int(&self, frensense_
 pub fn frensense_engine::analysis::value::ValueInfo::const_str(&self, frensense_engine::ir::function::VarId) -> core::option::Option<&str>
 pub fn frensense_engine::analysis::value::analyze(&frensense_engine::ir::function::FunctionIR) -> frensense_engine::analysis::value::ValueInfo
 pub mod frensense_engine::checks
+pub mod frensense_engine::checks::http_boundary
+pub struct frensense_engine::checks::http_boundary::Evidence
+pub frensense_engine::checks::http_boundary::Evidence::mounts: alloc::vec::Vec<alloc::string::String>
+pub frensense_engine::checks::http_boundary::Evidence::requests: alloc::vec::Vec<frensense_engine::checks::http_boundary::HttpRequest>
+pub frensense_engine::checks::http_boundary::Evidence::served: alloc::vec::Vec<alloc::string::String>
+impl frensense_engine::checks::http_boundary::Evidence
+pub fn frensense_engine::checks::http_boundary::Evidence::is_empty(&self) -> bool
+pub fn frensense_engine::checks::http_boundary::Evidence::merge(&mut self, frensense_engine::checks::http_boundary::Evidence)
+#[non_exhaustive] pub struct frensense_engine::checks::http_boundary::HttpRequest
+pub frensense_engine::checks::http_boundary::HttpRequest::column: u32
+pub frensense_engine::checks::http_boundary::HttpRequest::file: alloc::string::String
+pub frensense_engine::checks::http_boundary::HttpRequest::function: alloc::string::String
+pub frensense_engine::checks::http_boundary::HttpRequest::line: u32
+pub frensense_engine::checks::http_boundary::HttpRequest::method: alloc::string::String
+pub frensense_engine::checks::http_boundary::HttpRequest::path: alloc::string::String
+pub frensense_engine::checks::http_boundary::HttpRequest::span: core::option::Option<(usize, usize)>
+pub fn frensense_engine::checks::http_boundary::collect(&[&frensense_engine::ir::function::FunctionIR], &frensense_engine::analysis::taint::facts::FactTable, &rustc_hash::FxHashMap<alloc::string::String, alloc::string::String>, &rustc_hash::FxHashMap<alloc::string::String, alloc::string::String>) -> frensense_engine::checks::http_boundary::Evidence
+pub fn frensense_engine::checks::http_boundary::join(&frensense_engine::checks::http_boundary::Evidence) -> alloc::vec::Vec<frensense_engine::scan::LocatedChecker>
 pub mod frensense_engine::checks::memory_summary
 pub enum frensense_engine::checks::memory_summary::CapacitySpec
 pub frensense_engine::checks::memory_summary::CapacitySpec::Exact(i64)
@@ -655,11 +662,8 @@ pub frensense_engine::checks::memory_summary::MemorySummary::returns_fresh: bool
 pub struct frensense_engine::checks::memory_summary::MemorySummaryRegistry
 pub frensense_engine::checks::memory_summary::MemorySummaryRegistry::summaries: rustc_hash::FxHashMap<alloc::string::String, frensense_engine::checks::memory_summary::MemorySummary>
 impl frensense_engine::checks::memory_summary::MemorySummaryRegistry
-pub fn frensense_engine::checks::memory_summary::MemorySummaryRegistry::consumes_params(&self, &str) -> alloc::vec::Vec<usize>
 pub fn frensense_engine::checks::memory_summary::MemorySummaryRegistry::from_facts(&frensense_engine::analysis::taint::facts::FactTable) -> Self
 pub fn frensense_engine::checks::memory_summary::MemorySummaryRegistry::infer_program_summaries_into(self, &[&frensense_engine::ir::function::FunctionIR]) -> Self
-pub fn frensense_engine::checks::memory_summary::MemorySummaryRegistry::return_capacity(&self, &str) -> core::option::Option<&frensense_engine::checks::memory_summary::CapacitySpec>
-pub fn frensense_engine::checks::memory_summary::MemorySummaryRegistry::returns_fresh(&self, &str) -> bool
 pub mod frensense_engine::checks::policy
 pub fn frensense_engine::checks::policy::check_program(&[&frensense_engine::ir::function::FunctionIR], &frensense_engine::analysis::taint::facts::FactTable) -> alloc::vec::Vec<frensense_engine::checks::CheckerFinding>
 pub fn frensense_engine::checks::policy::guard_dominates_trigger_call(&frensense_engine::ir::function::FunctionIR, &str, &str) -> bool
@@ -685,9 +689,7 @@ pub frensense_engine::debug_flags::DebugFlags::static_trace: bool
 pub frensense_engine::debug_flags::DebugFlags::unres: bool
 pub frensense_engine::debug_flags::DebugFlags::walk: bool
 impl frensense_engine::debug_flags::DebugFlags
-pub fn frensense_engine::debug_flags::DebugFlags::get() -> Self
 pub fn frensense_engine::debug_flags::DebugFlags::install_from(impl core::ops::function::Fn(&'static str) -> core::option::Option<std::ffi::os_str::OsString>)
-pub fn frensense_engine::debug_flags::rss_kb() -> u64
 pub mod frensense_engine::graph
 pub mod frensense_engine::graph::svfg
 pub enum frensense_engine::graph::svfg::NodeKind
@@ -823,8 +825,6 @@ pub frensense_engine::ir::function::Instruction::Yield::dest: core::option::Opti
 pub frensense_engine::ir::function::Instruction::Yield::mem_in: frensense_engine::ir::function::VarId
 pub frensense_engine::ir::function::Instruction::Yield::mem_out: frensense_engine::ir::function::VarId
 pub frensense_engine::ir::function::Instruction::Yield::src: core::option::Option<frensense_engine::ir::function::Operand>
-impl frensense_engine::ir::function::Instruction
-pub fn frensense_engine::ir::function::Instruction::dest(&self) -> core::option::Option<frensense_engine::ir::function::VarId>
 pub enum frensense_engine::ir::function::Operand
 pub frensense_engine::ir::function::Operand::BoolLiteral(bool)
 pub frensense_engine::ir::function::Operand::FloatLiteral(f64)
@@ -851,7 +851,6 @@ pub frensense_engine::ir::function::Terminator::Throw::src: frensense_engine::ir
 pub struct frensense_engine::ir::function::BasicBlock
 pub frensense_engine::ir::function::BasicBlock::id: frensense_engine::ir::function::BlockId
 pub frensense_engine::ir::function::BasicBlock::instructions: alloc::vec::Vec<frensense_engine::ir::function::Instruction>
-pub frensense_engine::ir::function::BasicBlock::phis: alloc::vec::Vec<frensense_engine::ir::function::Phi>
 pub frensense_engine::ir::function::BasicBlock::predecessors: alloc::vec::Vec<frensense_engine::ir::function::BlockId>
 pub frensense_engine::ir::function::BasicBlock::successors: alloc::vec::Vec<frensense_engine::ir::function::BlockId>
 pub frensense_engine::ir::function::BasicBlock::terminator: frensense_engine::ir::function::Terminator
@@ -866,12 +865,12 @@ pub frensense_engine::ir::function::FunctionIR::is_static_data: bool
 pub frensense_engine::ir::function::FunctionIR::language: alloc::string::String
 pub frensense_engine::ir::function::FunctionIR::name: alloc::string::String
 pub frensense_engine::ir::function::FunctionIR::parameters: alloc::vec::Vec<frensense_engine::ir::function::VarId>
+pub frensense_engine::ir::function::FunctionIR::route_params: alloc::vec::Vec<alloc::string::String>
+pub frensense_engine::ir::function::FunctionIR::route_paths: alloc::vec::Vec<alloc::string::String>
 pub frensense_engine::ir::function::FunctionIR::var_metadata: rustc_hash::FxHashMap<frensense_engine::ir::function::VarId, frensense_engine::ir::function::VarMetadata>
 impl frensense_engine::ir::function::FunctionIR
 pub fn frensense_engine::ir::function::FunctionIR::new(alloc::string::String) -> Self
 pub fn frensense_engine::ir::function::FunctionIR::new_var(&mut self, frensense_engine::ir::function::VarMetadata) -> frensense_engine::ir::function::VarId
-pub struct frensense_engine::ir::function::Phi
-pub frensense_engine::ir::function::Phi::dest: frensense_engine::ir::function::VarId
 pub struct frensense_engine::ir::function::VarId(pub usize)
 pub struct frensense_engine::ir::function::VarMetadata
 pub frensense_engine::ir::function::VarMetadata::byte_range: core::option::Option<(usize, usize)>
@@ -891,19 +890,9 @@ pub frensense_engine::ir::lowering::context::LoweringContext::nonlocal_decl: boo
 pub frensense_engine::ir::lowering::context::LoweringContext::source: &'a str
 pub frensense_engine::ir::lowering::context::LoweringContext::spec: &'a dyn frensense_lang::spec::LanguageSpec
 impl<'a> frensense_engine::ir::lowering::context::LoweringContext<'a>
-pub fn frensense_engine::ir::lowering::context::LoweringContext<'a>::is_cast(&self, &str) -> bool
-pub fn frensense_engine::ir::lowering::context::LoweringContext<'a>::is_declaration_assignment(&self, &str) -> bool
-pub fn frensense_engine::ir::lowering::context::LoweringContext<'a>::is_destructuring_pattern(&self, &str) -> bool
-pub fn frensense_engine::ir::lowering::context::LoweringContext<'a>::is_pair_entry(&self, &str) -> bool
-pub fn frensense_engine::ir::lowering::context::LoweringContext<'a>::is_pair_pattern(&self, &str) -> bool
-pub fn frensense_engine::ir::lowering::context::LoweringContext<'a>::is_property_kind(&self, &str) -> bool
-pub fn frensense_engine::ir::lowering::context::LoweringContext<'a>::is_template_string(&self, &str) -> bool
-pub fn frensense_engine::ir::lowering::context::LoweringContext<'a>::is_ternary_straight_line(&self, &str) -> bool
 pub fn frensense_engine::ir::lowering::context::LoweringContext<'a>::new(&'a dyn frensense_lang::spec::LanguageSpec, &'a str, alloc::string::String) -> Self
 impl<'a> frensense_engine::ir::lowering::context::LoweringContext<'a>
 pub fn frensense_engine::ir::lowering::context::LoweringContext<'a>::visit_node(&mut self, tree_sitter::Node<'_>) -> core::option::Option<frensense_engine::ir::function::Operand>
-impl<'a> frensense_engine::ir::lowering::context::LoweringContext<'a>
-pub fn frensense_engine::ir::lowering::context::LoweringContext<'a>::visit_unary_op(&mut self, tree_sitter::Node<'_>) -> core::option::Option<frensense_engine::ir::function::Operand>
 impl core::fmt::Debug for frensense_engine::ir::lowering::context::LoweringContext<'_>
 pub fn frensense_engine::ir::lowering::context::LoweringContext<'_>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct frensense_engine::ir::lowering::LoweringContext<'a>
@@ -915,19 +904,9 @@ pub frensense_engine::ir::lowering::LoweringContext::nonlocal_decl: bool
 pub frensense_engine::ir::lowering::LoweringContext::source: &'a str
 pub frensense_engine::ir::lowering::LoweringContext::spec: &'a dyn frensense_lang::spec::LanguageSpec
 impl<'a> frensense_engine::ir::lowering::context::LoweringContext<'a>
-pub fn frensense_engine::ir::lowering::context::LoweringContext<'a>::is_cast(&self, &str) -> bool
-pub fn frensense_engine::ir::lowering::context::LoweringContext<'a>::is_declaration_assignment(&self, &str) -> bool
-pub fn frensense_engine::ir::lowering::context::LoweringContext<'a>::is_destructuring_pattern(&self, &str) -> bool
-pub fn frensense_engine::ir::lowering::context::LoweringContext<'a>::is_pair_entry(&self, &str) -> bool
-pub fn frensense_engine::ir::lowering::context::LoweringContext<'a>::is_pair_pattern(&self, &str) -> bool
-pub fn frensense_engine::ir::lowering::context::LoweringContext<'a>::is_property_kind(&self, &str) -> bool
-pub fn frensense_engine::ir::lowering::context::LoweringContext<'a>::is_template_string(&self, &str) -> bool
-pub fn frensense_engine::ir::lowering::context::LoweringContext<'a>::is_ternary_straight_line(&self, &str) -> bool
 pub fn frensense_engine::ir::lowering::context::LoweringContext<'a>::new(&'a dyn frensense_lang::spec::LanguageSpec, &'a str, alloc::string::String) -> Self
 impl<'a> frensense_engine::ir::lowering::context::LoweringContext<'a>
 pub fn frensense_engine::ir::lowering::context::LoweringContext<'a>::visit_node(&mut self, tree_sitter::Node<'_>) -> core::option::Option<frensense_engine::ir::function::Operand>
-impl<'a> frensense_engine::ir::lowering::context::LoweringContext<'a>
-pub fn frensense_engine::ir::lowering::context::LoweringContext<'a>::visit_unary_op(&mut self, tree_sitter::Node<'_>) -> core::option::Option<frensense_engine::ir::function::Operand>
 impl core::fmt::Debug for frensense_engine::ir::lowering::context::LoweringContext<'_>
 pub fn frensense_engine::ir::lowering::context::LoweringContext<'_>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub mod frensense_engine::ir::ssa
@@ -936,7 +915,6 @@ impl frensense_engine::ir::ssa::SSABuilder
 pub fn frensense_engine::ir::ssa::SSABuilder::build(self) -> frensense_engine::ir::function::FunctionIR
 pub fn frensense_engine::ir::ssa::SSABuilder::new(frensense_engine::ir::function::FunctionIR) -> Self
 pub const frensense_engine::ir::JSX_PROPS_BASE_KIND: &str
-pub const frensense_engine::ir::TEMPLATE_SINK_CALL: &str
 pub mod frensense_engine::scan
 pub struct frensense_engine::scan::FileReport
 pub frensense_engine::scan::FileReport::error: core::option::Option<alloc::string::String>
@@ -947,6 +925,11 @@ pub frensense_engine::scan::FileReport::path: alloc::string::String
 pub struct frensense_engine::scan::IncompleteFunction
 pub frensense_engine::scan::IncompleteFunction::file: alloc::string::String
 pub frensense_engine::scan::IncompleteFunction::function: alloc::string::String
+#[non_exhaustive] pub struct frensense_engine::scan::KnowledgeGap
+pub frensense_engine::scan::KnowledgeGap::callee: alloc::string::String
+pub frensense_engine::scan::KnowledgeGap::file: alloc::string::String
+pub frensense_engine::scan::KnowledgeGap::function: alloc::string::String
+pub frensense_engine::scan::KnowledgeGap::line: u32
 pub struct frensense_engine::scan::LocatedChecker
 pub frensense_engine::scan::LocatedChecker::column: u32
 pub frensense_engine::scan::LocatedChecker::end_line: u32
@@ -974,13 +957,10 @@ pub frensense_engine::scan::PreparedProgram::lower_errors: alloc::vec::Vec<alloc
 pub frensense_engine::scan::PreparedProgram::lower_failed_files: alloc::vec::Vec<alloc::string::String>
 pub frensense_engine::scan::PreparedProgram::parse_partial: alloc::vec::Vec<alloc::string::String>
 pub frensense_engine::scan::PreparedProgram::submitted: usize
-impl frensense_engine::scan::PreparedProgram
-pub fn frensense_engine::scan::PreparedProgram::files(&self) -> alloc::vec::Vec<&str>
 impl core::fmt::Debug for frensense_engine::scan::PreparedProgram
 pub fn frensense_engine::scan::PreparedProgram::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct frensense_engine::scan::ProgramBuilder<'a>
 impl<'a> frensense_engine::scan::ProgramBuilder<'a>
-pub fn frensense_engine::scan::ProgramBuilder<'a>::add_file(&mut self, &str, &'a str, &str, core::option::Option<&frensense_engine::analysis::taint::facts::FactTable>) -> frensense_engine::scan::FileReport
 pub fn frensense_engine::scan::ProgramBuilder<'a>::add_file_with_companion(&mut self, &str, &'a str, &str, core::option::Option<&frensense_engine::analysis::taint::facts::FactTable>, core::option::Option<(&str, &[frensense_lang::spec::TemplateBinding])>) -> frensense_engine::scan::FileReport
 pub fn frensense_engine::scan::ProgramBuilder<'a>::finish(self) -> frensense_engine::scan::PreparedProgram
 pub fn frensense_engine::scan::ProgramBuilder<'a>::new() -> Self
@@ -989,10 +969,13 @@ pub frensense_engine::scan::ScanResult::analysis_incomplete: alloc::vec::Vec<fre
 pub frensense_engine::scan::ScanResult::checker: alloc::vec::Vec<frensense_engine::checks::CheckerFinding>
 pub frensense_engine::scan::ScanResult::errors: alloc::vec::Vec<alloc::string::String>
 pub frensense_engine::scan::ScanResult::findings: alloc::vec::Vec<frensense_engine::analysis::taint::engine::SinkFinding>
+pub frensense_engine::scan::ScanResult::http_boundary: frensense_engine::checks::http_boundary::Evidence
 pub frensense_engine::scan::ScanResult::located: alloc::vec::Vec<frensense_engine::scan::LocatedFinding>
 pub frensense_engine::scan::ScanResult::located_checker: alloc::vec::Vec<frensense_engine::scan::LocatedChecker>
 pub frensense_engine::scan::ScanResult::telemetry: frensense_engine::telemetry::ScanTelemetry
-pub fn frensense_engine::scan::prepare(&[(alloc::string::String, alloc::string::String, alloc::string::String)]) -> core::result::Result<frensense_engine::scan::PreparedProgram, alloc::string::String>
+impl frensense_engine::scan::ScanResult
+pub fn frensense_engine::scan::ScanResult::knowledge_gaps(&self) -> alloc::vec::Vec<frensense_engine::scan::KnowledgeGap>
+pub fn frensense_engine::scan::knowledge_gaps(&[frensense_engine::scan::LocatedCutSite]) -> alloc::vec::Vec<frensense_engine::scan::KnowledgeGap>
 pub fn frensense_engine::scan::prepare_with_facts(&[(alloc::string::String, alloc::string::String, alloc::string::String)], core::option::Option<&frensense_engine::analysis::taint::facts::FactTable>) -> core::result::Result<frensense_engine::scan::PreparedProgram, alloc::string::String>
 pub fn frensense_engine::scan::scan(&[(alloc::string::String, alloc::string::String, alloc::string::String)], &frensense_engine::analysis::taint::config::TaintConfig, &frensense_engine::analysis::taint::facts::FactTable) -> frensense_engine::scan::ScanResult
 pub fn frensense_engine::scan::scan_file(&str, &str, &str, &frensense_engine::analysis::taint::config::TaintConfig, &frensense_engine::analysis::taint::facts::FactTable) -> frensense_engine::scan::ScanResult
@@ -1080,8 +1063,7 @@ pub frensense_engine::telemetry::UnmatchedCallee::callee: alloc::string::String
 pub frensense_engine::telemetry::UnmatchedCallee::calls: usize
 impl frensense_engine::telemetry::UnmatchedCallee
 pub fn frensense_engine::telemetry::UnmatchedCallee::new(impl core::convert::Into<alloc::string::String>, usize) -> Self
-pub const frensense_engine::telemetry::PARTIAL_SAMPLE: usize
+pub const frensense_engine::telemetry::REPORT_SAMPLE: usize
 pub const frensense_engine::telemetry::UNLOCATED_FINDING: &str
-pub macro frensense_engine::dbg_trace!
 pub struct frensense_engine::FileId(pub u32)
 pub const frensense_engine::VERSION: &str

@@ -83,7 +83,7 @@
 <a href=#83 id=83 data-nosnippet>83</a>/// When this value changes, so does every published bundle's compatibility:
 <a href=#84 id=84 data-nosnippet>84</a>/// bump `BUNDLE_VERSION`, regenerate the default pack, and rebuild any
 <a href=#85 id=85 data-nosnippet>85</a>/// corpus bundle. `docs/FORMATS.md` carries the same rule in prose.
-<a href=#86 id=86 data-nosnippet>86</a></span><span class="kw">pub const </span>FACT_VOCABULARY_FINGERPRINT: u64 = <span class="number">0x7f1d_ef55_349a_f0ab</span>;
+<a href=#86 id=86 data-nosnippet>86</a></span><span class="kw">pub const </span>FACT_VOCABULARY_FINGERPRINT: u64 = <span class="number">0x8749_2ee6_8d3e_583d</span>;
 <a href=#87 id=87 data-nosnippet>87</a>
 <a href=#88 id=88 data-nosnippet>88</a><span class="doccomment">/// Call-name decorators that libraries append to a base operation to name a
 <a href=#89 id=89 data-nosnippet>89</a>/// sibling in the same family: adm-zip's `extractAllTo` / `extractAllToAsync`,
@@ -118,7 +118,7 @@
 <a href=#118 id=118 data-nosnippet>118</a>        <span class="kw">let </span>all = HintKind::ALL;
 <a href=#119 id=119 data-nosnippet>119</a>        <span class="macro">assert_eq!</span>(
 <a href=#120 id=120 data-nosnippet>120</a>            all.len(),
-<a href=#121 id=121 data-nosnippet>121</a>            HintKind::WeakHashDisclaimer.index() + <span class="number">1</span>,
+<a href=#121 id=121 data-nosnippet>121</a>            HintKind::BenignMember.index() + <span class="number">1</span>,
 <a href=#122 id=122 data-nosnippet>122</a>            <span class="string">"HintKind::ALL is stale: a variant was added or removed without \
 <a href=#123 id=123 data-nosnippet>123</a>             appending it to ALL (and to the canonical vocabulary)"
 <a href=#124 id=124 data-nosnippet>124</a>        </span>);

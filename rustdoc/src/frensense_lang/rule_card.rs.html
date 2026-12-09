@@ -162,241 +162,271 @@
 <a href=#162 id=162 data-nosnippet>162</a>
 <a href=#163 id=163 data-nosnippet>163</a><span class="doccomment">/// Non-dataflow checker cards, keyed by checker rule id.
 <a href=#164 id=164 data-nosnippet>164</a></span><span class="kw">static </span>CHECK: <span class="kw-2">&amp;</span>[(<span class="kw-2">&amp;</span>str, RuleCard)] = <span class="kw-2">&amp;</span>[
-<a href=#165 id=165 data-nosnippet>165</a>    (<span class="string">"weak_hash"</span>, card(<span class="string">"check.weak-hash"</span>, <span class="string">"Weak hash function"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-328"</span>],
-<a href=#166 id=166 data-nosnippet>166</a>        <span class="string">"MD5 and SHA-1 are broken for security use and fast enough to brute-force."</span>,
-<a href=#167 id=167 data-nosnippet>167</a>        <span class="string">"Use SHA-256 or better for digests, and bcrypt, scrypt or argon2 for passwords."</span>)),
-<a href=#168 id=168 data-nosnippet>168</a>    (<span class="string">"weak_hash_wrapper"</span>, card(<span class="string">"check.weak-hash-wrapper"</span>, <span class="string">"Password hashed through a wrapper"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-328"</span>],
-<a href=#169 id=169 data-nosnippet>169</a>        <span class="string">"The wrapper may use a fast or broken digest for passwords."</span>,
-<a href=#170 id=170 data-nosnippet>170</a>        <span class="string">"Confirm the wrapper uses bcrypt, scrypt or argon2."</span>)),
-<a href=#171 id=171 data-nosnippet>171</a>    (<span class="string">"learned_broken_hash_func"</span>, card(<span class="string">"check.weak-hash-function"</span>, <span class="string">"Weak hash function"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-328"</span>],
-<a href=#172 id=172 data-nosnippet>172</a>        <span class="string">"The function is known to use a broken digest."</span>,
-<a href=#173 id=173 data-nosnippet>173</a>        <span class="string">"Replace it with SHA-256 or better, or a password KDF for passwords."</span>)),
-<a href=#174 id=174 data-nosnippet>174</a>    (<span class="string">"weak_rsa_key_size"</span>, card(<span class="string">"check.weak-rsa-key-size"</span>, <span class="string">"RSA key too short"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-326"</span>],
-<a href=#175 id=175 data-nosnippet>175</a>        <span class="string">"Keys under 2048 bits can be factored with modest resources."</span>,
-<a href=#176 id=176 data-nosnippet>176</a>        <span class="string">"Generate RSA keys of at least 2048 bits (3072 recommended)."</span>)),
-<a href=#177 id=177 data-nosnippet>177</a>    (<span class="string">"learned_weak_cipher_des"</span>, card(<span class="string">"check.weak-cipher"</span>, <span class="string">"Weak cipher"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-327"</span>],
-<a href=#178 id=178 data-nosnippet>178</a>        <span class="string">"DES and similar ciphers are broken or too small to be secure."</span>,
-<a href=#179 id=179 data-nosnippet>179</a>        <span class="string">"Use AES-GCM or ChaCha20-Poly1305."</span>)),
-<a href=#180 id=180 data-nosnippet>180</a>    (<span class="string">"insecure_jwt_algorithm"</span>, card(<span class="string">"check.insecure-jwt-algorithm"</span>, <span class="string">"Insecure JWT algorithm"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-347"</span>],
-<a href=#181 id=181 data-nosnippet>181</a>        <span class="string">"The `none` algorithm or an unchecked algorithm lets attackers forge tokens."</span>,
-<a href=#182 id=182 data-nosnippet>182</a>        <span class="string">"Pin the verification algorithm to a strong one such as RS256 or ES256."</span>)),
-<a href=#183 id=183 data-nosnippet>183</a>    (<span class="string">"credential_kdf_policy"</span>, card(<span class="string">"check.password-kdf"</span>, <span class="string">"Password not hashed with a password KDF"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-916"</span>],
-<a href=#184 id=184 data-nosnippet>184</a>        <span class="string">"Fast digests let attackers test billions of guesses per second."</span>,
-<a href=#185 id=185 data-nosnippet>185</a>        <span class="string">"Hash passwords with bcrypt, scrypt or argon2 and a per-password salt."</span>)),
-<a href=#186 id=186 data-nosnippet>186</a>    (<span class="string">"use_after_free"</span>, card(<span class="string">"check.use-after-free"</span>, <span class="string">"Use after free"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-416"</span>],
-<a href=#187 id=187 data-nosnippet>187</a>        <span class="string">"Memory is used after it has been released."</span>,
-<a href=#188 id=188 data-nosnippet>188</a>        <span class="string">"Do not use the pointer after free, and set it to NULL after releasing it."</span>)),
-<a href=#189 id=189 data-nosnippet>189</a>    (<span class="string">"double_free"</span>, card(<span class="string">"check.double-free"</span>, <span class="string">"Double free"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-415"</span>],
-<a href=#190 id=190 data-nosnippet>190</a>        <span class="string">"Memory is released twice, corrupting the allocator."</span>,
-<a href=#191 id=191 data-nosnippet>191</a>        <span class="string">"Free each allocation exactly once; set the pointer to NULL after freeing."</span>)),
-<a href=#192 id=192 data-nosnippet>192</a>    (<span class="string">"uninitialized_free"</span>, card(<span class="string">"check.uninitialized-free"</span>, <span class="string">"Free of uninitialized pointer"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-908"</span>],
-<a href=#193 id=193 data-nosnippet>193</a>        <span class="string">"Freeing an uninitialized pointer corrupts memory."</span>,
-<a href=#194 id=194 data-nosnippet>194</a>        <span class="string">"Initialize pointers to NULL or a valid allocation before they can be freed."</span>)),
-<a href=#195 id=195 data-nosnippet>195</a>    (<span class="string">"buffer_overflow"</span>, card(<span class="string">"check.buffer-overflow"</span>, <span class="string">"Buffer overflow"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-120"</span>],
-<a href=#196 id=196 data-nosnippet>196</a>        <span class="string">"A write can run past the end of the buffer."</span>,
-<a href=#197 id=197 data-nosnippet>197</a>        <span class="string">"Bound the write by the buffer size."</span>)),
-<a href=#198 id=198 data-nosnippet>198</a>    (<span class="string">"out_of_bounds_read"</span>, card(<span class="string">"check.out-of-bounds-read"</span>, <span class="string">"Out-of-bounds read"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-125"</span>],
-<a href=#199 id=199 data-nosnippet>199</a>        <span class="string">"An index or length can exceed the buffer."</span>,
-<a href=#200 id=200 data-nosnippet>200</a>        <span class="string">"Check the index against the buffer length before reading."</span>)),
-<a href=#201 id=201 data-nosnippet>201</a>    (<span class="string">"out_of_bounds_access"</span>, card(<span class="string">"check.out-of-bounds-write"</span>, <span class="string">"Out-of-bounds write"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-787"</span>],
-<a href=#202 id=202 data-nosnippet>202</a>        <span class="string">"An index or length can exceed the buffer."</span>,
-<a href=#203 id=203 data-nosnippet>203</a>        <span class="string">"Check the index against the buffer length before writing."</span>)),
-<a href=#204 id=204 data-nosnippet>204</a>    (<span class="string">"integer_overflow_alloc"</span>, card(<span class="string">"check.integer-overflow-allocation"</span>, <span class="string">"Integer overflow in allocation size"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-190"</span>],
-<a href=#205 id=205 data-nosnippet>205</a>        <span class="string">"The size computation can wrap, allocating less memory than later code uses."</span>,
-<a href=#206 id=206 data-nosnippet>206</a>        <span class="string">"Check the multiplication for overflow before allocating, or use a checked or calloc-style API."</span>)),
-<a href=#207 id=207 data-nosnippet>207</a>    (<span class="string">"memory_leak"</span>, card(<span class="string">"check.memory-leak"</span>, <span class="string">"Memory leak"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-401"</span>],
-<a href=#208 id=208 data-nosnippet>208</a>        <span class="string">"Allocated memory is never released on some path."</span>,
-<a href=#209 id=209 data-nosnippet>209</a>        <span class="string">"Free the allocation on every path, or return or store it intentionally."</span>)),
-<a href=#210 id=210 data-nosnippet>210</a>    (<span class="string">"substring_allowlist_guard"</span>, card(<span class="string">"check.substring-allowlist"</span>, <span class="string">"Allowlist checked by substring"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-20"</span>],
-<a href=#211 id=211 data-nosnippet>211</a>        <span class="string">"A substring test is satisfied by hostile values such as `evil.com/trusted.com`."</span>,
-<a href=#212 id=212 data-nosnippet>212</a>        <span class="string">"Parse the URL and compare the exact host against the allowlist."</span>)),
-<a href=#213 id=213 data-nosnippet>213</a>    (<span class="string">"guard_bypass"</span>, card(<span class="string">"check.guard-bypass"</span>, <span class="string">"Bypassable validation guard"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-20"</span>],
-<a href=#214 id=214 data-nosnippet>214</a>        <span class="string">"The guard accepts inputs it was meant to reject."</span>,
-<a href=#215 id=215 data-nosnippet>215</a>        <span class="string">"Compare against an exact allowlist after parsing, not with contains/startsWith."</span>)),
-<a href=#216 id=216 data-nosnippet>216</a>    (<span class="string">"allowlist_definition_bypassable"</span>, card(<span class="string">"check.permissive-allowlist"</span>, <span class="string">"Permissive allowlist"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-183"</span>],
-<a href=#217 id=217 data-nosnippet>217</a>        <span class="string">"The allowlist is too loose to contain a hostile value."</span>,
-<a href=#218 id=218 data-nosnippet>218</a>        <span class="string">"List exact hosts or paths and compare for equality."</span>)),
-<a href=#219 id=219 data-nosnippet>219</a>    (<span class="string">"unbounded_number_schema"</span>, card(<span class="string">"check.unbounded-number"</span>, <span class="string">"Numeric input without bounds"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-1284"</span>],
-<a href=#220 id=220 data-nosnippet>220</a>        <span class="string">"A number accepted without min/max can be negative, huge, or non-finite."</span>,
-<a href=#221 id=221 data-nosnippet>221</a>        <span class="string">"Declare minimum and maximum (and integer-ness) in the schema."</span>)),
-<a href=#222 id=222 data-nosnippet>222</a>    (<span class="string">"schema_policy"</span>, card(<span class="string">"check.schema-validation"</span>, <span class="string">"Input schema too permissive"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-20"</span>],
-<a href=#223 id=223 data-nosnippet>223</a>        <span class="string">"Input is accepted without a strict schema."</span>,
-<a href=#224 id=224 data-nosnippet>224</a>        <span class="string">"Validate request data against a strict schema before using it."</span>)),
-<a href=#225 id=225 data-nosnippet>225</a>    (<span class="string">"cookie_secure_missing"</span>, card(<span class="string">"check.cookie-secure-missing"</span>, <span class="string">"Cookie without Secure flag"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-614"</span>],
-<a href=#226 id=226 data-nosnippet>226</a>        <span class="string">"The cookie can be sent over plain HTTP and intercepted."</span>,
-<a href=#227 id=227 data-nosnippet>227</a>        <span class="string">"Set Secure=True (and SameSite) on cookies that carry session data."</span>)),
-<a href=#228 id=228 data-nosnippet>228</a>    (<span class="string">"cookie_httponly_missing"</span>, card(<span class="string">"check.cookie-httponly-missing"</span>, <span class="string">"Cookie without HttpOnly flag"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-1004"</span>],
-<a href=#229 id=229 data-nosnippet>229</a>        <span class="string">"Page scripts can read the cookie, so XSS can steal it."</span>,
-<a href=#230 id=230 data-nosnippet>230</a>        <span class="string">"Set HttpOnly=True on cookies that do not need script access."</span>)),
-<a href=#231 id=231 data-nosnippet>231</a>    (<span class="string">"policy_open_redirect"</span>, card(<span class="string">"check.open-redirect-policy"</span>, <span class="string">"Unvalidated redirect target"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-601"</span>],
-<a href=#232 id=232 data-nosnippet>232</a>        <span class="string">"A redirect uses a target that was not checked against an allowlist."</span>,
-<a href=#233 id=233 data-nosnippet>233</a>        <span class="string">"Validate the redirect target against relative paths or allowed hosts first."</span>)),
-<a href=#234 id=234 data-nosnippet>234</a>    (<span class="string">"policy_banned_insecure_transport"</span>, card(<span class="string">"check.insecure-transport"</span>, <span class="string">"Insecure transport"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-319"</span>],
-<a href=#235 id=235 data-nosnippet>235</a>        <span class="string">"Data is sent without TLS and can be read or altered in transit."</span>,
-<a href=#236 id=236 data-nosnippet>236</a>        <span class="string">"Use https:// (or TLS-enabled clients) and keep certificate verification on."</span>)),
-<a href=#237 id=237 data-nosnippet>237</a>    (<span class="string">"policy_require_secure_algorithm"</span>, card(<span class="string">"check.insecure-algorithm"</span>, <span class="string">"Insecure algorithm selected"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-327"</span>],
-<a href=#238 id=238 data-nosnippet>238</a>        <span class="string">"The selected algorithm is not considered secure."</span>,
-<a href=#239 id=239 data-nosnippet>239</a>        <span class="string">"Choose a current algorithm (AES-GCM, SHA-256+, Ed25519)."</span>)),
-<a href=#240 id=240 data-nosnippet>240</a>    (<span class="string">"regex"</span>, card(<span class="string">"check.regex-dos"</span>, <span class="string">"Regular-expression denial of service"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-1333"</span>],
-<a href=#241 id=241 data-nosnippet>241</a>        <span class="string">"The pattern can backtrack exponentially on crafted input."</span>,
-<a href=#242 id=242 data-nosnippet>242</a>        <span class="string">"Simplify the pattern, bound the input length, or use a linear-time engine."</span>)),
-<a href=#243 id=243 data-nosnippet>243</a>    (<span class="string">"function_complexity"</span>, card(<span class="string">"check.function-complexity"</span>, <span class="string">"Function too complex"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-1121"</span>],
-<a href=#244 id=244 data-nosnippet>244</a>        <span class="string">"Control flow this tangled is hard to review, and defects hide in branches nobody re-reads."</span>,
-<a href=#245 id=245 data-nosnippet>245</a>        <span class="string">"Split the function into smaller single-purpose pieces until every path is reviewable."</span>)),
-<a href=#246 id=246 data-nosnippet>246</a>];
-<a href=#247 id=247 data-nosnippet>247</a>
-<a href=#248 id=248 data-nosnippet>248</a><span class="doccomment">/// Resolve the card for a taint finding.
-<a href=#249 id=249 data-nosnippet>249</a>///
-<a href=#250 id=250 data-nosnippet>250</a>/// `label` is the sink label slug (`SinkLabel::slug`), `role` the sink's
-<a href=#251 id=251 data-nosnippet>251</a>/// role, `idor` whether the finding's class is an access-control shape.
-<a href=#252 id=252 data-nosnippet>252</a>/// Always returns a card: unlabeled sinks fall back by role to the
-<a href=#253 id=253 data-nosnippet>253</a>/// generic injection / untrusted-data cards.
-<a href=#254 id=254 data-nosnippet>254</a></span><span class="attr">#[must_use]
-<a href=#255 id=255 data-nosnippet>255</a></span><span class="kw">pub fn </span>taint_card(label: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>str&gt;, role: SinkRole, idor: bool) -&gt; <span class="kw-2">&amp;</span><span class="lifetime">'static </span>RuleCard {
-<a href=#256 id=256 data-nosnippet>256</a>    <span class="kw">if </span>idor {
-<a href=#257 id=257 data-nosnippet>257</a>        <span class="kw">return </span>taint_by_slug(<span class="string">"idor"</span>);
-<a href=#258 id=258 data-nosnippet>258</a>    }
-<a href=#259 id=259 data-nosnippet>259</a>    <span class="kw">let </span>slug = <span class="kw">match </span>(label, role) {
-<a href=#260 id=260 data-nosnippet>260</a>        <span class="comment">// "eval" is the historic slug for code-execution sinks.
-<a href=#261 id=261 data-nosnippet>261</a>        </span>(<span class="prelude-val">Some</span>(<span class="string">"eval"</span>), <span class="kw">_</span>) =&gt; <span class="string">"execution"</span>,
-<a href=#262 id=262 data-nosnippet>262</a>        (<span class="prelude-val">Some</span>(l), <span class="kw">_</span>) <span class="kw">if </span>find(TAINT, l).is_some() =&gt; l,
-<a href=#263 id=263 data-nosnippet>263</a>        (<span class="kw">_</span>, SinkRole::Xss) =&gt; <span class="string">"xss"</span>,
-<a href=#264 id=264 data-nosnippet>264</a>        (<span class="kw">_</span>, SinkRole::Execution) =&gt; <span class="string">"injection"</span>,
-<a href=#265 id=265 data-nosnippet>265</a>        <span class="kw">_ </span>=&gt; <span class="string">"other"</span>,
-<a href=#266 id=266 data-nosnippet>266</a>    };
-<a href=#267 id=267 data-nosnippet>267</a>    taint_by_slug(slug)
-<a href=#268 id=268 data-nosnippet>268</a>}
-<a href=#269 id=269 data-nosnippet>269</a>
-<a href=#270 id=270 data-nosnippet>270</a><span class="kw">fn </span>taint_by_slug(slug: <span class="kw-2">&amp;</span>str) -&gt; <span class="kw-2">&amp;</span><span class="lifetime">'static </span>RuleCard {
-<a href=#271 id=271 data-nosnippet>271</a>    find(TAINT, slug).unwrap_or_else(|| find(TAINT, <span class="string">"other"</span>).expect(<span class="string">"fallback card"</span>))
-<a href=#272 id=272 data-nosnippet>272</a>}
-<a href=#273 id=273 data-nosnippet>273</a>
-<a href=#274 id=274 data-nosnippet>274</a><span class="doccomment">/// The taint class a CWE id names, as `(role, label slug)`.
-<a href=#275 id=275 data-nosnippet>275</a>///
-<a href=#276 id=276 data-nosnippet>276</a>/// Corpus families declare `cwe:` in their `[frensense]` block and the bundler
-<a href=#277 id=277 data-nosnippet>277</a>/// records it on the published advisory pattern, so this is class information
-<a href=#278 id=278 data-nosnippet>278</a>/// every `.frc` has always carried. Deriving a learned sink's role and label
-<a href=#279 id=279 data-nosnippet>279</a>/// from it classifies the sink **without a bundle format change**, which is
-<a href=#280 id=280 data-nosnippet>280</a>/// what keeps previously published bundles loadable.
-<a href=#281 id=281 data-nosnippet>281</a>///
-<a href=#282 id=282 data-nosnippet>282</a>/// Only the TAINT cards are considered: a CWE that only a checker rule names
-<a href=#283 id=283 data-nosnippet>283</a>/// (weak hash, TOCTOU) says nothing about what a sink does with its input.
+<a href=#165 id=165 data-nosnippet>165</a>    (
+<a href=#166 id=166 data-nosnippet>166</a>        <span class="string">"http_boundary_unmatched_route"</span>,
+<a href=#167 id=167 data-nosnippet>167</a>        card(
+<a href=#168 id=168 data-nosnippet>168</a>            <span class="string">"check.http-boundary-unmatched-route"</span>,
+<a href=#169 id=169 data-nosnippet>169</a>            <span class="string">"Client request with no matching route"</span>,
+<a href=#170 id=170 data-nosnippet>170</a>            <span class="kw-2">&amp;</span>[<span class="string">"CWE-436"</span>],
+<a href=#171 id=171 data-nosnippet>171</a>            <span class="string">"The client asks for a path no handler in the scanned program serves, so the two runtimes disagree on the contract."</span>,
+<a href=#172 id=172 data-nosnippet>172</a>            <span class="string">"Register the route, or correct the client's path: a rename on one side leaves a dead endpoint on the other."</span>,
+<a href=#173 id=173 data-nosnippet>173</a>        ),
+<a href=#174 id=174 data-nosnippet>174</a>    ),
+<a href=#175 id=175 data-nosnippet>175</a>    (
+<a href=#176 id=176 data-nosnippet>176</a>        <span class="string">"authz_object_access_unproven"</span>,
+<a href=#177 id=177 data-nosnippet>177</a>        card(
+<a href=#178 id=178 data-nosnippet>178</a>            <span class="string">"check.authz-object-access"</span>,
+<a href=#179 id=179 data-nosnippet>179</a>            <span class="string">"Broken object-level authorization"</span>,
+<a href=#180 id=180 data-nosnippet>180</a>            <span class="kw-2">&amp;</span>[<span class="string">"CWE-639"</span>, <span class="string">"CWE-862"</span>],
+<a href=#181 id=181 data-nosnippet>181</a>            <span class="string">"The record is loaded by a request-supplied key with no proof that it belongs to the caller."</span>,
+<a href=#182 id=182 data-nosnippet>182</a>            <span class="string">"Scope the query to the authenticated principal, or compare the record's owner with it and reject before using it."</span>,
+<a href=#183 id=183 data-nosnippet>183</a>        ),
+<a href=#184 id=184 data-nosnippet>184</a>    ),
+<a href=#185 id=185 data-nosnippet>185</a>    (
+<a href=#186 id=186 data-nosnippet>186</a>        <span class="string">"authz_object_access_contradicted"</span>,
+<a href=#187 id=187 data-nosnippet>187</a>        card(
+<a href=#188 id=188 data-nosnippet>188</a>            <span class="string">"check.authz-object-access-contradicted"</span>,
+<a href=#189 id=189 data-nosnippet>189</a>            <span class="string">"Authorization check compares request data"</span>,
+<a href=#190 id=190 data-nosnippet>190</a>            <span class="kw-2">&amp;</span>[<span class="string">"CWE-863"</span>],
+<a href=#191 id=191 data-nosnippet>191</a>            <span class="string">"The ownership check compares the record against another request value, which the caller controls."</span>,
+<a href=#192 id=192 data-nosnippet>192</a>            <span class="string">"Compare the record's owner with the authenticated principal, not with a request field."</span>,
+<a href=#193 id=193 data-nosnippet>193</a>        ),
+<a href=#194 id=194 data-nosnippet>194</a>    ),
+<a href=#195 id=195 data-nosnippet>195</a>    (<span class="string">"weak_hash"</span>, card(<span class="string">"check.weak-hash"</span>, <span class="string">"Weak hash function"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-328"</span>],
+<a href=#196 id=196 data-nosnippet>196</a>        <span class="string">"MD5 and SHA-1 are broken for security use and fast enough to brute-force."</span>,
+<a href=#197 id=197 data-nosnippet>197</a>        <span class="string">"Use SHA-256 or better for digests, and bcrypt, scrypt or argon2 for passwords."</span>)),
+<a href=#198 id=198 data-nosnippet>198</a>    (<span class="string">"weak_hash_wrapper"</span>, card(<span class="string">"check.weak-hash-wrapper"</span>, <span class="string">"Password hashed through a wrapper"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-328"</span>],
+<a href=#199 id=199 data-nosnippet>199</a>        <span class="string">"The wrapper may use a fast or broken digest for passwords."</span>,
+<a href=#200 id=200 data-nosnippet>200</a>        <span class="string">"Confirm the wrapper uses bcrypt, scrypt or argon2."</span>)),
+<a href=#201 id=201 data-nosnippet>201</a>    (<span class="string">"learned_broken_hash_func"</span>, card(<span class="string">"check.weak-hash-function"</span>, <span class="string">"Weak hash function"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-328"</span>],
+<a href=#202 id=202 data-nosnippet>202</a>        <span class="string">"The function is known to use a broken digest."</span>,
+<a href=#203 id=203 data-nosnippet>203</a>        <span class="string">"Replace it with SHA-256 or better, or a password KDF for passwords."</span>)),
+<a href=#204 id=204 data-nosnippet>204</a>    (<span class="string">"weak_rsa_key_size"</span>, card(<span class="string">"check.weak-rsa-key-size"</span>, <span class="string">"RSA key too short"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-326"</span>],
+<a href=#205 id=205 data-nosnippet>205</a>        <span class="string">"Keys under 2048 bits can be factored with modest resources."</span>,
+<a href=#206 id=206 data-nosnippet>206</a>        <span class="string">"Generate RSA keys of at least 2048 bits (3072 recommended)."</span>)),
+<a href=#207 id=207 data-nosnippet>207</a>    (<span class="string">"learned_weak_cipher_des"</span>, card(<span class="string">"check.weak-cipher"</span>, <span class="string">"Weak cipher"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-327"</span>],
+<a href=#208 id=208 data-nosnippet>208</a>        <span class="string">"DES and similar ciphers are broken or too small to be secure."</span>,
+<a href=#209 id=209 data-nosnippet>209</a>        <span class="string">"Use AES-GCM or ChaCha20-Poly1305."</span>)),
+<a href=#210 id=210 data-nosnippet>210</a>    (<span class="string">"insecure_jwt_algorithm"</span>, card(<span class="string">"check.insecure-jwt-algorithm"</span>, <span class="string">"Insecure JWT algorithm"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-347"</span>],
+<a href=#211 id=211 data-nosnippet>211</a>        <span class="string">"The `none` algorithm or an unchecked algorithm lets attackers forge tokens."</span>,
+<a href=#212 id=212 data-nosnippet>212</a>        <span class="string">"Pin the verification algorithm to a strong one such as RS256 or ES256."</span>)),
+<a href=#213 id=213 data-nosnippet>213</a>    (<span class="string">"credential_kdf_policy"</span>, card(<span class="string">"check.password-kdf"</span>, <span class="string">"Password not hashed with a password KDF"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-916"</span>],
+<a href=#214 id=214 data-nosnippet>214</a>        <span class="string">"Fast digests let attackers test billions of guesses per second."</span>,
+<a href=#215 id=215 data-nosnippet>215</a>        <span class="string">"Hash passwords with bcrypt, scrypt or argon2 and a per-password salt."</span>)),
+<a href=#216 id=216 data-nosnippet>216</a>    (<span class="string">"use_after_free"</span>, card(<span class="string">"check.use-after-free"</span>, <span class="string">"Use after free"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-416"</span>],
+<a href=#217 id=217 data-nosnippet>217</a>        <span class="string">"Memory is used after it has been released."</span>,
+<a href=#218 id=218 data-nosnippet>218</a>        <span class="string">"Do not use the pointer after free, and set it to NULL after releasing it."</span>)),
+<a href=#219 id=219 data-nosnippet>219</a>    (<span class="string">"double_free"</span>, card(<span class="string">"check.double-free"</span>, <span class="string">"Double free"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-415"</span>],
+<a href=#220 id=220 data-nosnippet>220</a>        <span class="string">"Memory is released twice, corrupting the allocator."</span>,
+<a href=#221 id=221 data-nosnippet>221</a>        <span class="string">"Free each allocation exactly once; set the pointer to NULL after freeing."</span>)),
+<a href=#222 id=222 data-nosnippet>222</a>    (<span class="string">"uninitialized_free"</span>, card(<span class="string">"check.uninitialized-free"</span>, <span class="string">"Free of uninitialized pointer"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-908"</span>],
+<a href=#223 id=223 data-nosnippet>223</a>        <span class="string">"Freeing an uninitialized pointer corrupts memory."</span>,
+<a href=#224 id=224 data-nosnippet>224</a>        <span class="string">"Initialize pointers to NULL or a valid allocation before they can be freed."</span>)),
+<a href=#225 id=225 data-nosnippet>225</a>    (<span class="string">"buffer_overflow"</span>, card(<span class="string">"check.buffer-overflow"</span>, <span class="string">"Buffer overflow"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-120"</span>],
+<a href=#226 id=226 data-nosnippet>226</a>        <span class="string">"A write can run past the end of the buffer."</span>,
+<a href=#227 id=227 data-nosnippet>227</a>        <span class="string">"Bound the write by the buffer size."</span>)),
+<a href=#228 id=228 data-nosnippet>228</a>    (<span class="string">"out_of_bounds_read"</span>, card(<span class="string">"check.out-of-bounds-read"</span>, <span class="string">"Out-of-bounds read"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-125"</span>],
+<a href=#229 id=229 data-nosnippet>229</a>        <span class="string">"An index or length can exceed the buffer."</span>,
+<a href=#230 id=230 data-nosnippet>230</a>        <span class="string">"Check the index against the buffer length before reading."</span>)),
+<a href=#231 id=231 data-nosnippet>231</a>    (<span class="string">"out_of_bounds_access"</span>, card(<span class="string">"check.out-of-bounds-write"</span>, <span class="string">"Out-of-bounds write"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-787"</span>],
+<a href=#232 id=232 data-nosnippet>232</a>        <span class="string">"An index or length can exceed the buffer."</span>,
+<a href=#233 id=233 data-nosnippet>233</a>        <span class="string">"Check the index against the buffer length before writing."</span>)),
+<a href=#234 id=234 data-nosnippet>234</a>    (<span class="string">"integer_overflow_alloc"</span>, card(<span class="string">"check.integer-overflow-allocation"</span>, <span class="string">"Integer overflow in allocation size"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-190"</span>],
+<a href=#235 id=235 data-nosnippet>235</a>        <span class="string">"The size computation can wrap, allocating less memory than later code uses."</span>,
+<a href=#236 id=236 data-nosnippet>236</a>        <span class="string">"Check the multiplication for overflow before allocating, or use a checked or calloc-style API."</span>)),
+<a href=#237 id=237 data-nosnippet>237</a>    (<span class="string">"memory_leak"</span>, card(<span class="string">"check.memory-leak"</span>, <span class="string">"Memory leak"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-401"</span>],
+<a href=#238 id=238 data-nosnippet>238</a>        <span class="string">"Allocated memory is never released on some path."</span>,
+<a href=#239 id=239 data-nosnippet>239</a>        <span class="string">"Free the allocation on every path, or return or store it intentionally."</span>)),
+<a href=#240 id=240 data-nosnippet>240</a>    (<span class="string">"substring_allowlist_guard"</span>, card(<span class="string">"check.substring-allowlist"</span>, <span class="string">"Allowlist checked by substring"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-20"</span>],
+<a href=#241 id=241 data-nosnippet>241</a>        <span class="string">"A substring test is satisfied by hostile values such as `evil.com/trusted.com`."</span>,
+<a href=#242 id=242 data-nosnippet>242</a>        <span class="string">"Parse the URL and compare the exact host against the allowlist."</span>)),
+<a href=#243 id=243 data-nosnippet>243</a>    (<span class="string">"guard_bypass"</span>, card(<span class="string">"check.guard-bypass"</span>, <span class="string">"Bypassable validation guard"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-20"</span>],
+<a href=#244 id=244 data-nosnippet>244</a>        <span class="string">"The guard accepts inputs it was meant to reject."</span>,
+<a href=#245 id=245 data-nosnippet>245</a>        <span class="string">"Compare against an exact allowlist after parsing, not with contains/startsWith."</span>)),
+<a href=#246 id=246 data-nosnippet>246</a>    (<span class="string">"allowlist_definition_bypassable"</span>, card(<span class="string">"check.permissive-allowlist"</span>, <span class="string">"Permissive allowlist"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-183"</span>],
+<a href=#247 id=247 data-nosnippet>247</a>        <span class="string">"The allowlist is too loose to contain a hostile value."</span>,
+<a href=#248 id=248 data-nosnippet>248</a>        <span class="string">"List exact hosts or paths and compare for equality."</span>)),
+<a href=#249 id=249 data-nosnippet>249</a>    (<span class="string">"unbounded_number_schema"</span>, card(<span class="string">"check.unbounded-number"</span>, <span class="string">"Numeric input without bounds"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-1284"</span>],
+<a href=#250 id=250 data-nosnippet>250</a>        <span class="string">"A number accepted without min/max can be negative, huge, or non-finite."</span>,
+<a href=#251 id=251 data-nosnippet>251</a>        <span class="string">"Declare minimum and maximum (and integer-ness) in the schema."</span>)),
+<a href=#252 id=252 data-nosnippet>252</a>    (<span class="string">"schema_policy"</span>, card(<span class="string">"check.schema-validation"</span>, <span class="string">"Input schema too permissive"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-20"</span>],
+<a href=#253 id=253 data-nosnippet>253</a>        <span class="string">"Input is accepted without a strict schema."</span>,
+<a href=#254 id=254 data-nosnippet>254</a>        <span class="string">"Validate request data against a strict schema before using it."</span>)),
+<a href=#255 id=255 data-nosnippet>255</a>    (<span class="string">"cookie_secure_missing"</span>, card(<span class="string">"check.cookie-secure-missing"</span>, <span class="string">"Cookie without Secure flag"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-614"</span>],
+<a href=#256 id=256 data-nosnippet>256</a>        <span class="string">"The cookie can be sent over plain HTTP and intercepted."</span>,
+<a href=#257 id=257 data-nosnippet>257</a>        <span class="string">"Set Secure=True (and SameSite) on cookies that carry session data."</span>)),
+<a href=#258 id=258 data-nosnippet>258</a>    (<span class="string">"cookie_httponly_missing"</span>, card(<span class="string">"check.cookie-httponly-missing"</span>, <span class="string">"Cookie without HttpOnly flag"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-1004"</span>],
+<a href=#259 id=259 data-nosnippet>259</a>        <span class="string">"Page scripts can read the cookie, so XSS can steal it."</span>,
+<a href=#260 id=260 data-nosnippet>260</a>        <span class="string">"Set HttpOnly=True on cookies that do not need script access."</span>)),
+<a href=#261 id=261 data-nosnippet>261</a>    (<span class="string">"policy_open_redirect"</span>, card(<span class="string">"check.open-redirect-policy"</span>, <span class="string">"Unvalidated redirect target"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-601"</span>],
+<a href=#262 id=262 data-nosnippet>262</a>        <span class="string">"A redirect uses a target that was not checked against an allowlist."</span>,
+<a href=#263 id=263 data-nosnippet>263</a>        <span class="string">"Validate the redirect target against relative paths or allowed hosts first."</span>)),
+<a href=#264 id=264 data-nosnippet>264</a>    (<span class="string">"policy_banned_insecure_transport"</span>, card(<span class="string">"check.insecure-transport"</span>, <span class="string">"Insecure transport"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-319"</span>],
+<a href=#265 id=265 data-nosnippet>265</a>        <span class="string">"Data is sent without TLS and can be read or altered in transit."</span>,
+<a href=#266 id=266 data-nosnippet>266</a>        <span class="string">"Use https:// (or TLS-enabled clients) and keep certificate verification on."</span>)),
+<a href=#267 id=267 data-nosnippet>267</a>    (<span class="string">"policy_require_secure_algorithm"</span>, card(<span class="string">"check.insecure-algorithm"</span>, <span class="string">"Insecure algorithm selected"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-327"</span>],
+<a href=#268 id=268 data-nosnippet>268</a>        <span class="string">"The selected algorithm is not considered secure."</span>,
+<a href=#269 id=269 data-nosnippet>269</a>        <span class="string">"Choose a current algorithm (AES-GCM, SHA-256+, Ed25519)."</span>)),
+<a href=#270 id=270 data-nosnippet>270</a>    (<span class="string">"regex"</span>, card(<span class="string">"check.regex-dos"</span>, <span class="string">"Regular-expression denial of service"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-1333"</span>],
+<a href=#271 id=271 data-nosnippet>271</a>        <span class="string">"The pattern can backtrack exponentially on crafted input."</span>,
+<a href=#272 id=272 data-nosnippet>272</a>        <span class="string">"Simplify the pattern, bound the input length, or use a linear-time engine."</span>)),
+<a href=#273 id=273 data-nosnippet>273</a>    (<span class="string">"function_complexity"</span>, card(<span class="string">"check.function-complexity"</span>, <span class="string">"Function too complex"</span>, <span class="kw-2">&amp;</span>[<span class="string">"CWE-1121"</span>],
+<a href=#274 id=274 data-nosnippet>274</a>        <span class="string">"Control flow this tangled is hard to review, and defects hide in branches nobody re-reads."</span>,
+<a href=#275 id=275 data-nosnippet>275</a>        <span class="string">"Split the function into smaller single-purpose pieces until every path is reviewable."</span>)),
+<a href=#276 id=276 data-nosnippet>276</a>];
+<a href=#277 id=277 data-nosnippet>277</a>
+<a href=#278 id=278 data-nosnippet>278</a><span class="doccomment">/// Resolve the card for a taint finding.
+<a href=#279 id=279 data-nosnippet>279</a>///
+<a href=#280 id=280 data-nosnippet>280</a>/// `label` is the sink label slug (`SinkLabel::slug`), `role` the sink's
+<a href=#281 id=281 data-nosnippet>281</a>/// role, `idor` whether the finding's class is an access-control shape.
+<a href=#282 id=282 data-nosnippet>282</a>/// Always returns a card: unlabeled sinks fall back by role to the
+<a href=#283 id=283 data-nosnippet>283</a>/// generic injection / untrusted-data cards.
 <a href=#284 id=284 data-nosnippet>284</a></span><span class="attr">#[must_use]
-<a href=#285 id=285 data-nosnippet>285</a></span><span class="kw">pub fn </span>taint_class_for_cwe(cwe: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Option</span>&lt;(SinkRole, <span class="kw-2">&amp;</span><span class="lifetime">'static </span>str)&gt; {
-<a href=#286 id=286 data-nosnippet>286</a>    <span class="kw">let </span>want = cwe.trim();
-<a href=#287 id=287 data-nosnippet>287</a>    <span class="comment">// Parent CWEs describe "improper validation" in general, not what a sink
-<a href=#288 id=288 data-nosnippet>288</a>    // does with its input, and several class cards list them. Deriving a
-<a href=#289 id=289 data-nosnippet>289</a>    // class from one would invent a verdict the corpus never made.
-<a href=#290 id=290 data-nosnippet>290</a>    </span><span class="kw">const </span>BROAD: <span class="kw-2">&amp;</span>[<span class="kw-2">&amp;</span>str] = <span class="kw-2">&amp;</span>[<span class="string">"cwe-20"</span>, <span class="string">"cwe-74"</span>, <span class="string">"cwe-693"</span>];
-<a href=#291 id=291 data-nosnippet>291</a>    <span class="kw">let </span>lower = want.to_ascii_lowercase();
-<a href=#292 id=292 data-nosnippet>292</a>    <span class="kw">if </span>BROAD.contains(<span class="kw-2">&amp;</span>lower.as_str()) {
-<a href=#293 id=293 data-nosnippet>293</a>        <span class="kw">return </span><span class="prelude-val">None</span>;
-<a href=#294 id=294 data-nosnippet>294</a>    }
-<a href=#295 id=295 data-nosnippet>295</a>    <span class="comment">// CWE variants an advisory files a defect under that our cards name by
-<a href=#296 id=296 data-nosnippet>296</a>    // their canonical id: Django's SQL injection is CWE-564, argument
-<a href=#297 id=297 data-nosnippet>297</a>    // injection is CWE-88. Aliased here rather than appended to the cards so
-<a href=#298 id=298 data-nosnippet>298</a>    // a finding's own CWE tags keep the canonical id.
-<a href=#299 id=299 data-nosnippet>299</a>    </span><span class="kw">const </span>ALIASES: <span class="kw-2">&amp;</span>[(<span class="kw-2">&amp;</span>str, <span class="kw-2">&amp;</span>str)] = <span class="kw-2">&amp;</span>[(<span class="string">"cwe-564"</span>, <span class="string">"sql"</span>), (<span class="string">"cwe-88"</span>, <span class="string">"command"</span>)];
-<a href=#300 id=300 data-nosnippet>300</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>((<span class="kw">_</span>, slug)) = ALIASES.iter().find(|(alias, <span class="kw">_</span>)| <span class="kw-2">*</span>alias == lower) {
-<a href=#301 id=301 data-nosnippet>301</a>        <span class="kw">return </span><span class="prelude-val">Some</span>((taint_role_for_slug(slug), <span class="kw-2">*</span>slug));
-<a href=#302 id=302 data-nosnippet>302</a>    }
-<a href=#303 id=303 data-nosnippet>303</a>    TAINT
-<a href=#304 id=304 data-nosnippet>304</a>        .iter()
-<a href=#305 id=305 data-nosnippet>305</a>        <span class="comment">// A generic card ("untrusted data reaches a sensitive operation")
-<a href=#306 id=306 data-nosnippet>306</a>        // names no class, so landing on one would classify nothing. CWE-20
-<a href=#307 id=307 data-nosnippet>307</a>        // and CWE-74 are attached to those catch-all cards.
-<a href=#308 id=308 data-nosnippet>308</a>        </span>.filter(|(<span class="kw">_</span>, c)| !c.is_generic())
-<a href=#309 id=309 data-nosnippet>309</a>        .find(|(<span class="kw">_</span>, c)| c.cwe.iter().any(|id| id.eq_ignore_ascii_case(want)))
-<a href=#310 id=310 data-nosnippet>310</a>        .map(|(slug, <span class="kw">_</span>)| (taint_role_for_slug(slug), <span class="kw-2">*</span>slug))
-<a href=#311 id=311 data-nosnippet>311</a>}
-<a href=#312 id=312 data-nosnippet>312</a>
-<a href=#313 id=313 data-nosnippet>313</a><span class="doccomment">/// The role a taint card's class implies. Classes with a dedicated role keep
-<a href=#314 id=314 data-nosnippet>314</a>/// it; every other class is code/SQL/command/deserialization, i.e.
-<a href=#315 id=315 data-nosnippet>315</a>/// `Execution`.
-<a href=#316 id=316 data-nosnippet>316</a>/// The role and label slug a corpus class id names (`inj.sql` -&gt;
-<a href=#317 id=317 data-nosnippet>317</a>/// `(Execution, "sql")`).
-<a href=#318 id=318 data-nosnippet>318</a>///
-<a href=#319 id=319 data-nosnippet>319</a>/// A family declares its class id (`class: inj.sql`); the *card* the engine
-<a href=#320 id=320 data-nosnippet>320</a>/// reports under is keyed by the id's last segment. Resolving it here keeps the
-<a href=#321 id=321 data-nosnippet>321</a>/// bundler from inventing a class the registry does not have: an unknown id
-<a href=#322 id=322 data-nosnippet>322</a>/// yields `None`, and the caller leaves the sink unclassified instead of
-<a href=#323 id=323 data-nosnippet>323</a>/// guessing.
-<a href=#324 id=324 data-nosnippet>324</a></span><span class="attr">#[must_use]
-<a href=#325 id=325 data-nosnippet>325</a></span><span class="kw">pub fn </span>taint_class_for_class_id(id: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Option</span>&lt;(SinkRole, <span class="kw-2">&amp;</span><span class="lifetime">'static </span>str)&gt; {
-<a href=#326 id=326 data-nosnippet>326</a>    <span class="kw">let </span>slug = id.rsplit(<span class="string">'.'</span>).next()<span class="question-mark">?</span>;
-<a href=#327 id=327 data-nosnippet>327</a>    TAINT
-<a href=#328 id=328 data-nosnippet>328</a>        .iter()
-<a href=#329 id=329 data-nosnippet>329</a>        .find(|(known, card)| <span class="kw-2">*</span>known == slug &amp;&amp; !card.is_generic())
-<a href=#330 id=330 data-nosnippet>330</a>        .map(|(known, <span class="kw">_</span>)| (taint_role_for_slug(known), <span class="kw-2">*</span>known))
-<a href=#331 id=331 data-nosnippet>331</a>}
-<a href=#332 id=332 data-nosnippet>332</a>
-<a href=#333 id=333 data-nosnippet>333</a><span class="kw">fn </span>taint_role_for_slug(slug: <span class="kw-2">&amp;</span>str) -&gt; SinkRole {
-<a href=#334 id=334 data-nosnippet>334</a>    <span class="kw">match </span>slug {
-<a href=#335 id=335 data-nosnippet>335</a>        <span class="string">"traversal" </span>=&gt; SinkRole::Resource,
-<a href=#336 id=336 data-nosnippet>336</a>        <span class="string">"storage" </span>=&gt; SinkRole::Storage,
-<a href=#337 id=337 data-nosnippet>337</a>        <span class="string">"xss" </span>=&gt; SinkRole::Xss,
-<a href=#338 id=338 data-nosnippet>338</a>        <span class="string">"response" </span>=&gt; SinkRole::Response,
-<a href=#339 id=339 data-nosnippet>339</a>        <span class="string">"validation" </span>=&gt; SinkRole::Validation,
-<a href=#340 id=340 data-nosnippet>340</a>        <span class="kw">_ </span>=&gt; SinkRole::Execution,
-<a href=#341 id=341 data-nosnippet>341</a>    }
-<a href=#342 id=342 data-nosnippet>342</a>}
-<a href=#343 id=343 data-nosnippet>343</a>
-<a href=#344 id=344 data-nosnippet>344</a><span class="doccomment">/// Does a taint finding on this `(label, role)` pair name a vulnerability
-<a href=#345 id=345 data-nosnippet>345</a>/// class a consumer can act on?
-<a href=#346 id=346 data-nosnippet>346</a>///
-<a href=#347 id=347 data-nosnippet>347</a>/// Single source of truth for "is this taint finding reportable". The bundler's
-<a href=#348 id=348 data-nosnippet>348</a>/// replay gate and the CLI's advisory policy both answer it here, because they
-<a href=#349 id=349 data-nosnippet>349</a>/// answered it separately before: the gate asked only whether a finding
-<a href=#350 id=350 data-nosnippet>350</a>/// existed, the CLI asked whether it named a class, and the gate came to
-<a href=#351 id=351 data-nosnippet>351</a>/// approve learned sinks no surface would ever report.
-<a href=#352 id=352 data-nosnippet>352</a></span><span class="attr">#[must_use]
-<a href=#353 id=353 data-nosnippet>353</a></span><span class="kw">pub fn </span>names_vulnerability_class(label: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>str&gt;, role: SinkRole, idor: bool) -&gt; bool {
-<a href=#354 id=354 data-nosnippet>354</a>    !taint_card(label, role, idor).is_generic()
-<a href=#355 id=355 data-nosnippet>355</a>}
-<a href=#356 id=356 data-nosnippet>356</a>
-<a href=#357 id=357 data-nosnippet>357</a><span class="doccomment">/// Card for a built-in checker rule id, if one exists.
-<a href=#358 id=358 data-nosnippet>358</a></span><span class="attr">#[must_use]
-<a href=#359 id=359 data-nosnippet>359</a></span><span class="kw">pub fn </span>checker_card(rule: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span><span class="lifetime">'static </span>RuleCard&gt; {
-<a href=#360 id=360 data-nosnippet>360</a>    find(CHECK, rule)
+<a href=#285 id=285 data-nosnippet>285</a></span><span class="kw">pub fn </span>taint_card(label: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>str&gt;, role: SinkRole, idor: bool) -&gt; <span class="kw-2">&amp;</span><span class="lifetime">'static </span>RuleCard {
+<a href=#286 id=286 data-nosnippet>286</a>    <span class="kw">if </span>idor {
+<a href=#287 id=287 data-nosnippet>287</a>        <span class="kw">return </span>taint_by_slug(<span class="string">"idor"</span>);
+<a href=#288 id=288 data-nosnippet>288</a>    }
+<a href=#289 id=289 data-nosnippet>289</a>    <span class="kw">let </span>slug = <span class="kw">match </span>(label, role) {
+<a href=#290 id=290 data-nosnippet>290</a>        <span class="comment">// "eval" is the historic slug for code-execution sinks.
+<a href=#291 id=291 data-nosnippet>291</a>        </span>(<span class="prelude-val">Some</span>(<span class="string">"eval"</span>), <span class="kw">_</span>) =&gt; <span class="string">"execution"</span>,
+<a href=#292 id=292 data-nosnippet>292</a>        (<span class="prelude-val">Some</span>(l), <span class="kw">_</span>) <span class="kw">if </span>find(TAINT, l).is_some() =&gt; l,
+<a href=#293 id=293 data-nosnippet>293</a>        (<span class="kw">_</span>, SinkRole::Xss) =&gt; <span class="string">"xss"</span>,
+<a href=#294 id=294 data-nosnippet>294</a>        (<span class="kw">_</span>, SinkRole::Execution) =&gt; <span class="string">"injection"</span>,
+<a href=#295 id=295 data-nosnippet>295</a>        <span class="kw">_ </span>=&gt; <span class="string">"other"</span>,
+<a href=#296 id=296 data-nosnippet>296</a>    };
+<a href=#297 id=297 data-nosnippet>297</a>    taint_by_slug(slug)
+<a href=#298 id=298 data-nosnippet>298</a>}
+<a href=#299 id=299 data-nosnippet>299</a>
+<a href=#300 id=300 data-nosnippet>300</a><span class="kw">fn </span>taint_by_slug(slug: <span class="kw-2">&amp;</span>str) -&gt; <span class="kw-2">&amp;</span><span class="lifetime">'static </span>RuleCard {
+<a href=#301 id=301 data-nosnippet>301</a>    find(TAINT, slug).unwrap_or_else(|| find(TAINT, <span class="string">"other"</span>).expect(<span class="string">"fallback card"</span>))
+<a href=#302 id=302 data-nosnippet>302</a>}
+<a href=#303 id=303 data-nosnippet>303</a>
+<a href=#304 id=304 data-nosnippet>304</a><span class="doccomment">/// The taint class a CWE id names, as `(role, label slug)`.
+<a href=#305 id=305 data-nosnippet>305</a>///
+<a href=#306 id=306 data-nosnippet>306</a>/// Corpus families declare `cwe:` in their `[frensense]` block and the bundler
+<a href=#307 id=307 data-nosnippet>307</a>/// records it on the published advisory pattern, so this is class information
+<a href=#308 id=308 data-nosnippet>308</a>/// every `.frc` has always carried. Deriving a learned sink's role and label
+<a href=#309 id=309 data-nosnippet>309</a>/// from it classifies the sink **without a bundle format change**, which is
+<a href=#310 id=310 data-nosnippet>310</a>/// what keeps previously published bundles loadable.
+<a href=#311 id=311 data-nosnippet>311</a>///
+<a href=#312 id=312 data-nosnippet>312</a>/// Only the TAINT cards are considered: a CWE that only a checker rule names
+<a href=#313 id=313 data-nosnippet>313</a>/// (weak hash, TOCTOU) says nothing about what a sink does with its input.
+<a href=#314 id=314 data-nosnippet>314</a></span><span class="attr">#[must_use]
+<a href=#315 id=315 data-nosnippet>315</a></span><span class="kw">pub fn </span>taint_class_for_cwe(cwe: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Option</span>&lt;(SinkRole, <span class="kw-2">&amp;</span><span class="lifetime">'static </span>str)&gt; {
+<a href=#316 id=316 data-nosnippet>316</a>    <span class="kw">let </span>want = cwe.trim();
+<a href=#317 id=317 data-nosnippet>317</a>    <span class="comment">// Parent CWEs describe "improper validation" in general, not what a sink
+<a href=#318 id=318 data-nosnippet>318</a>    // does with its input, and several class cards list them. Deriving a
+<a href=#319 id=319 data-nosnippet>319</a>    // class from one would invent a verdict the corpus never made.
+<a href=#320 id=320 data-nosnippet>320</a>    </span><span class="kw">const </span>BROAD: <span class="kw-2">&amp;</span>[<span class="kw-2">&amp;</span>str] = <span class="kw-2">&amp;</span>[<span class="string">"cwe-20"</span>, <span class="string">"cwe-74"</span>, <span class="string">"cwe-693"</span>];
+<a href=#321 id=321 data-nosnippet>321</a>    <span class="kw">let </span>lower = want.to_ascii_lowercase();
+<a href=#322 id=322 data-nosnippet>322</a>    <span class="kw">if </span>BROAD.contains(<span class="kw-2">&amp;</span>lower.as_str()) {
+<a href=#323 id=323 data-nosnippet>323</a>        <span class="kw">return </span><span class="prelude-val">None</span>;
+<a href=#324 id=324 data-nosnippet>324</a>    }
+<a href=#325 id=325 data-nosnippet>325</a>    <span class="comment">// CWE variants an advisory files a defect under that our cards name by
+<a href=#326 id=326 data-nosnippet>326</a>    // their canonical id: Django's SQL injection is CWE-564, argument
+<a href=#327 id=327 data-nosnippet>327</a>    // injection is CWE-88. Aliased here rather than appended to the cards so
+<a href=#328 id=328 data-nosnippet>328</a>    // a finding's own CWE tags keep the canonical id.
+<a href=#329 id=329 data-nosnippet>329</a>    </span><span class="kw">const </span>ALIASES: <span class="kw-2">&amp;</span>[(<span class="kw-2">&amp;</span>str, <span class="kw-2">&amp;</span>str)] = <span class="kw-2">&amp;</span>[(<span class="string">"cwe-564"</span>, <span class="string">"sql"</span>), (<span class="string">"cwe-88"</span>, <span class="string">"command"</span>)];
+<a href=#330 id=330 data-nosnippet>330</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>((<span class="kw">_</span>, slug)) = ALIASES.iter().find(|(alias, <span class="kw">_</span>)| <span class="kw-2">*</span>alias == lower) {
+<a href=#331 id=331 data-nosnippet>331</a>        <span class="kw">return </span><span class="prelude-val">Some</span>((taint_role_for_slug(slug), <span class="kw-2">*</span>slug));
+<a href=#332 id=332 data-nosnippet>332</a>    }
+<a href=#333 id=333 data-nosnippet>333</a>    TAINT
+<a href=#334 id=334 data-nosnippet>334</a>        .iter()
+<a href=#335 id=335 data-nosnippet>335</a>        <span class="comment">// A generic card ("untrusted data reaches a sensitive operation")
+<a href=#336 id=336 data-nosnippet>336</a>        // names no class, so landing on one would classify nothing. CWE-20
+<a href=#337 id=337 data-nosnippet>337</a>        // and CWE-74 are attached to those catch-all cards.
+<a href=#338 id=338 data-nosnippet>338</a>        </span>.filter(|(<span class="kw">_</span>, c)| !c.is_generic())
+<a href=#339 id=339 data-nosnippet>339</a>        .find(|(<span class="kw">_</span>, c)| c.cwe.iter().any(|id| id.eq_ignore_ascii_case(want)))
+<a href=#340 id=340 data-nosnippet>340</a>        .map(|(slug, <span class="kw">_</span>)| (taint_role_for_slug(slug), <span class="kw-2">*</span>slug))
+<a href=#341 id=341 data-nosnippet>341</a>}
+<a href=#342 id=342 data-nosnippet>342</a>
+<a href=#343 id=343 data-nosnippet>343</a><span class="doccomment">/// The role a taint card's class implies. Classes with a dedicated role keep
+<a href=#344 id=344 data-nosnippet>344</a>/// it; every other class is code/SQL/command/deserialization, i.e.
+<a href=#345 id=345 data-nosnippet>345</a>/// `Execution`.
+<a href=#346 id=346 data-nosnippet>346</a>/// The role and label slug a corpus class id names (`inj.sql` -&gt;
+<a href=#347 id=347 data-nosnippet>347</a>/// `(Execution, "sql")`).
+<a href=#348 id=348 data-nosnippet>348</a>///
+<a href=#349 id=349 data-nosnippet>349</a>/// A family declares its class id (`class: inj.sql`); the *card* the engine
+<a href=#350 id=350 data-nosnippet>350</a>/// reports under is keyed by the id's last segment. Resolving it here keeps the
+<a href=#351 id=351 data-nosnippet>351</a>/// bundler from inventing a class the registry does not have: an unknown id
+<a href=#352 id=352 data-nosnippet>352</a>/// yields `None`, and the caller leaves the sink unclassified instead of
+<a href=#353 id=353 data-nosnippet>353</a>/// guessing.
+<a href=#354 id=354 data-nosnippet>354</a></span><span class="attr">#[must_use]
+<a href=#355 id=355 data-nosnippet>355</a></span><span class="kw">pub fn </span>taint_class_for_class_id(id: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Option</span>&lt;(SinkRole, <span class="kw-2">&amp;</span><span class="lifetime">'static </span>str)&gt; {
+<a href=#356 id=356 data-nosnippet>356</a>    <span class="kw">let </span>slug = id.rsplit(<span class="string">'.'</span>).next()<span class="question-mark">?</span>;
+<a href=#357 id=357 data-nosnippet>357</a>    TAINT
+<a href=#358 id=358 data-nosnippet>358</a>        .iter()
+<a href=#359 id=359 data-nosnippet>359</a>        .find(|(known, card)| <span class="kw-2">*</span>known == slug &amp;&amp; !card.is_generic())
+<a href=#360 id=360 data-nosnippet>360</a>        .map(|(known, <span class="kw">_</span>)| (taint_role_for_slug(known), <span class="kw-2">*</span>known))
 <a href=#361 id=361 data-nosnippet>361</a>}
 <a href=#362 id=362 data-nosnippet>362</a>
-<a href=#363 id=363 data-nosnippet>363</a><span class="doccomment">/// The checker rule key (`weak_hash`) a card id (`check.weak-hash`) belongs
-<a href=#364 id=364 data-nosnippet>364</a>/// to, for callers that hold a card id but need the registry key (tier,
-<a href=#365 id=365 data-nosnippet>365</a>/// suppression, per-rule scoring).
-<a href=#366 id=366 data-nosnippet>366</a></span><span class="attr">#[must_use]
-<a href=#367 id=367 data-nosnippet>367</a></span><span class="kw">pub fn </span>checker_key(card_id: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str&gt; {
-<a href=#368 id=368 data-nosnippet>368</a>    CHECK.iter().find(|(<span class="kw">_</span>, c)| c.id == card_id).map(|(k, <span class="kw">_</span>)| <span class="kw-2">*</span>k)
-<a href=#369 id=369 data-nosnippet>369</a>}
-<a href=#370 id=370 data-nosnippet>370</a>
-<a href=#371 id=371 data-nosnippet>371</a><span class="doccomment">/// Card by its stable id (`taint.sql-injection`, `check.weak-hash`).
-<a href=#372 id=372 data-nosnippet>372</a></span><span class="attr">#[must_use]
-<a href=#373 id=373 data-nosnippet>373</a></span><span class="kw">pub fn </span>card_by_id(id: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span><span class="lifetime">'static </span>RuleCard&gt; {
-<a href=#374 id=374 data-nosnippet>374</a>    all_cards().find(|c| c.id == id)
-<a href=#375 id=375 data-nosnippet>375</a>}
-<a href=#376 id=376 data-nosnippet>376</a>
-<a href=#377 id=377 data-nosnippet>377</a><span class="doccomment">/// Every built-in card: taint first, then checkers.
-<a href=#378 id=378 data-nosnippet>378</a></span><span class="kw">pub fn </span>all_cards() -&gt; <span class="kw">impl </span>Iterator&lt;Item = <span class="kw-2">&amp;</span><span class="lifetime">'static </span>RuleCard&gt; {
-<a href=#379 id=379 data-nosnippet>379</a>    TAINT.iter().chain(CHECK.iter()).map(|(<span class="kw">_</span>, c)| c)
-<a href=#380 id=380 data-nosnippet>380</a>}
-<a href=#381 id=381 data-nosnippet>381</a>
-<a href=#382 id=382 data-nosnippet>382</a><span class="doccomment">/// Sink-label slugs that have a card (for coverage tests in crates that
-<a href=#383 id=383 data-nosnippet>383</a>/// own the label enum).
-<a href=#384 id=384 data-nosnippet>384</a></span><span class="kw">pub fn </span>taint_slugs() -&gt; <span class="kw">impl </span>Iterator&lt;Item = <span class="kw-2">&amp;</span><span class="lifetime">'static </span>str&gt; {
-<a href=#385 id=385 data-nosnippet>385</a>    TAINT.iter().map(|(s, <span class="kw">_</span>)| <span class="kw-2">*</span>s)
-<a href=#386 id=386 data-nosnippet>386</a>}
-<a href=#387 id=387 data-nosnippet>387</a>
-<a href=#388 id=388 data-nosnippet>388</a><span class="kw">fn </span>find(table: <span class="kw-2">&amp;</span><span class="lifetime">'static </span>[(<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str, RuleCard)], key: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span><span class="lifetime">'static </span>RuleCard&gt; {
-<a href=#389 id=389 data-nosnippet>389</a>    table.iter().find(|(k, <span class="kw">_</span>)| <span class="kw-2">*</span>k == key).map(|(<span class="kw">_</span>, c)| c)
-<a href=#390 id=390 data-nosnippet>390</a>}
-<a href=#391 id=391 data-nosnippet>391</a>
-<a href=#392 id=392 data-nosnippet>392</a><span class="doccomment">/// Reference URL for a CWE id such as `CWE-89`.
-<a href=#393 id=393 data-nosnippet>393</a></span><span class="attr">#[must_use]
-<a href=#394 id=394 data-nosnippet>394</a></span><span class="kw">pub fn </span>cwe_url(cwe: <span class="kw-2">&amp;</span>str) -&gt; String {
-<a href=#395 id=395 data-nosnippet>395</a>    <span class="kw">let </span>n = cwe.trim_start_matches(<span class="string">"CWE-"</span>);
-<a href=#396 id=396 data-nosnippet>396</a>    <span class="macro">format!</span>(<span class="string">"https://cwe.mitre.org/data/definitions/{n}.html"</span>)
-<a href=#397 id=397 data-nosnippet>397</a>}
-<a href=#398 id=398 data-nosnippet>398</a><span class="attr">#[cfg(test)]
-<a href=#399 id=399 data-nosnippet>399</a></span><span class="kw">mod </span>cwe_class_tests;
-<a href=#400 id=400 data-nosnippet>400</a><span class="attr">#[cfg(test)]
-<a href=#401 id=401 data-nosnippet>401</a></span><span class="kw">mod </span>tests;
+<a href=#363 id=363 data-nosnippet>363</a><span class="kw">fn </span>taint_role_for_slug(slug: <span class="kw-2">&amp;</span>str) -&gt; SinkRole {
+<a href=#364 id=364 data-nosnippet>364</a>    <span class="kw">match </span>slug {
+<a href=#365 id=365 data-nosnippet>365</a>        <span class="string">"traversal" </span>=&gt; SinkRole::Resource,
+<a href=#366 id=366 data-nosnippet>366</a>        <span class="string">"storage" </span>=&gt; SinkRole::Storage,
+<a href=#367 id=367 data-nosnippet>367</a>        <span class="string">"xss" </span>=&gt; SinkRole::Xss,
+<a href=#368 id=368 data-nosnippet>368</a>        <span class="string">"response" </span>=&gt; SinkRole::Response,
+<a href=#369 id=369 data-nosnippet>369</a>        <span class="string">"validation" </span>=&gt; SinkRole::Validation,
+<a href=#370 id=370 data-nosnippet>370</a>        <span class="kw">_ </span>=&gt; SinkRole::Execution,
+<a href=#371 id=371 data-nosnippet>371</a>    }
+<a href=#372 id=372 data-nosnippet>372</a>}
+<a href=#373 id=373 data-nosnippet>373</a>
+<a href=#374 id=374 data-nosnippet>374</a><span class="doccomment">/// Does a taint finding on this `(label, role)` pair name a vulnerability
+<a href=#375 id=375 data-nosnippet>375</a>/// class a consumer can act on?
+<a href=#376 id=376 data-nosnippet>376</a>///
+<a href=#377 id=377 data-nosnippet>377</a>/// Single source of truth for "is this taint finding reportable". The bundler's
+<a href=#378 id=378 data-nosnippet>378</a>/// replay gate and the CLI's advisory policy both answer it here, because they
+<a href=#379 id=379 data-nosnippet>379</a>/// answered it separately before: the gate asked only whether a finding
+<a href=#380 id=380 data-nosnippet>380</a>/// existed, the CLI asked whether it named a class, and the gate came to
+<a href=#381 id=381 data-nosnippet>381</a>/// approve learned sinks no surface would ever report.
+<a href=#382 id=382 data-nosnippet>382</a></span><span class="attr">#[must_use]
+<a href=#383 id=383 data-nosnippet>383</a></span><span class="kw">pub fn </span>names_vulnerability_class(label: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>str&gt;, role: SinkRole, idor: bool) -&gt; bool {
+<a href=#384 id=384 data-nosnippet>384</a>    !taint_card(label, role, idor).is_generic()
+<a href=#385 id=385 data-nosnippet>385</a>}
+<a href=#386 id=386 data-nosnippet>386</a>
+<a href=#387 id=387 data-nosnippet>387</a><span class="doccomment">/// Card for a built-in checker rule id, if one exists.
+<a href=#388 id=388 data-nosnippet>388</a></span><span class="attr">#[must_use]
+<a href=#389 id=389 data-nosnippet>389</a></span><span class="kw">pub fn </span>checker_card(rule: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span><span class="lifetime">'static </span>RuleCard&gt; {
+<a href=#390 id=390 data-nosnippet>390</a>    find(CHECK, rule)
+<a href=#391 id=391 data-nosnippet>391</a>}
+<a href=#392 id=392 data-nosnippet>392</a>
+<a href=#393 id=393 data-nosnippet>393</a><span class="doccomment">/// The checker rule key (`weak_hash`) a card id (`check.weak-hash`) belongs
+<a href=#394 id=394 data-nosnippet>394</a>/// to, for callers that hold a card id but need the registry key (tier,
+<a href=#395 id=395 data-nosnippet>395</a>/// suppression, per-rule scoring).
+<a href=#396 id=396 data-nosnippet>396</a></span><span class="attr">#[must_use]
+<a href=#397 id=397 data-nosnippet>397</a></span><span class="kw">pub fn </span>checker_key(card_id: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str&gt; {
+<a href=#398 id=398 data-nosnippet>398</a>    CHECK.iter().find(|(<span class="kw">_</span>, c)| c.id == card_id).map(|(k, <span class="kw">_</span>)| <span class="kw-2">*</span>k)
+<a href=#399 id=399 data-nosnippet>399</a>}
+<a href=#400 id=400 data-nosnippet>400</a>
+<a href=#401 id=401 data-nosnippet>401</a><span class="doccomment">/// Card by its stable id (`taint.sql-injection`, `check.weak-hash`).
+<a href=#402 id=402 data-nosnippet>402</a></span><span class="attr">#[must_use]
+<a href=#403 id=403 data-nosnippet>403</a></span><span class="kw">pub fn </span>card_by_id(id: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span><span class="lifetime">'static </span>RuleCard&gt; {
+<a href=#404 id=404 data-nosnippet>404</a>    all_cards().find(|c| c.id == id)
+<a href=#405 id=405 data-nosnippet>405</a>}
+<a href=#406 id=406 data-nosnippet>406</a>
+<a href=#407 id=407 data-nosnippet>407</a><span class="doccomment">/// Every built-in card: taint first, then checkers.
+<a href=#408 id=408 data-nosnippet>408</a></span><span class="kw">pub fn </span>all_cards() -&gt; <span class="kw">impl </span>Iterator&lt;Item = <span class="kw-2">&amp;</span><span class="lifetime">'static </span>RuleCard&gt; {
+<a href=#409 id=409 data-nosnippet>409</a>    TAINT.iter().chain(CHECK.iter()).map(|(<span class="kw">_</span>, c)| c)
+<a href=#410 id=410 data-nosnippet>410</a>}
+<a href=#411 id=411 data-nosnippet>411</a>
+<a href=#412 id=412 data-nosnippet>412</a><span class="doccomment">/// Sink-label slugs that have a card (for coverage tests in crates that
+<a href=#413 id=413 data-nosnippet>413</a>/// own the label enum).
+<a href=#414 id=414 data-nosnippet>414</a></span><span class="kw">pub fn </span>taint_slugs() -&gt; <span class="kw">impl </span>Iterator&lt;Item = <span class="kw-2">&amp;</span><span class="lifetime">'static </span>str&gt; {
+<a href=#415 id=415 data-nosnippet>415</a>    TAINT.iter().map(|(s, <span class="kw">_</span>)| <span class="kw-2">*</span>s)
+<a href=#416 id=416 data-nosnippet>416</a>}
+<a href=#417 id=417 data-nosnippet>417</a>
+<a href=#418 id=418 data-nosnippet>418</a><span class="kw">fn </span>find(table: <span class="kw-2">&amp;</span><span class="lifetime">'static </span>[(<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str, RuleCard)], key: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span><span class="lifetime">'static </span>RuleCard&gt; {
+<a href=#419 id=419 data-nosnippet>419</a>    table.iter().find(|(k, <span class="kw">_</span>)| <span class="kw-2">*</span>k == key).map(|(<span class="kw">_</span>, c)| c)
+<a href=#420 id=420 data-nosnippet>420</a>}
+<a href=#421 id=421 data-nosnippet>421</a>
+<a href=#422 id=422 data-nosnippet>422</a><span class="doccomment">/// Reference URL for a CWE id such as `CWE-89`.
+<a href=#423 id=423 data-nosnippet>423</a></span><span class="attr">#[must_use]
+<a href=#424 id=424 data-nosnippet>424</a></span><span class="kw">pub fn </span>cwe_url(cwe: <span class="kw-2">&amp;</span>str) -&gt; String {
+<a href=#425 id=425 data-nosnippet>425</a>    <span class="kw">let </span>n = cwe.trim_start_matches(<span class="string">"CWE-"</span>);
+<a href=#426 id=426 data-nosnippet>426</a>    <span class="macro">format!</span>(<span class="string">"https://cwe.mitre.org/data/definitions/{n}.html"</span>)
+<a href=#427 id=427 data-nosnippet>427</a>}
+<a href=#428 id=428 data-nosnippet>428</a><span class="attr">#[cfg(test)]
+<a href=#429 id=429 data-nosnippet>429</a></span><span class="kw">mod </span>cwe_class_tests;
+<a href=#430 id=430 data-nosnippet>430</a><span class="attr">#[cfg(test)]
+<a href=#431 id=431 data-nosnippet>431</a></span><span class="kw">mod </span>tests;
 </code></pre></div></section></main></body></html>
