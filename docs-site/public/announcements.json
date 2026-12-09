@@ -1,11 +1,11 @@
 {
   "announcements": [
     {
-      "id": "release-v0.9.4",
+      "id": "release-v0.9.5",
       "display": "bar",
       "tone": "brand",
-      "title": "Frensense v0.9.4 is out",
-      "message": "A package-scoped sink now reports the class it was taught, more frameworks are recognized, and bundles install about twice as fast.",
+      "title": "Frensense v0.9.5 is out",
+      "message": "A finished scan now names the places it could not judge, and three reported misses are fixed.",
       "link": { "text": "See what's new", "href": "/whats-new" }
     }
   ]

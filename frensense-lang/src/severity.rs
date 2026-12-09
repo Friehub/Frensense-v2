@@ -21,6 +21,9 @@
 
 use serde::{Deserialize, Serialize};
 
+mod values;
+use values::*;
+
 mod sanitizer;
 
 pub use sanitizer::SanitizerKind;
@@ -742,16 +745,6 @@ fn requirement_sentence(kind: &str, arg: &str, value: &str, expected: &str) -> S
         ),
         other => format!("the `{other}` requirement is unmet"),
     }
-}
-
-/// A `,`-joined engine value list as a readable, backticked list.
-fn value_list(joined: &str) -> String {
-    joined
-        .split(',')
-        .filter(|v| !v.is_empty())
-        .map(|v| format!("`{v}`"))
-        .collect::<Vec<_>>()
-        .join(", ")
 }
 
 /// Fallback observation for a checker rule no template covers: the rule id,

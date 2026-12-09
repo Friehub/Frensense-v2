@@ -7,81 +7,15 @@ use crate::ir::lowering::LoweringContext;
 use crate::ir::lowering::lvalue::LValue;
 use tree_sitter::Node;
 
-impl<'a> LoweringContext<'a> {
-    /// Lowers a binary operation into a chain of `BinaryOp` instructions folded left to right over its operands.
-    ///
-    /// The operator is the first anonymous token among the node's children, recorded as written, except that `+` (or no token at all) is recorded as `concat`. A node with one operand passes that operand through; a node with none yields `Unknown`.
-    ///
-    /// # Panics
-    ///
-    /// Does not panic in practice: the one `unwrap` pops the only operand and is guarded by a length check.
-    pub(crate) fn visit_binary_op(&mut self, node: Node) -> Option<Operand> {
-        let mut operand_nodes: Vec<Node> = Vec::new();
-        let mut operator: Option<String> = None;
-        let mut cursor = node.walk();
-        for child in node.children(&mut cursor) {
-            if !child.is_named() {
-                // The operator token (+, -, ||, ...) sits between
-                // the operand children.
-                let text = self.source[child.start_byte()..child.end_byte()].trim();
-                if !text.is_empty() && operator.is_none() {
-                    operator = Some(text.to_string());
-                }
-                continue;
-            }
-            if self.spec.is_comment(child.kind()) {
-                continue;
-            }
-            operand_nodes.push(child);
-        }
-        let mut operands: Vec<Operand> = Vec::new();
-        // `||` and `&&` are control flow, not arithmetic: an operand with a
-        // side effect (a call, an assignment, a `++`) runs only when the
-        // operator reaches it. Folding both eagerly put `malloc` on the path
-        // that never calls it - `ok || (p = malloc(n)) == 0` reported a leak
-        // that the source cannot have - and made a sanitizer inside
-        // `a && sanitize(x)` look like it always ran.
-        if let Some((op, lhs, rhs)) = self.short_circuit_parts(node) {
-            return self.visit_short_circuit(node, &op, lhs, rhs);
-        }
-        for child in operand_nodes {
-            if let Some(op) = self.visit_node(child) {
-                operands.push(op);
-            }
-        }
-        if operands.len() == 1 {
-            // Degenerate single-operand form, pass through.
-            return Some(operands.pop().unwrap());
-        }
-        if operands.is_empty() {
-            return Some(Operand::Unknown);
-        }
-        // String concatenation is semantically significant for taint
-        // (`"...' + id + "'"` builds a query); record the operator so
-        // later constraint/value tracking can classify the shape.
-        let op_name = match operator.as_deref() {
-            Some("+") | None => "concat".to_string(),
-            Some(o) => o.to_string(),
-        };
-        // Fold operands left-associative: ((a op b) op c).
-        let mut it = operands.into_iter();
-        let mut acc = it.next().unwrap();
-        for rhs in it {
-            let next_dest = self.new_temp(node);
-            self.ir.push_instruction(
-                self.current_block,
-                Instruction::BinaryOp {
-                    dest: next_dest,
-                    op: op_name.clone(),
-                    lhs: acc,
-                    rhs: rhs.clone(),
-                },
-            );
-            acc = Operand::Var(next_dest);
-        }
-        Some(acc)
-    }
+mod interp;
 
+mod props;
+
+mod binary;
+
+mod composite;
+
+impl<'a> LoweringContext<'a> {
     /// The operator and operands of a short circuit whose right operand has a
     /// side effect, or `None` for every other binary expression.
     ///
@@ -212,77 +146,6 @@ impl<'a> LoweringContext<'a> {
         false
     }
 
-    /// Lower `a && b` / `a || b` with a side-effecting right operand as a
-    /// branch, the way the source evaluates it.
-    ///
-    /// The left operand decides: `a && b` evaluates `b` only when `a` is
-    /// truthy, `a || b` only when `a` is falsy. Each side binds the result
-    /// variable (the left operand where the short circuit fires), and the
-    /// SSA pass turns the two bindings into a phi. No arm scope is pushed:
-    /// an assignment in the right operand mutates the enclosing binding,
-    /// which is what C and JavaScript give it.
-    fn visit_short_circuit(
-        &mut self,
-        node: Node,
-        op: &str,
-        lhs_node: Node,
-        rhs_node: Node,
-    ) -> Option<Operand> {
-        let lhs = self.visit_node(lhs_node).unwrap_or(Operand::Unknown);
-        let const_before = self.const_snapshot();
-        let dest = self.new_temp(node);
-
-        let rhs_block = self.ir.new_block();
-        let short_block = self.ir.new_block();
-        let merge_block = self.ir.new_block();
-        let short_circuits_on_true = op == "&&";
-        self.ir.set_terminator(
-            self.current_block,
-            Terminator::Branch {
-                cond: lhs.clone(),
-                true_block: if short_circuits_on_true {
-                    rhs_block
-                } else {
-                    short_block
-                },
-                false_block: if short_circuits_on_true {
-                    short_block
-                } else {
-                    rhs_block
-                },
-            },
-        );
-        self.ir.add_edge(self.current_block, rhs_block);
-        self.ir.add_edge(self.current_block, short_block);
-
-        // The operand that fired the short circuit is the result.
-        self.current_block = short_block;
-        self.ir.push_instruction(
-            self.current_block,
-            Instruction::Assign {
-                dest,
-                src: lhs.clone(),
-            },
-        );
-        self.ir
-            .set_terminator(self.current_block, Terminator::Jump(merge_block));
-        self.ir.add_edge(self.current_block, merge_block);
-
-        // The operand the operator actually reaches.
-        self.current_block = rhs_block;
-        let rhs = self.visit_node(rhs_node).unwrap_or(Operand::Unknown);
-        self.ir
-            .push_instruction(self.current_block, Instruction::Assign { dest, src: rhs });
-        self.ir
-            .set_terminator(self.current_block, Terminator::Jump(merge_block));
-        self.ir.add_edge(self.current_block, merge_block);
-
-        self.forget_const(dest);
-        self.const_join(&const_before);
-        self.current_block = merge_block;
-        Some(Operand::Var(dest))
-    }
-
     /// Lowers a unary operation.
     ///
     /// `++` and `--` become a read-modify-write of the operand, `&` becomes an `AddressOf` and `*` a `Dereference`; any other operator becomes a `UnaryOp` recording the token (or `neg` when no token is found).
@@ -368,114 +231,6 @@ impl<'a> LoweringContext<'a> {
         Some(Operand::Var(dest))
     }
 
-    /// Read-modify-write for `arg++` / `++arg` style updates.
-    /// Returns the operand the expression evaluates to (old value for
-    /// postfix, new value for prefix), or `None` when the argument has no
-    /// supported lvalue form (no write-back possible).
-    fn lower_update(
-        &mut self,
-        node: Node,
-        arg_node: Node,
-        bin_op: &str,
-        is_postfix: bool,
-    ) -> Option<Operand> {
-        let lval = self.visit_lvalue(arg_node)?;
-        Some(match lval {
-            LValue::Variable(dest) => {
-                let cur = Operand::Var(dest);
-                let result = if is_postfix {
-                    // Freeze the old value before the increment redefines dest.
-                    let old = self.new_temp(node);
-                    self.ir.push_instruction(
-                        self.current_block,
-                        Instruction::Assign {
-                            dest: old,
-                            src: cur.clone(),
-                        },
-                    );
-                    Operand::Var(old)
-                } else {
-                    cur.clone()
-                };
-                let step = self.new_temp(node);
-                self.ir.push_instruction(
-                    self.current_block,
-                    Instruction::BinaryOp {
-                        dest: step,
-                        op: bin_op.to_string(),
-                        lhs: cur,
-                        rhs: Operand::IntLiteral(1),
-                    },
-                );
-                self.ir.push_instruction(
-                    self.current_block,
-                    Instruction::Assign {
-                        dest,
-                        src: Operand::Var(step),
-                    },
-                );
-                result
-            }
-            LValue::Field { base, field } => {
-                let mem_in = self.memory_var;
-                let load_field = field.clone();
-                let (cur, step) = self.read_modify(node, bin_op, Operand::IntLiteral(1), |dest| {
-                    Instruction::LoadField {
-                        dest,
-                        mem_in,
-                        base,
-                        field: load_field,
-                    }
-                });
-                self.store_field(
-                    base,
-                    field,
-                    Operand::Var(step),
-                    Some((node.start_byte(), node.end_byte())),
-                );
-                if is_postfix {
-                    Operand::Var(cur)
-                } else {
-                    Operand::Var(step)
-                }
-            }
-            LValue::Element { base, index } => {
-                let mem_in = self.memory_var;
-                let load_index = index.clone();
-                let (cur, step) = self.read_modify(node, bin_op, Operand::IntLiteral(1), |dest| {
-                    Instruction::LoadElement {
-                        dest,
-                        mem_in,
-                        base,
-                        index: load_index,
-                    }
-                });
-                self.ir.push_instruction(
-                    self.current_block,
-                    Instruction::StoreElement {
-                        mem_out: self.memory_var,
-                        mem_in: self.memory_var,
-                        base,
-                        index,
-                        src: Operand::Var(step),
-                    },
-                );
-                if is_postfix {
-                    Operand::Var(cur)
-                } else {
-                    Operand::Var(step)
-                }
-            }
-        })
-    }
-
-    /// The field name a member access reads: the property's source text with
-    /// one matching quote pair removed, so `obj['a']` reads the same field the
-    /// object literal wrote for key `a` (#95).
-    fn property_text(&self, prop_node: Node) -> String {
-        strip_quotes(&self.source[prop_node.start_byte()..prop_node.end_byte()]).to_string()
-    }
-
     /// Lowers `object.property` or `object[index]`.
     ///
     /// The result is a fresh variable carrying the access's byte range, defined by a `LoadField` when the language classifies the property node as a property name, a `LoadElement` when the property evaluates to a variable, and a `LoadField` on the property text otherwise. Returns `None` when the object does not evaluate to a variable.
@@ -540,18 +295,6 @@ impl<'a> LoweringContext<'a> {
         } else {
             None
         }
-    }
-
-    /// The field name and lowered value of one `key: value` child of a
-    /// composite literal; the name is `None` when the grammar gives the pair
-    /// no static key.
-    fn composite_entry(&mut self, child: Node) -> (Option<String>, Option<Operand>) {
-        let key = child.child_by_field_name("key").map(|k| {
-            self.source[k.start_byte()..k.end_byte()]
-                .trim_matches(|ch| ch == '"' || ch == '\'')
-                .to_string()
-        });
-        (key, self.visit_node(child))
     }
 
     /// Lowers a composite literal (object, array). Uniformly keyed objects and arrays become an allocation with one store per property or element, so reads stay field-sensitive; objects with unkeyed children (such as spreads) are not allocated: the result is the child variable when there is exactly one, and a fresh variable merging the child variables otherwise.
@@ -835,69 +578,6 @@ impl<'a> LoweringContext<'a> {
         }
     }
 
-    /// Fold an interpolated string into a `concat` `BinaryOp` chain when it
-    /// genuinely mixes literal text with at least one non-literal part.
-    ///
-    /// Returns `None` for a plain literal (no interpolation) or a single-part
-    /// expression, leaving the caller's original single-value behaviour intact.
-    fn try_fold_interpolated_string(&mut self, node: Node) -> Option<Operand> {
-        let mut cursor = node.walk();
-        let children: Vec<Node> = node
-            .children(&mut cursor)
-            .filter(|c| c.is_named())
-            .collect();
-
-        let mut parts: Vec<Operand> = Vec::new();
-        let mut has_interp = false;
-        let mut has_literal = false;
-        for child in &children {
-            let kind = child.kind();
-            if self.spec.is_comment(kind) {
-                continue;
-            }
-            // A literal text fragment (JS `string_fragment`, or any node the
-            // spec flags as an untainted template fragment).
-            let is_literal_frag = kind == "string_fragment"
-                || kind == "string_content"
-                || self.is_template_fragment(kind);
-            if is_literal_frag {
-                let text = &self.source[child.start_byte()..child.end_byte()];
-                if !text.is_empty() {
-                    parts.push(Operand::StringLiteral(text.to_string()));
-                    has_literal = true;
-                }
-            } else if let Some(op) = self.visit_node(*child) {
-                parts.push(op);
-                has_interp = true;
-            }
-        }
-
-        // Only fold a true interpolation (literal text AND a dynamic part).
-        // A single dynamic part with no literal prefix keeps the old
-        // pass-through so behaviour is unchanged for `\`${id}\`` and friends.
-        if !(has_interp && has_literal) || parts.len() < 2 {
-            return None;
-        }
-
-        // Left-associative fold: ((p0 + p1) + p2) ...
-        let mut it = parts.into_iter();
-        let mut acc = it.next().unwrap();
-        for rhs in it {
-            let dest = self.new_temp(node);
-            self.ir.push_instruction(
-                self.current_block,
-                Instruction::BinaryOp {
-                    dest,
-                    op: "concat".to_string(),
-                    lhs: acc,
-                    rhs,
-                },
-            );
-            acc = Operand::Var(dest);
-        }
-        Some(acc)
-    }
-
     /// Lowers a cast or type assertion as the value of its first value-producing child: the cast does not change the value.
     pub(crate) fn visit_cast(&mut self, node: Node) -> Option<Operand> {
         let mut cursor = node.walk();
@@ -947,15 +627,6 @@ impl<'a> LoweringContext<'a> {
             }
         }
         Some(Operand::Var(props))
-    }
-
-    /// Lowers every child node in place, so nested elements and expressions
-    /// keep the stores and calls they lower into.
-    fn lower_jsx_children(&mut self, node: Node) {
-        let mut cursor = node.walk();
-        for child in node.named_children(&mut cursor) {
-            self.visit_node(child);
-        }
     }
 
     /// Stores each attributed value of a JSX tag under the attribute's own
