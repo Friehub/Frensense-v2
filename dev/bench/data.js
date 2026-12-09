@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796046984247,
+  "lastUpdate": 1796824690132,
   "repoUrl": "https://github.com/Friehub/Frensense-v2",
   "entries": {
     "Benchmark": [
@@ -3819,6 +3819,55 @@ window.BENCHMARK_DATA = {
           {
             "name": "OWASP Benchmark True Positives (TP)",
             "value": 237,
+            "unit": "cases"
+          },
+          {
+            "name": "OWASP Benchmark False Positives (FP)",
+            "value": 18,
+            "unit": "cases"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "76975899+0xademola@users.noreply.github.com",
+            "name": "0xademola",
+            "username": "0xademola"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "bef6d1126eb54da2ec68ecd8e0bdb8b4d31f271a",
+          "message": "Merge pull request #287 from Friehub/fix/main-checks\n\nfix(ci): repair docs deploy and benchmark on main, and cut the size ratchet to 13",
+          "timestamp": "2026-12-09T14:49:08+01:00",
+          "tree_id": "4bf96118305c6f7b0795452ef61bd7129a97e934",
+          "url": "https://github.com/Friehub/Frensense-v2/commit/bef6d1126eb54da2ec68ecd8e0bdb8b4d31f271a"
+        },
+        "date": 1796824688140,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "OWASP Benchmark Score (TPR - FPR)",
+            "value": 44.8,
+            "unit": "%"
+          },
+          {
+            "name": "OWASP Benchmark True Positive Rate (TPR)",
+            "value": 47.1,
+            "unit": "%"
+          },
+          {
+            "name": "OWASP Benchmark False Positive Rate (FPR)",
+            "value": 2.3,
+            "unit": "%"
+          },
+          {
+            "name": "OWASP Benchmark True Positives (TP)",
+            "value": 213,
             "unit": "cases"
           },
           {
