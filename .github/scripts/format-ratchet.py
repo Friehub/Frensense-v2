@@ -56,7 +56,9 @@ VOCAB_FILE = (
     / "facts"
     / "vocabulary.rs"
 )
-FRC_FILE = ROOT / "frensense-bundler" / "src" / "format" / "frc.rs"
+FRC_FILE = (
+    ROOT / "frensense-bundler" / "src" / "format" / "frc" / "header.rs"
+)
 BUNDLER_CHANGELOG = ROOT / "frensense-bundler" / "CHANGELOG.md"
 
 # `pub const FACT_VOCABULARY_FINGERPRINT: u64 = 0x4994_27a8_ed94_e470;`

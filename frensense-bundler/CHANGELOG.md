@@ -11,6 +11,28 @@ its replay gate, the corpus `lint` checks, and the embedded default-pack asset.
 in *this* file, so a format change - not the root changelog - is what records
 artifact compatibility.
 
+## [0.12.0]
+
+### Format
+
+- **`BUNDLE_VERSION` is now 13.** The fact vocabulary gained the
+  `LanguageHttpClient` variant (wire index 43) and the `HintKind::BenignMember`
+  hint (hint index 10). `LanguageVocab` also gained `http_clients` and
+  `benign_member_paths`. The payload carries new variants, so an older binary
+  cannot decode a v13 bundle. `FACT_VOCABULARY_FINGERPRINT` moves to
+  `0x87492ee68d3e583d`. The workspace made this change without a changelog
+  record; this entry records it before 0.12.0 ships.
+
+### Changed
+
+- **The crate now depends on `frensense-engine` 0.16.0 and
+  `frensense-lang` 0.10.1.** The previous release on crates.io (0.11.0)
+  required `frensense-engine` 0.11.0, so a consumer that also used a newer
+  engine had two engine crates in one graph and the `LearnedFactEntry` types
+  did not match. This release pins the bundler to the engine it is built
+  with. The `.frc` format is unchanged: `BUNDLE_VERSION` stays where 0.11.0
+  left it.
+
 ## [0.11.0]
 
 ### Format
