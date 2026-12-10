@@ -3,9 +3,9 @@
   "match": "conservative",
   "tag_cwe_entries": 2,
   "version": "frensense 0.9.5",
-  "commit": "bef6d11",
-  "generated_at": "2026-12-09T13:50:39+00:00",
-  "elapsed_s": 2.9,
+  "commit": "728bab1",
+  "generated_at": "2026-12-10T07:52:52+00:00",
+  "elapsed_s": 1.9,
   "workers": 8,
   "bundle": "none (bare engine; `FRENSENSE_CORPUS_BUNDLE` cleared)\n"
  },
