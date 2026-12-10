@@ -45,7 +45,8 @@ what this crate does.
   `signature_hash`, node range, `TaintSummary` and per-call-site resolution
   state, `nodes[]` with a function index, and typed `edges[]` that add
   `ParamIn`, `ParamOut`, `Receiver`, `HeapCross` and `Closure` to the local
-  classes. Suppressed pass-through edges stay in the artifact labelled
+  classes; a receiver edge keeps `Receiver` even though it ends at a formal
+  parameter. Suppressed pass-through edges stay in the artifact labelled
   `Suppressed`, and `suppressed_edges_excluded` says the walker skips them, so a
   consumer rebuilds the exact edge set of the backward engine.
   `ProgramArtifact::size` reports nodes and edges by class, matching the

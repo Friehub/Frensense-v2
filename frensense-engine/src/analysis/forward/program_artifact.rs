@@ -144,6 +144,9 @@ impl<'a> ProgramSvfg<'a> {
     }
 
     /// Classify one interprocedural edge by the node roles it joins.
+    ///
+    /// The receiver test comes first because a receiver edge ends at a formal
+    /// parameter, like `ParamIn`.
     fn cross_edge_class(
         &self,
         from_fn: usize,
@@ -159,16 +162,18 @@ impl<'a> ProgramSvfg<'a> {
         };
         let from_kind = from_entry.svfg.node(&from).map(|n| &n.kind);
         let to_kind = to_entry.svfg.node(&to).map(|n| &n.kind);
+        // Receiver passing also targets a formal parameter, so this test comes
+        // before the `ParamIn` test.
+        if let Some(NodeKind::ActualArg { arg_index, .. }) = from_kind
+            && *arg_index == RECEIVER_ARG_INDEX
+        {
+            return ProgramEdgeClass::Receiver;
+        }
         if let Some(NodeKind::FormalParam) = to_kind {
             return ProgramEdgeClass::ParamIn;
         }
         if let Some(NodeKind::FormalRet) = from_kind {
             return ProgramEdgeClass::ParamOut;
-        }
-        if let Some(NodeKind::ActualArg { arg_index, .. }) = from_kind
-            && *arg_index == RECEIVER_ARG_INDEX
-        {
-            return ProgramEdgeClass::Receiver;
         }
         if self.is_closure_edge(from_fn, to_fn) {
             return ProgramEdgeClass::Closure;
