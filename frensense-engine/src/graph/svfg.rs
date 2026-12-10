@@ -64,7 +64,7 @@ use crate::ir::function::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 pub mod artifact;
-mod artifact_codec;
+pub(crate) mod artifact_codec;
 mod edges;
 mod keyed;
 mod positional;

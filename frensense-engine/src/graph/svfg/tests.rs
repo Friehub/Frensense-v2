@@ -364,7 +364,8 @@ fn svfg_v1_wire_bytes_are_pinned() {
     );
     let bytes = golden_fixture_bytes();
 
-    if std::env::var_os("FRENSENSE_WRITE_SVFG_FIXTURE").is_some() {
+    let regenerate = std::env::vars_os().any(|(key, _)| key == "FRENSENSE_WRITE_SVFG_FIXTURE");
+    if regenerate {
         std::fs::write(FIXTURE, &bytes).expect("write fixture");
         return;
     }

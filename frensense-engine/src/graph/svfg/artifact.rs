@@ -109,6 +109,10 @@ pub enum SvfgArtifactError {
     DuplicateNode,
     /// An edge references a node index not present in `nodes`.
     InvalidEdgeEndpoint,
+    /// A record references a function index not present in `functions`.
+    InvalidFunctionIndex,
+    /// A function's `node_range` is not a contiguous prefix boundary of `nodes`.
+    InvalidNodeRange,
 }
 
 impl fmt::Display for SvfgArtifactError {
@@ -137,6 +141,10 @@ impl fmt::Display for SvfgArtifactError {
             }
             Self::DuplicateNode => f.write_str("duplicate node key in SVFG artifact"),
             Self::InvalidEdgeEndpoint => f.write_str("SVFG artifact edge references missing node"),
+            Self::InvalidFunctionIndex => {
+                f.write_str("SVFG artifact record references missing function")
+            }
+            Self::InvalidNodeRange => f.write_str("SVFG artifact function node range is invalid"),
         }
     }
 }
@@ -258,7 +266,7 @@ fn decode_u32_id(val: u32) -> usize {
     val as usize
 }
 
-fn encode_key(key: NodeKey) -> Result<SvfgArtifactKey, SvfgArtifactError> {
+pub(crate) fn encode_key(key: NodeKey) -> Result<SvfgArtifactKey, SvfgArtifactError> {
     Ok(SvfgArtifactKey {
         block: encode_u32_id(key.block.0, "block")?,
         instr: key
@@ -277,7 +285,7 @@ fn decode_key(key: SvfgArtifactKey) -> NodeKey {
     }
 }
 
-fn encode_kind(kind: &NodeKind) -> Result<SvfgArtifactNodeKind, SvfgArtifactError> {
+pub(crate) fn encode_kind(kind: &NodeKind) -> Result<SvfgArtifactNodeKind, SvfgArtifactError> {
     Ok(match kind {
         NodeKind::Phi => SvfgArtifactNodeKind::Phi,
         NodeKind::InstrDef => SvfgArtifactNodeKind::InstrDef,
@@ -317,7 +325,10 @@ fn decode_kind(kind: &SvfgArtifactNodeKind) -> NodeKind {
     }
 }
 
-fn node_span(ir: &FunctionIR, key: &NodeKey) -> Result<Option<(u32, u32)>, SvfgArtifactError> {
+pub(crate) fn node_span(
+    ir: &FunctionIR,
+    key: &NodeKey,
+) -> Result<Option<(u32, u32)>, SvfgArtifactError> {
     let raw = key
         .instruction(ir)
         .and_then(|instr| ir.instr_span(instr))
@@ -337,6 +348,13 @@ fn node_span(ir: &FunctionIR, key: &NodeKey) -> Result<Option<(u32, u32)>, SvfgA
 
 impl Svfg {
     /// Export this per-function SVFG into a canonical, versioned [`SvfgArtifact`] (`svfg/v1`).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SvfgArtifactError::IdOverflow`] when an index or source span
+    /// does not fit its fixed `u32` wire field, and
+    /// [`SvfgArtifactError::InvalidEdgeEndpoint`] when an edge names a node the
+    /// graph does not hold.
     pub fn to_artifact(
         &self,
         ir: &FunctionIR,
@@ -396,6 +414,12 @@ impl Svfg {
 
 impl SvfgArtifact {
     /// Reconstruct a runtime [`Svfg`] from this validated artifact.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SvfgArtifactError::DuplicateNode`] for a repeated node id or
+    /// coordinate, and [`SvfgArtifactError::InvalidEdgeEndpoint`] for an edge
+    /// whose endpoints are not in `nodes`.
     pub fn to_svfg(&self) -> Result<Svfg, SvfgArtifactError> {
         let mut id_to_key: FxHashMap<u32, NodeKey> =
             FxHashMap::with_capacity_and_hasher(self.nodes.len(), Default::default());

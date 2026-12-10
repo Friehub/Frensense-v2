@@ -38,6 +38,20 @@ what this crate does.
   `Receiver`, `Suppressed`). `SvfgArtifact::to_bytes` / `from_bytes` reject
   magic, schema version, and fingerprint mismatches with named
   `SvfgArtifactError` variants.
+- **Whole-program graph artifact (`ProgramArtifact`, #260).**
+  `ProgramSvfg::to_program_artifact` exports the interprocedural graph in the
+  same `svfg/v1` envelope (`PROGRAM_MAGIC "FPGMG\0"`,
+  `PROGRAM_SCHEMA_VERSION`, `IR_FINGERPRINT`): `functions[]` with file,
+  `signature_hash`, node range, `TaintSummary` and per-call-site resolution
+  state, `nodes[]` with a function index, and typed `edges[]` that add
+  `ParamIn`, `ParamOut`, `Receiver`, `HeapCross` and `Closure` to the local
+  classes. Suppressed pass-through edges stay in the artifact labelled
+  `Suppressed`, and `suppressed_edges_excluded` says the walker skips them, so a
+  consumer rebuilds the exact edge set of the backward engine.
+  `ProgramArtifact::size` reports nodes and edges by class, matching the
+  `scan` graph-size telemetry. Pinned bytes:
+  `frensense-engine/tests/fixtures/svfg-program-v1-two-fn.pgm`
+  (`FRENSENSE_WRITE_PROGRAM_FIXTURE=1` regenerates).
 
 ### Fixed
 

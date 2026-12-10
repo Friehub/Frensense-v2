@@ -16,6 +16,8 @@ pub frensense_engine::analysis::forward::ProgramSvfg::functions: alloc::vec::Vec
 pub frensense_engine::analysis::forward::ProgramSvfg::topological_order: alloc::vec::Vec<usize>
 impl<'a> frensense_engine::analysis::forward::ProgramSvfg<'a>
 pub fn frensense_engine::analysis::forward::ProgramSvfg<'a>::new(&rustc_hash::FxHashMap<alloc::string::String, &'a frensense_engine::ir::function::FunctionIR>, &frensense_engine::analysis::taint::config::TaintConfig) -> Self
+impl<'a> frensense_engine::analysis::forward::ProgramSvfg<'a>
+pub fn frensense_engine::analysis::forward::ProgramSvfg<'a>::to_program_artifact(&self, &rustc_hash::FxHashMap<alloc::string::String, alloc::string::String>) -> core::result::Result<frensense_engine::graph::program::ProgramArtifact, frensense_engine::graph::svfg::artifact::SvfgArtifactError>
 pub struct frensense_engine::analysis::forward::SinkAlert
 pub frensense_engine::analysis::forward::SinkAlert::class: frensense_engine::analysis::taint::engine::FindingClass
 pub frensense_engine::analysis::forward::SinkAlert::function: alloc::string::String
@@ -691,6 +693,68 @@ pub frensense_engine::debug_flags::DebugFlags::walk: bool
 impl frensense_engine::debug_flags::DebugFlags
 pub fn frensense_engine::debug_flags::DebugFlags::install_from(impl core::ops::function::Fn(&'static str) -> core::option::Option<std::ffi::os_str::OsString>)
 pub mod frensense_engine::graph
+pub mod frensense_engine::graph::program
+#[non_exhaustive] pub enum frensense_engine::graph::program::ProgramEdgeClass
+pub frensense_engine::graph::program::ProgramEdgeClass::BufferBuiltin
+pub frensense_engine::graph::program::ProgramEdgeClass::Closure
+pub frensense_engine::graph::program::ProgramEdgeClass::DefUse
+pub frensense_engine::graph::program::ProgramEdgeClass::Heap
+pub frensense_engine::graph::program::ProgramEdgeClass::HeapCross
+pub frensense_engine::graph::program::ProgramEdgeClass::IntraInstr
+pub frensense_engine::graph::program::ProgramEdgeClass::Mem
+pub frensense_engine::graph::program::ProgramEdgeClass::ParamIn
+pub frensense_engine::graph::program::ProgramEdgeClass::ParamOut
+pub frensense_engine::graph::program::ProgramEdgeClass::Receiver
+pub frensense_engine::graph::program::ProgramEdgeClass::Suppressed
+impl core::convert::From<frensense_engine::graph::svfg::EdgeClass> for frensense_engine::graph::program::ProgramEdgeClass
+pub fn frensense_engine::graph::program::ProgramEdgeClass::from(frensense_engine::graph::svfg::EdgeClass) -> Self
+#[non_exhaustive] pub struct frensense_engine::graph::program::ProgramArtifact
+pub frensense_engine::graph::program::ProgramArtifact::edges: alloc::vec::Vec<frensense_engine::graph::program::ProgramEdge>
+pub frensense_engine::graph::program::ProgramArtifact::functions: alloc::vec::Vec<frensense_engine::graph::program::ProgramFunction>
+pub frensense_engine::graph::program::ProgramArtifact::ir_fingerprint: u64
+pub frensense_engine::graph::program::ProgramArtifact::language: alloc::string::String
+pub frensense_engine::graph::program::ProgramArtifact::magic: [u8; 6]
+pub frensense_engine::graph::program::ProgramArtifact::nodes: alloc::vec::Vec<frensense_engine::graph::program::ProgramNode>
+pub frensense_engine::graph::program::ProgramArtifact::schema_version: u16
+pub frensense_engine::graph::program::ProgramArtifact::suppressed_edges_excluded: bool
+impl frensense_engine::graph::program::ProgramArtifact
+pub fn frensense_engine::graph::program::ProgramArtifact::from_bytes(&[u8]) -> core::result::Result<Self, frensense_engine::graph::svfg::artifact::SvfgArtifactError>
+pub fn frensense_engine::graph::program::ProgramArtifact::to_bytes(&self) -> core::result::Result<alloc::vec::Vec<u8>, frensense_engine::graph::svfg::artifact::SvfgArtifactError>
+impl frensense_engine::graph::program::ProgramArtifact
+pub fn frensense_engine::graph::program::ProgramArtifact::size(&self) -> frensense_engine::graph::program::ProgramArtifactSize
+#[non_exhaustive] pub struct frensense_engine::graph::program::ProgramArtifactSize
+pub frensense_engine::graph::program::ProgramArtifactSize::edges: usize
+pub frensense_engine::graph::program::ProgramArtifactSize::edges_by_class: alloc::vec::Vec<(frensense_engine::graph::program::ProgramEdgeClass, usize)>
+pub frensense_engine::graph::program::ProgramArtifactSize::nodes: usize
+#[non_exhaustive] pub struct frensense_engine::graph::program::ProgramCallSite
+pub frensense_engine::graph::program::ProgramCallSite::call_site: frensense_engine::graph::svfg::artifact::SvfgArtifactKey
+pub frensense_engine::graph::program::ProgramCallSite::callee_name: alloc::string::String
+pub frensense_engine::graph::program::ProgramCallSite::callees: alloc::vec::Vec<u32>
+pub frensense_engine::graph::program::ProgramCallSite::resolved: bool
+#[non_exhaustive] pub struct frensense_engine::graph::program::ProgramEdge
+pub frensense_engine::graph::program::ProgramEdge::class: frensense_engine::graph::program::ProgramEdgeClass
+pub frensense_engine::graph::program::ProgramEdge::from: u32
+pub frensense_engine::graph::program::ProgramEdge::to: u32
+#[non_exhaustive] pub struct frensense_engine::graph::program::ProgramFunction
+pub frensense_engine::graph::program::ProgramFunction::call_sites: alloc::vec::Vec<frensense_engine::graph::program::ProgramCallSite>
+pub frensense_engine::graph::program::ProgramFunction::file: alloc::string::String
+pub frensense_engine::graph::program::ProgramFunction::name: alloc::string::String
+pub frensense_engine::graph::program::ProgramFunction::node_range: (u32, u32)
+pub frensense_engine::graph::program::ProgramFunction::signature_hash: u64
+pub frensense_engine::graph::program::ProgramFunction::summary: core::option::Option<frensense_engine::graph::program::ProgramSummary>
+#[non_exhaustive] pub struct frensense_engine::graph::program::ProgramNode
+pub frensense_engine::graph::program::ProgramNode::block: u32
+pub frensense_engine::graph::program::ProgramNode::function: u32
+pub frensense_engine::graph::program::ProgramNode::id: u32
+pub frensense_engine::graph::program::ProgramNode::instr: core::option::Option<u32>
+pub frensense_engine::graph::program::ProgramNode::kind: frensense_engine::graph::svfg::artifact::SvfgArtifactNodeKind
+pub frensense_engine::graph::program::ProgramNode::span: core::option::Option<(u32, u32)>
+pub frensense_engine::graph::program::ProgramNode::var: u32
+#[non_exhaustive] pub struct frensense_engine::graph::program::ProgramSummary
+pub frensense_engine::graph::program::ProgramSummary::param_taints_return: alloc::vec::Vec<bool>
+pub frensense_engine::graph::program::ProgramSummary::partial: bool
+pub const frensense_engine::graph::program::PROGRAM_MAGIC: [u8; 6]
+pub const frensense_engine::graph::program::PROGRAM_SCHEMA_VERSION: u16
 pub mod frensense_engine::graph::svfg
 pub mod frensense_engine::graph::svfg::artifact
 #[non_exhaustive] pub enum frensense_engine::graph::svfg::artifact::SvfgArtifactError
@@ -701,7 +765,9 @@ pub frensense_engine::graph::svfg::artifact::SvfgArtifactError::FingerprintMisma
 pub frensense_engine::graph::svfg::artifact::SvfgArtifactError::IdOverflow
 pub frensense_engine::graph::svfg::artifact::SvfgArtifactError::IdOverflow::field: &'static str
 pub frensense_engine::graph::svfg::artifact::SvfgArtifactError::InvalidEdgeEndpoint
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactError::InvalidFunctionIndex
 pub frensense_engine::graph::svfg::artifact::SvfgArtifactError::InvalidMagic
+pub frensense_engine::graph::svfg::artifact::SvfgArtifactError::InvalidNodeRange
 pub frensense_engine::graph::svfg::artifact::SvfgArtifactError::InvalidTag
 pub frensense_engine::graph::svfg::artifact::SvfgArtifactError::InvalidTag::kind: &'static str
 pub frensense_engine::graph::svfg::artifact::SvfgArtifactError::InvalidTag::tag: u8
@@ -769,6 +835,8 @@ pub frensense_engine::graph::svfg::EdgeClass::ParamIn
 pub frensense_engine::graph::svfg::EdgeClass::ParamOut
 pub frensense_engine::graph::svfg::EdgeClass::Receiver
 pub frensense_engine::graph::svfg::EdgeClass::Suppressed
+impl core::convert::From<frensense_engine::graph::svfg::EdgeClass> for frensense_engine::graph::program::ProgramEdgeClass
+pub fn frensense_engine::graph::program::ProgramEdgeClass::from(frensense_engine::graph::svfg::EdgeClass) -> Self
 #[non_exhaustive] pub enum frensense_engine::graph::svfg::NodeKind
 pub frensense_engine::graph::svfg::NodeKind::ActualArg
 pub frensense_engine::graph::svfg::NodeKind::ActualArg::arg_index: usize

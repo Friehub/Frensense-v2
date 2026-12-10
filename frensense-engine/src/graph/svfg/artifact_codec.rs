@@ -13,6 +13,11 @@ use rustc_hash::FxHashSet;
 
 impl SvfgArtifact {
     /// Encode this artifact into deterministic canonical bytes (`svfg/v1`).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SvfgArtifactError::IdOverflow`] when a count or string length
+    /// does not fit its fixed `u32` wire field.
     pub fn to_bytes(&self) -> Result<Vec<u8>, SvfgArtifactError> {
         let mut out = Vec::with_capacity(64 + self.nodes.len() * 32 + self.edges.len() * 9);
         out.extend_from_slice(&self.magic);
@@ -58,6 +63,12 @@ impl SvfgArtifact {
     }
 
     /// Decode and validate an [`SvfgArtifact`] from canonical bytes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a named [`SvfgArtifactError`] for a wrong magic, schema version
+    /// or fingerprint, a truncated payload, an invalid tag, or an edge endpoint
+    /// outside `nodes`.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, SvfgArtifactError> {
         Self::from_bytes_with_max_version(bytes, SVFG_SCHEMA_VERSION)
     }
@@ -147,16 +158,16 @@ impl SvfgArtifact {
     }
 }
 
-struct Cursor<'a> {
+pub(crate) struct Cursor<'a> {
     buf: &'a [u8],
 }
 
 impl<'a> Cursor<'a> {
-    fn new(buf: &'a [u8]) -> Self {
+    pub(crate) fn new(buf: &'a [u8]) -> Self {
         Self { buf }
     }
 
-    fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.buf.is_empty()
     }
 
@@ -168,30 +179,30 @@ impl<'a> Cursor<'a> {
         Ok(head)
     }
 
-    fn read_array<const N: usize>(&mut self) -> Result<[u8; N], SvfgArtifactError> {
+    pub(crate) fn read_array<const N: usize>(&mut self) -> Result<[u8; N], SvfgArtifactError> {
         let bytes = self.take(N)?;
         bytes
             .try_into()
             .map_err(|_| SvfgArtifactError::TruncatedPayload)
     }
 
-    fn read_u8(&mut self) -> Result<u8, SvfgArtifactError> {
+    pub(crate) fn read_u8(&mut self) -> Result<u8, SvfgArtifactError> {
         Ok(self.read_array::<1>()?[0])
     }
 
-    fn read_u16(&mut self) -> Result<u16, SvfgArtifactError> {
+    pub(crate) fn read_u16(&mut self) -> Result<u16, SvfgArtifactError> {
         Ok(u16::from_le_bytes(self.read_array::<2>()?))
     }
 
-    fn read_u32(&mut self) -> Result<u32, SvfgArtifactError> {
+    pub(crate) fn read_u32(&mut self) -> Result<u32, SvfgArtifactError> {
         Ok(u32::from_le_bytes(self.read_array::<4>()?))
     }
 
-    fn read_u64(&mut self) -> Result<u64, SvfgArtifactError> {
+    pub(crate) fn read_u64(&mut self) -> Result<u64, SvfgArtifactError> {
         Ok(u64::from_le_bytes(self.read_array::<8>()?))
     }
 
-    fn read_str(&mut self) -> Result<String, SvfgArtifactError> {
+    pub(crate) fn read_str(&mut self) -> Result<String, SvfgArtifactError> {
         let len = self.read_u32()? as usize;
         let bytes = self.take(len)?;
         let s = std::str::from_utf8(bytes).map_err(|_| SvfgArtifactError::InvalidUtf8)?;
@@ -199,7 +210,7 @@ impl<'a> Cursor<'a> {
     }
 }
 
-fn write_str(out: &mut Vec<u8>, s: &str) -> Result<(), SvfgArtifactError> {
+pub(crate) fn write_str(out: &mut Vec<u8>, s: &str) -> Result<(), SvfgArtifactError> {
     let len =
         u32::try_from(s.len()).map_err(|_| SvfgArtifactError::IdOverflow { field: "str.len" })?;
     out.extend_from_slice(&len.to_le_bytes());
@@ -207,7 +218,7 @@ fn write_str(out: &mut Vec<u8>, s: &str) -> Result<(), SvfgArtifactError> {
     Ok(())
 }
 
-fn write_key(out: &mut Vec<u8>, key: SvfgArtifactKey) {
+pub(crate) fn write_key(out: &mut Vec<u8>, key: SvfgArtifactKey) {
     out.extend_from_slice(&key.block.to_le_bytes());
     match key.instr {
         Some(i) => {
@@ -219,7 +230,7 @@ fn write_key(out: &mut Vec<u8>, key: SvfgArtifactKey) {
     out.extend_from_slice(&key.var.to_le_bytes());
 }
 
-fn read_key(cursor: &mut Cursor<'_>) -> Result<SvfgArtifactKey, SvfgArtifactError> {
+pub(crate) fn read_key(cursor: &mut Cursor<'_>) -> Result<SvfgArtifactKey, SvfgArtifactError> {
     let block = cursor.read_u32()?;
     let instr = match cursor.read_u8()? {
         0 => None,
@@ -230,7 +241,7 @@ fn read_key(cursor: &mut Cursor<'_>) -> Result<SvfgArtifactKey, SvfgArtifactErro
     Ok(SvfgArtifactKey { block, instr, var })
 }
 
-fn write_kind(out: &mut Vec<u8>, kind: &SvfgArtifactNodeKind) {
+pub(crate) fn write_kind(out: &mut Vec<u8>, kind: &SvfgArtifactNodeKind) {
     match kind {
         SvfgArtifactNodeKind::Phi => out.push(0),
         SvfgArtifactNodeKind::InstrDef => out.push(1),
@@ -252,7 +263,9 @@ fn write_kind(out: &mut Vec<u8>, kind: &SvfgArtifactNodeKind) {
     }
 }
 
-fn read_kind(cursor: &mut Cursor<'_>) -> Result<SvfgArtifactNodeKind, SvfgArtifactError> {
+pub(crate) fn read_kind(
+    cursor: &mut Cursor<'_>,
+) -> Result<SvfgArtifactNodeKind, SvfgArtifactError> {
     Ok(match cursor.read_u8()? {
         0 => SvfgArtifactNodeKind::Phi,
         1 => SvfgArtifactNodeKind::InstrDef,

@@ -70,6 +70,8 @@ pub(crate) mod bindings;
 pub(crate) mod edges;
 /// Source, sink and sanitizer predicates over the fact table.
 pub(crate) mod predicates;
+/// Whole-program graph export (`svfg/v1`, #260).
+mod program_artifact;
 /// Per-function summaries used to cut or pass taint across calls.
 pub(crate) mod summaries;
 #[cfg(test)]
