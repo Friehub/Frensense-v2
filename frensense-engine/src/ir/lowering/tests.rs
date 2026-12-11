@@ -42,7 +42,7 @@ fn test_dynamic_grammar_role_and_feature_roundtrip() {
     let table = fact_table_from_entries(&decoded);
 
     let role = table
-        .get_grammar_role("typescript", "custom_decl")
+        .grammar_role("typescript", "custom_decl")
         .expect("role found");
     assert_eq!(
         role,
@@ -52,24 +52,15 @@ fn test_dynamic_grammar_role_and_feature_roundtrip() {
         }
     );
 
-    assert_eq!(
-        table.has_grammar_feature("typescript", "custom_cast", GrammarFeature::Cast),
-        Some(true)
-    );
-    assert_eq!(
-        table.has_grammar_feature("typescript", "other_node", GrammarFeature::Cast),
-        None
-    );
+    assert!(table.learns_feature("typescript", "custom_cast", GrammarFeature::Cast));
+    assert!(!table.learns_feature("typescript", "other_node", GrammarFeature::Cast));
 
     // Wildcard language test
-    assert_eq!(
-        table.has_grammar_feature(
-            "python",
-            "universal_template",
-            GrammarFeature::TemplateString
-        ),
-        Some(true)
-    );
+    assert!(table.learns_feature(
+        "python",
+        "universal_template",
+        GrammarFeature::TemplateString
+    ));
 }
 
 #[test]
@@ -182,23 +173,21 @@ fn test_fact_table_merge_grammar_roles_and_features() {
 
     // Both roles should be present
     assert_eq!(
-        table1.get_grammar_role("javascript", "kind_a"),
+        table1.grammar_role("javascript", "kind_a"),
         Some(frensense_lang::NodeRole::Loop)
     );
     assert_eq!(
-        table1.get_grammar_role("javascript", "kind_b"),
+        table1.grammar_role("javascript", "kind_b"),
         Some(frensense_lang::NodeRole::Return)
     );
 
     // Both features on kind_a should be accumulated
-    assert_eq!(
-        table1.has_grammar_feature("javascript", "kind_a", GrammarFeature::Cast),
-        Some(true)
-    );
-    assert_eq!(
-        table1.has_grammar_feature("javascript", "kind_a", GrammarFeature::TemplateString),
-        Some(true)
-    );
+    assert!(table1.learns_feature("javascript", "kind_a", GrammarFeature::Cast));
+    assert!(table1.learns_feature(
+        "javascript",
+        "kind_a",
+        GrammarFeature::TemplateString
+    ));
 }
 
 #[test]

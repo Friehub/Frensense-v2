@@ -542,14 +542,14 @@ fn test_dim_11_grammar_syntax_role_mapping() {
     ]);
 
     assert_eq!(
-        facts.get_grammar_role("javascript", "custom_iteration_statement"),
+        facts.grammar_role("javascript", "custom_iteration_statement"),
         Some(frensense_lang::NodeRole::Loop)
     );
     assert_eq!(
-        facts.get_grammar_role("python", "yield_expression"),
+        facts.grammar_role("python", "yield_expression"),
         Some(frensense_lang::NodeRole::Return)
     );
-    assert_eq!(facts.get_grammar_role("javascript", "unknown_node"), None);
+    assert_eq!(facts.grammar_role("javascript", "unknown_node"), None);
 }
 
 // ── Dimension 12: Grammar Features ────────────────────────────────────────
@@ -568,22 +568,17 @@ fn test_dim_12_grammar_features_template_strings() {
         },
     ]);
 
-    assert_eq!(
-        facts.has_grammar_feature(
-            "javascript",
-            "template_string",
-            GrammarFeature::TemplateString
-        ),
-        Some(true)
-    );
-    assert_eq!(
-        facts.has_grammar_feature("javascript", "as_expression", GrammarFeature::Cast),
-        Some(true)
-    );
-    assert_eq!(
-        facts.has_grammar_feature("javascript", "template_string", GrammarFeature::Cast),
-        None
-    );
+    assert!(facts.learns_feature(
+        "javascript",
+        "template_string",
+        GrammarFeature::TemplateString
+    ));
+    assert!(facts.learns_feature("javascript", "as_expression", GrammarFeature::Cast));
+    assert!(!facts.learns_feature(
+        "javascript",
+        "template_string",
+        GrammarFeature::Cast
+    ));
 }
 
 // ── Dimension 13: IDOR & Multi-Tenancy ─────────────────────────────────────

@@ -14,6 +14,14 @@ what this crate does.
 
 ### Breaking
 
+- **Grammar-fact lookups follow the naming and typing conventions (#284).**
+  `FactTable::get_grammar_role` is now `grammar_role`, and
+  `FactTable::has_grammar_feature` is now `learns_feature`, returning `bool`.
+  The old `Option<bool>` documented a denial state that never existed: a `.frc`
+  bundle adds a feature the built-in spec does not know, and `false` now means
+  "the bundle has no opinion, fall back to the spec". The ten lowering call
+  sites and both test files follow the new names.
+
 - **Serialized IR identifiers are fixed-width `u32` (#283).** `VarId`,
   `BlockId`, `NodeKey::instr_idx`, `ExtractValue::index` and every source span
   used to serialize as `usize`: 8 bytes each on a 64-bit host, and a value that

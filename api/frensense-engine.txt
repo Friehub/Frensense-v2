@@ -457,11 +457,11 @@ impl frensense_engine::analysis::taint::facts::FactTable
 pub fn frensense_engine::analysis::taint::facts::FactTable::apply_sink_roles<'a, I>(&mut self, I) -> usize where I: core::iter::traits::collect::IntoIterator<Item = (&'a str, core::option::Option<&'a str>, frensense_lang::severity::SinkRole, core::option::Option<&'a str>)>
 impl frensense_engine::analysis::taint::facts::FactTable
 pub fn frensense_engine::analysis::taint::facts::FactTable::from_config(&frensense_engine::analysis::taint::config::TaintConfig) -> Self
-pub fn frensense_engine::analysis::taint::facts::FactTable::get_grammar_role(&self, &str, &str) -> core::option::Option<frensense_lang::spec::NodeRole>
-pub fn frensense_engine::analysis::taint::facts::FactTable::has_grammar_feature(&self, &str, &str, frensense_engine::analysis::taint::facts::GrammarFeature) -> core::option::Option<bool>
+pub fn frensense_engine::analysis::taint::facts::FactTable::grammar_role(&self, &str, &str) -> core::option::Option<frensense_lang::spec::NodeRole>
 pub fn frensense_engine::analysis::taint::facts::FactTable::is_idor_finder_sink(&self, &str) -> bool
 pub fn frensense_engine::analysis::taint::facts::FactTable::is_idor_key(&self, &str) -> bool
 pub fn frensense_engine::analysis::taint::facts::FactTable::language_sources(&self, &str) -> core::option::Option<&rustc_hash::FxHashSet<alloc::string::String>>
+pub fn frensense_engine::analysis::taint::facts::FactTable::learns_feature(&self, &str, &str, frensense_engine::analysis::taint::facts::GrammarFeature) -> bool
 pub fn frensense_engine::analysis::taint::facts::FactTable::merge(&mut self, &frensense_engine::analysis::taint::facts::FactTable)
 pub fn frensense_engine::analysis::taint::facts::FactTable::sink_signature_for_language(&self, &str, core::option::Option<&str>) -> core::option::Option<&frensense_engine::analysis::taint::facts::SinkSignature>
 impl frensense_engine::analysis::taint::facts::FactTable

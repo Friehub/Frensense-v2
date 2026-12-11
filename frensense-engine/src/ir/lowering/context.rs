@@ -123,7 +123,7 @@ impl<'a> LoweringContext<'a> {
     pub(crate) fn classify_node(&self, kind: &str) -> NodeRole {
         let lang = self.spec.fact_language();
         if let Some(facts) = self.facts
-            && let Some(role) = facts.get_grammar_role(lang, kind)
+            && let Some(role) = facts.grammar_role(lang, kind)
         {
             return role;
         }
@@ -134,9 +134,9 @@ impl<'a> LoweringContext<'a> {
     pub(crate) fn is_cast(&self, kind: &str) -> bool {
         let lang = self.spec.fact_language();
         if let Some(facts) = self.facts
-            && let Some(has_feat) = facts.has_grammar_feature(lang, kind, GrammarFeature::Cast)
+            && facts.learns_feature(lang, kind, GrammarFeature::Cast)
         {
-            return has_feat;
+            return true;
         }
         self.spec.is_cast(kind)
     }
@@ -145,10 +145,9 @@ impl<'a> LoweringContext<'a> {
     pub(crate) fn is_template_string(&self, kind: &str) -> bool {
         let lang = self.spec.fact_language();
         if let Some(facts) = self.facts
-            && let Some(has_feat) =
-                facts.has_grammar_feature(lang, kind, GrammarFeature::TemplateString)
+            && facts.learns_feature(lang, kind, GrammarFeature::TemplateString)
         {
-            return has_feat;
+            return true;
         }
         self.spec.is_template_string(kind)
     }
@@ -157,10 +156,9 @@ impl<'a> LoweringContext<'a> {
     pub(crate) fn is_template_fragment(&self, kind: &str) -> bool {
         let lang = self.spec.fact_language();
         if let Some(facts) = self.facts
-            && let Some(has_feat) =
-                facts.has_grammar_feature(lang, kind, GrammarFeature::TemplateFragment)
+            && facts.learns_feature(lang, kind, GrammarFeature::TemplateFragment)
         {
-            return has_feat;
+            return true;
         }
         self.spec.is_template_literal_fragment(kind)
     }
@@ -169,10 +167,9 @@ impl<'a> LoweringContext<'a> {
     pub(crate) fn is_destructuring_pattern(&self, kind: &str) -> bool {
         let lang = self.spec.fact_language();
         if let Some(facts) = self.facts
-            && let Some(has_feat) =
-                facts.has_grammar_feature(lang, kind, GrammarFeature::DestructuringPattern)
+            && facts.learns_feature(lang, kind, GrammarFeature::DestructuringPattern)
         {
-            return has_feat;
+            return true;
         }
         self.spec.is_destructuring_pattern(kind)
     }
@@ -181,10 +178,9 @@ impl<'a> LoweringContext<'a> {
     pub(crate) fn is_pair_pattern(&self, kind: &str) -> bool {
         let lang = self.spec.fact_language();
         if let Some(facts) = self.facts
-            && let Some(has_feat) =
-                facts.has_grammar_feature(lang, kind, GrammarFeature::PairPattern)
+            && facts.learns_feature(lang, kind, GrammarFeature::PairPattern)
         {
-            return has_feat;
+            return true;
         }
         self.spec.is_pair_pattern(kind)
     }
@@ -193,9 +189,9 @@ impl<'a> LoweringContext<'a> {
     pub(crate) fn is_pair_entry(&self, kind: &str) -> bool {
         let lang = self.spec.fact_language();
         if let Some(facts) = self.facts
-            && let Some(has_feat) = facts.has_grammar_feature(lang, kind, GrammarFeature::PairEntry)
+            && facts.learns_feature(lang, kind, GrammarFeature::PairEntry)
         {
-            return has_feat;
+            return true;
         }
         self.spec.is_pair_entry(kind)
     }
@@ -204,10 +200,9 @@ impl<'a> LoweringContext<'a> {
     pub(crate) fn is_ternary_straight_line(&self, kind: &str) -> bool {
         let lang = self.spec.fact_language();
         if let Some(facts) = self.facts
-            && let Some(has_feat) =
-                facts.has_grammar_feature(lang, kind, GrammarFeature::TernaryStraightLine)
+            && facts.learns_feature(lang, kind, GrammarFeature::TernaryStraightLine)
         {
-            return has_feat;
+            return true;
         }
         self.spec.is_ternary_straight_line(kind)
     }
@@ -216,10 +211,9 @@ impl<'a> LoweringContext<'a> {
     pub(crate) fn is_declaration_assignment(&self, kind: &str) -> bool {
         let lang = self.spec.fact_language();
         if let Some(facts) = self.facts
-            && let Some(has_feat) =
-                facts.has_grammar_feature(lang, kind, GrammarFeature::DeclarationAssignment)
+            && facts.learns_feature(lang, kind, GrammarFeature::DeclarationAssignment)
         {
-            return has_feat;
+            return true;
         }
         self.spec.is_declaration_assignment(kind)
     }
@@ -228,10 +222,9 @@ impl<'a> LoweringContext<'a> {
     pub(crate) fn is_property_kind(&self, kind: &str) -> bool {
         let lang = self.spec.fact_language();
         if let Some(facts) = self.facts
-            && let Some(has_feat) =
-                facts.has_grammar_feature(lang, kind, GrammarFeature::PropertyKind)
+            && facts.learns_feature(lang, kind, GrammarFeature::PropertyKind)
         {
-            return has_feat;
+            return true;
         }
         self.spec.is_property_kind(kind)
     }

@@ -658,12 +658,14 @@ impl FactTable {
         }
     }
 
-    /// Look up a dynamic AST node classification role learned from a `.frc` bundle.
-    pub fn get_grammar_role(
-        &self,
-        language: &str,
-        node_kind: &str,
-    ) -> Option<frensense_lang::NodeRole> {
+    /// The AST classification role a `.frc` bundle learns for `node_kind`.
+    ///
+    /// `language` is matched case-insensitively and a `*` entry applies to
+    /// every language. A bundle can only add: `None` means the bundle has no
+    /// opinion, and the caller falls back to [`LanguageSpec::classify`].
+    ///
+    /// [`LanguageSpec::classify`]: frensense_lang::spec::LanguageSpec
+    pub fn grammar_role(&self, language: &str, node_kind: &str) -> Option<frensense_lang::NodeRole> {
         let lang = language.to_lowercase();
         self.grammar_roles
             .get(&(lang, node_kind.to_string()))
@@ -674,27 +676,24 @@ impl FactTable {
             .map(|r| r.to_node_role())
     }
 
-    /// Check if a dynamic AST grammar feature is learned from a `.frc` bundle.
-    pub fn has_grammar_feature(
+    /// Does a `.frc` bundle learn `feature` for `node_kind`?
+    ///
+    /// Two outcomes exist: learned (`true`) or no opinion (`false`, and the
+    /// caller falls back to the built-in spec). A bundle adds a feature; it
+    /// cannot deny one the spec knows, so no state means denied (#284).
+    pub fn learns_feature(
         &self,
         language: &str,
         node_kind: &str,
         feature: GrammarFeature,
-    ) -> Option<bool> {
+    ) -> bool {
         let lang = language.to_lowercase();
-        if let Some(set) = self.grammar_features.get(&(lang, node_kind.to_string()))
-            && set.contains(&feature)
-        {
-            return Some(true);
-        }
-        if let Some(set) = self
+        let named = self.grammar_features.get(&(lang, node_kind.to_string()));
+        let wildcard = self
             .grammar_features
-            .get(&("*".to_string(), node_kind.to_string()))
-            && set.contains(&feature)
-        {
-            return Some(true);
-        }
-        None
+            .get(&("*".to_string(), node_kind.to_string()));
+        named.is_some_and(|set| set.contains(&feature))
+            || wildcard.is_some_and(|set| set.contains(&feature))
     }
 
     /// Check whether a key is an IDOR-class query parameter (spec/bundle
