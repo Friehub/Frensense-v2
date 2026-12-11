@@ -102,6 +102,7 @@ pub(crate) struct CallGraph {
 }
 
 mod builder;
+mod events;
 mod facts;
 mod namespace;
 mod query;

@@ -241,6 +241,12 @@ impl<'a> CallGraphBuilder<'a> {
             }
         }
 
+        // ---- Step 3b: event registration -> dispatch -----------------------
+        // `bus.on("x", handler)` registers a handler and `bus.emit("x", v)`
+        // calls it. The emitter is a library object, so no receiver class
+        // resolves, and the handler used to be unreachable from the emit site.
+        self.install_event_edges(&mut graph, &facts);
+
         // ---- Step 4: callback (higher-order) edges --------------------------
         // For each internal call site passing a fn-ref Var at argument slot
         // `s`, where slot `s` of the callee is a called parameter, add an
@@ -403,7 +409,7 @@ impl<'a> CallGraphBuilder<'a> {
     }
 
     /// Follow `v`'s alias chain to a function reference, if any.
-    fn follow_alias_to_fn(&self, v: VarId, f: &FnFacts) -> Option<String> {
+    pub(super) fn follow_alias_to_fn(&self, v: VarId, f: &FnFacts) -> Option<String> {
         let mut cur = v;
         let mut hops = 0;
         loop {

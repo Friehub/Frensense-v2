@@ -154,7 +154,13 @@ impl<'a> ProgramSvfg<'a> {
                     // argument moves down one slot, and the receiver offset
                     // the cross-edge installer applies then lands it on the
                     // callee's first non-receiver formal.
-                    if matches!(callee_name.as_str(), "call" | "apply") {
+                    // An event dispatch site (`bus.emit("x", v)`) names the
+                    // event first and passes it to the handler from its first
+                    // formal: the event name is not an argument.
+                    if matches!(
+                        callee_name.as_str(),
+                        "call" | "apply" | "emit" | "trigger" | "dispatch"
+                    ) {
                         for (_, slot) in &mut bargs {
                             *slot = slot.saturating_sub(1);
                         }

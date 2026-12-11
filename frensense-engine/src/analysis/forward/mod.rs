@@ -67,11 +67,13 @@ use crate::ir::function::*;
 /// Call-site bindings: which callees a call reaches and how arguments map to formals.
 pub(crate) mod bindings;
 /// Interprocedural value-flow edges between call sites and callees.
+pub(crate) mod closure;
 pub(crate) mod edges;
 #[cfg(test)]
 mod higher_order_tests;
 /// Source, sink and sanitizer predicates over the fact table.
 pub(crate) mod predicates;
+pub(crate) mod returned;
 /// Whole-program graph export (`svfg/v1`, #260).
 mod program_artifact;
 /// Per-function summaries used to cut or pass taint across calls.
@@ -262,6 +264,7 @@ impl<'a> ProgramSvfg<'a> {
             );
         }
         prog.install_cross_edges(facts);
+        prog.install_returned_field_edges();
         if crate::debug_flags::DebugFlags::get().mem {
             eprintln!(
                 "[mem]   cross_edges={} rss_kb={}",

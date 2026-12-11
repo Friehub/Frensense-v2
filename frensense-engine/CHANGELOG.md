@@ -14,6 +14,24 @@ what this crate does.
 
 ### Fixed
 
+- **Four more call shapes now carry their data across the call boundary.**
+  - A function value passed to a callee that then calls it:
+    `runWith(cb, val)` with `cb(val)` inside. The callee's own arguments now
+    feed the callback body from its first formal.
+  - Spread arguments: `f(...args)` passed the array as ONE value, so the
+    callee's later formals never bound. Each element store now feeds the
+    formal at its position, through the copy chain.
+  - A container the callee allocates and returns: `wrap(x).data`. The
+    callee's stores on the returned object now feed the caller's field reads
+    of the call result.
+  - Event registration and dispatch: `bus.on("x", handler)` makes `handler`
+    the target of `bus.emit("x", v)` on the same receiver, and the event name
+    is not passed as an argument.
+  `probe_55_callback_parameter_dispatch`, `probe_60_spread_arguments`,
+  `probe_57_return_object_field` and `probe_async_01_event_emitter` pass and
+  are un-ignored. The passes moved to `analysis/forward/returned.rs`,
+  `analysis/forward/closure.rs` and `graph/callgraph/events.rs` so no file grew
+  past its size limit.
 - **A call resolves through the program shapes it used to drop.** Three gaps,
   all in how a call site finds its target: an inline IIFE callee
   (`((v) => { eval(v); })(req.body.x)`) lowered to `CallPointer { func_ptr:

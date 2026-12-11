@@ -565,7 +565,6 @@ mod tier2_interprocedural_probes {
     }
 
     #[test]
-    #[ignore = "Blind spot: Callback parameter formal argument closure binding"]
     fn probe_55_callback_parameter_dispatch() {
         let src = r#"
             function runWith(cb: (data: any) => void, val: any) {
@@ -606,7 +605,6 @@ mod tier2_interprocedural_probes {
     // allocation. The probe used to "pass" because its local was named `w`,
     // Go's conventional `http.ResponseWriter` parameter name - a
     // cross-language source collision, not the relation under test.
-    #[ignore = "Blind spot: returned object field (callee-allocated container) has no cross-function heap edge"]
     #[test]
     fn probe_57_return_object_field() {
         let src = r#"
@@ -653,7 +651,6 @@ mod tier2_interprocedural_probes {
     }
 
     #[test]
-    #[ignore = "Blind spot: Spread argument tuple lowering into formal parameters"]
     fn probe_60_spread_arguments() {
         let src = r#"
             function executeTarget(safe: string, cmd: any) {
