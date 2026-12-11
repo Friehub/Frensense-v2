@@ -107,6 +107,7 @@ mod facts;
 mod namespace;
 mod query;
 mod receiver;
+mod receiver_chain;
 pub(crate) use builder::CallGraphBuilder;
 
 #[cfg(test)]

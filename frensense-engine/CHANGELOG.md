@@ -14,6 +14,19 @@ what this crate does.
 
 ### Fixed
 
+- **Python container literals keep their shape, and `Object.assign` copies
+  fields.** `{...}`, `[...]`, `(...)` and `{a, b}` were not classified, so the
+  lowering collapsed a dict to its last value and `merged["cmd"]` after
+  `{**base, "mode": "fast"}` read the wrong variable. They are
+  `NodeRole::Composite` now, with `pair` entries keyed, which also gives
+  `d["k"]` field-sensitive reads. `Object.assign(dst, src)` repeats every field
+  store the function makes on `src` onto `dst`, and a keyed read of a merged
+  dict finds them. `probe_31_python_dict_merge_unpack` and
+  `probe_18_object_assign_target` pass un-ignored.
+- **A method that returns its receiver keeps the object.** `return this` makes
+  the call result the same object, so `qb.setCommand(x).build()` resolves
+  `build`. The verdict moves from `Clean` to `Unknown`; the probe still fails on
+  the store read, so it stays ignored.
 - **Four more call shapes now carry their data across the call boundary.**
   - A function value passed to a callee that then calls it:
     `runWith(cb, val)` with `cb(val)` inside. The callee's own arguments now

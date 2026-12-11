@@ -195,6 +195,36 @@ impl<'a> SvfgBuilder<'a> {
                 }
             }
         }
+        // `Object.assign(dst, src)` copies src's fields onto dst. The call
+        // names no storage, so a later `dst.field` read found nothing. Every
+        // field store the function makes on `src` is repeated on `dst`.
+        let mut copies: Vec<(VarId, String, NodeKey)> = Vec::new();
+        for &block_id in block_ids {
+            let block = &self.ir.blocks[&block_id];
+            for instr in &block.instructions {
+                let Instruction::CallVirtual {
+                    method, args, ..
+                } = instr
+                else {
+                    continue;
+                };
+                if method != "assign" {
+                    continue;
+                }
+                let (Some(Operand::Var(dst)), Some(Operand::Var(src))) = (
+                    args.first(),
+                    args.get(1),
+                ) else {
+                    continue;
+                };
+                for (sbase, field, key) in &stores {
+                    if *sbase == *src {
+                        copies.push((*dst, field.clone(), *key));
+                    }
+                }
+            }
+        }
+        stores.extend(copies);
         stores
     }
 

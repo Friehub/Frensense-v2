@@ -52,9 +52,7 @@ impl<'a> ProgramSvfg<'a> {
                     // the site's other arguments in order, starting at its first
                     // formal: `runWith(cb, val)` calls `cb(val)`, so `val`
                     // reaches the callback's parameter 0, not the callee's slot 1.
-                    let is_callback_body = fn_ref_args
-                        .iter()
-                        .any(|name| *name == ge.name);
+                    let is_callback_body = fn_ref_args.contains(&ge.name);
                     let slot_offset = if callee_has_recv { 1 } else { 0 };
                     let slots: Vec<usize> = if is_callback_body {
                         (0..b.args.len()).collect()

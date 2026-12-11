@@ -268,7 +268,6 @@ def test(request):
     }
 
     #[test]
-    #[ignore = "Blind spot: Object.assign in-place destination mutation"]
     fn probe_18_object_assign_target() {
         let src = r#"
             export function test(req: any) {
@@ -436,7 +435,6 @@ def test(request):
     }
 
     #[test]
-    #[ignore = "Blind spot: Python dict merge unpack AST lowering"]
     fn probe_31_python_dict_merge_unpack() {
         let src = r#"
 def test(request):

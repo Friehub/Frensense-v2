@@ -62,6 +62,8 @@ impl<'a> CallGraphBuilder<'a> {
         let facts = facts::per_function_facts(self.irs, &fn_set);
         let called_params = facts::called_parameters(self.irs);
 
+        let returns_receiver = super::receiver_chain::returns_receiver(self.irs, &facts);
+
         // ---- Pass 3: resolve every call site -------------------------------
         let mut graph = CallGraph {
             functions,
@@ -70,6 +72,8 @@ impl<'a> CallGraphBuilder<'a> {
 
         for (fname, ir) in self.irs {
             let f = &facts[fname.as_str()];
+            // `dest -> class` for a call whose method returned its receiver.
+            let mut kept_receiver: FxHashMap<VarId, String> = FxHashMap::default();
 
             for block in ir.blocks.values() {
                 for (idx, instr) in block.instructions.iter().enumerate() {
@@ -124,10 +128,15 @@ impl<'a> CallGraphBuilder<'a> {
                             }
                             // Receiver → class:
                             let class: Option<String> = match receiver {
-                                Operand::Var(r) => f.classes.get(r).cloned().or_else(|| {
-                                    // Follow alias chains to an allocation.
-                                    self.follow_alias_to_class(*r, f)
-                                }),
+                                Operand::Var(r) => f
+                                    .classes
+                                    .get(r)
+                                    .cloned()
+                                    .or_else(|| kept_receiver.get(r).cloned())
+                                    .or_else(|| {
+                                        // Follow alias chains to an allocation.
+                                        self.follow_alias_to_class(*r, f)
+                                    }),
                                 _ => None,
                             };
                             // `this` receiver: the enclosing function's own
@@ -138,6 +147,14 @@ impl<'a> CallGraphBuilder<'a> {
                                 Some(c) => {
                                     let key = method_key(&c, resolved_method);
                                     if self.irs.contains_key(&key) {
+                                        if let Instruction::CallVirtual {
+                                            dest: Some(dest),
+                                            ..
+                                        } = instr
+                                            && returns_receiver.contains(&key)
+                                        {
+                                            kept_receiver.insert(*dest, c.clone());
+                                        }
                                         targets.push(CallTarget::Method {
                                             class: c,
                                             method: resolved_method.to_string(),
