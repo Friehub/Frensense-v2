@@ -18,7 +18,7 @@ A scan used to end with a count of the places it reached no verdict on, and with
 - **A scan says what it could not decide.** `Undecided Sinks` names the sink sites whose walk reached no verdict, so a result no longer hides them behind a number in a caveat. `Knowledge Gaps` names the calls the engine has no fact for, and links to the bundle page, since a rule bundle is what teaches a missing fact. Both lists print at most 8 entries, and `--explain` prints all of them.
 - **A tuple assignment binds each name to its own element.** `a, b = q, "x"` gave both names the last element, so a query built from `a` was not reported. A returned tuple now carries the taint of every element to the caller that unpacks it.
 - **A comprehension evaluates its element.** `["SELECT " + q for _ in range(2)]` lowered no element expression at all, so the value taken from the list was clean. The Python form is fixed; the JavaScript `.map` form is still open.
-- **A finding no longer prints a huge slot number.** A method's receiver is stored as a special value internally, and the report printed it in full. It now reads `(receiver)`, or `(arg 3)` for an ordinary argument. The JSON `arg_slot` field is unchanged.
+- **A finding no longer prints a huge slot number.** A method's receiver is stored as a special value internally, and the report printed it in full. It now reads `(receiver)`, or `(arg 3)` for an ordinary argument. The JSON `arg_slot` field is `null` for a receiver and the argument position otherwise.
 
 On the CVE corpus the release reports 157 findings over 152 cases (was 160): two authorization-object findings on list comprehensions were false positives, and one path-traversal finding reached a method receiver.
 

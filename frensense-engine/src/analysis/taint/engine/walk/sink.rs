@@ -9,6 +9,7 @@
 
 use super::*;
 
+use super::triplets::sink_triplets;
 use crate::analysis::taint::role::{SinkRole, category_sink_role};
 
 impl<'a> BackwardTaintEngine<'a> {
@@ -141,7 +142,9 @@ impl<'a> BackwardTaintEngine<'a> {
         // stayed silent about a call the engine had in fact matched.
         // Recognition is a verdict, not reportability: record the Clean one.
         if self.findings.len() == findings_before && (no_triplets || literal_arg_slot.is_some()) {
-            let arg_slot = literal_arg_slot.unwrap_or(0);
+            let arg_slot = literal_arg_slot
+                .and_then(ArgSlot::from_index)
+                .unwrap_or(ArgSlot::Arg(0));
             self.findings.push(SinkFinding {
                 function: ir.name.clone(),
                 sink: name.to_string(),
@@ -451,29 +454,6 @@ struct SinkCall<'a> {
     has_receiver: bool,
 }
 
-/// The (slot, var, arg-node) triplets a call site contributes to the walk.
-///
-/// For virtual calls the receiver is slot `usize::MAX` (matching the forward
-/// engine's arg_slots convention). It is still walked - a `new Package(taint)`
-/// object carries its constructor's data into every method that acts on it -
-/// but only a tainted receiver becomes a finding (#100, #133).
-fn sink_triplets(
-    block: BlockId,
-    idx: usize,
-    receiver: Option<&Operand>,
-    args: &[Operand],
-) -> Vec<(usize, VarId, NodeKey)> {
-    let mut triplets: Vec<(usize, VarId, NodeKey)> = Vec::new();
-    if let Some(Operand::Var(r)) = receiver {
-        triplets.push((usize::MAX, *r, NodeKey::instr(block, idx, *r)));
-    }
-    for (slot, a) in args.iter().enumerate() {
-        if let Operand::Var(v) = a {
-            triplets.push((slot, *v, NodeKey::instr(block, idx, *v)));
-        }
-    }
-    triplets
-}
 
 impl<'a> BackwardTaintEngine<'a> {
     /// Explore a property-assignment sink if its field is armed.
@@ -515,7 +495,7 @@ impl<'a> BackwardTaintEngine<'a> {
         let label = self
             .facts
             .label_for_call_scoped(field, root.as_deref(), None, language);
-        let slot_triplet = (0usize, value, node_key);
+        let slot_triplet = (ArgSlot::Arg(0), value, node_key);
         self.explore_sink_args(
             fi,
             SinkSite {
@@ -568,7 +548,7 @@ impl<'a> BackwardTaintEngine<'a> {
         &mut self,
         fi: usize,
         site: SinkSite<'_>,
-        triplets: Vec<(usize, VarId, NodeKey)>,
+        triplets: Vec<(ArgSlot, VarId, NodeKey)>,
         explicit_span: Option<(usize, usize)>,
     ) {
         let Some(ir) = self.prog.functions.get(fi).map(|f| f.ir) else {
@@ -661,8 +641,7 @@ impl<'a> BackwardTaintEngine<'a> {
             // writes a constant, and listing `res` as an argument made the
             // call "1 site undecided" while every all-args sink over-counted
             // `findings`/`located` by one Clean entry per call.
-            if arg_slot == crate::graph::svfg::RECEIVER_ARG_INDEX
-                && verdict != BackwardVerdict::Vulnerable
+            if arg_slot == ArgSlot::Receiver && verdict != BackwardVerdict::Vulnerable
             {
                 continue;
             }

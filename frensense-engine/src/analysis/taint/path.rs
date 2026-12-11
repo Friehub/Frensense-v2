@@ -14,7 +14,7 @@
 use rustc_hash::FxHashMap;
 
 use super::engine::BackwardTaintEngine;
-use crate::graph::svfg::{NodeKey, NodeKind};
+use crate::graph::svfg::{ArgSlot, NodeKey, NodeKind};
 use crate::ir::function::{FunctionIR, Instruction};
 
 // ---------------------------------------------------------------------------
@@ -64,7 +64,7 @@ pub enum PathStep {
         /// Name of the called function.
         callee: String,
         /// Argument slot the value is passed in.
-        slot: usize,
+        slot: ArgSlot,
     },
     /// A value bound to a callee's formal parameter (callee side of the hop).
     FormalParam {
@@ -234,7 +234,7 @@ impl TaintPath {
                     function,
                     callee,
                     slot,
-                } => format!("arg:{function}>{callee}#{slot}").hash(&mut h),
+                } => format!("arg:{function}>{callee}#{slot:?}").hash(&mut h),
                 PathStep::FormalParam { function, .. } => format!("par:{function}").hash(&mut h),
                 PathStep::ReturnToCaller { caller } => format!("back:{caller}").hash(&mut h),
                 PathStep::Assignment { .. } => "asn".hash(&mut h),

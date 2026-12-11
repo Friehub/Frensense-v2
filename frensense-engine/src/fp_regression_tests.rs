@@ -63,7 +63,7 @@ export function lit() { db.query('SELECT 1') }
     let slots = |sig: SinkSignature| {
         let mut facts = FactTable::from_config(&config);
         facts.sink_signatures.insert("query".into(), sig);
-        let mut s: Vec<usize> = scan(
+        let mut s: Vec<crate::graph::svfg::ArgSlot> = scan(
             &[("a.ts".to_string(), src.to_string(), "ts".to_string())],
             &config,
             &facts,
@@ -71,7 +71,7 @@ export function lit() { db.query('SELECT 1') }
         .findings
         .iter()
         .map(|f| f.arg_slot)
-        .collect();
+        .collect::<Vec<_>>();
         s.sort();
         s
     };
@@ -83,7 +83,7 @@ export function lit() { db.query('SELECT 1') }
         "an all-args sink must report exactly what an explicit one does"
     );
     assert!(
-        !all.contains(&usize::MAX),
+        !all.contains(&crate::graph::svfg::ArgSlot::Receiver),
         "a clean receiver is not a finding: {all:?}"
     );
 }

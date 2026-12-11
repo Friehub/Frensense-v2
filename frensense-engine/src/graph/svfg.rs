@@ -65,6 +65,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 
 pub mod artifact;
 pub(crate) mod artifact_codec;
+mod arg_slot;
 mod edges;
 mod keyed;
 mod positional;
@@ -75,6 +76,7 @@ mod uses;
 #[cfg(feature = "serialize")]
 mod wire;
 
+pub use arg_slot::ArgSlot;
 pub(crate) use keyed::is_keyed_library_read;
 use keyed::keyed_load_field;
 use positional::mutates_receiver_object;
@@ -130,10 +132,7 @@ impl NodeKey {
 // Node kind
 // ---------------------------------------------------------------------------
 
-/// `arg_index` recorded on an [`NodeKind::ActualArg`] node created for a
-/// call's *receiver* operand (`x.map(..)`): receivers are not positional
-/// arguments, so they carry no slot number.
-pub const RECEIVER_ARG_INDEX: usize = usize::MAX;
+
 
 /// What role a node plays for its variable.
 ///
@@ -156,8 +155,8 @@ pub enum NodeKind {
     ActualArg {
         /// The call instruction's node.
         call_site: NodeKey,
-        /// Argument position, or [`RECEIVER_ARG_INDEX`] for a call's receiver.
-        arg_index: usize,
+        /// Which operand of the call this is.
+        arg_index: ArgSlot,
     },
     /// `var` receives the return value of a call (interprocedural attachment point).
     ActualRet {
@@ -889,9 +888,12 @@ impl<'a> SvfgBuilder<'a> {
         for (arg_idx, arg) in args.iter().enumerate() {
             if let Operand::Var(use_var) = arg {
                 let arg_key = NodeKey::instr(block, idx, *use_var);
+                let Some(arg_index) = ArgSlot::from_index(arg_idx) else {
+                    continue;
+                };
                 self.upgrade_node_kind(arg_key, || NodeKind::ActualArg {
                     call_site: call_site_key,
-                    arg_index: arg_idx,
+                    arg_index,
                 });
             }
         }
@@ -899,7 +901,7 @@ impl<'a> SvfgBuilder<'a> {
             let arg_key = NodeKey::instr(block, idx, *recv_var);
             self.upgrade_node_kind(arg_key, || NodeKind::ActualArg {
                 call_site: call_site_key,
-                arg_index: RECEIVER_ARG_INDEX,
+                arg_index: ArgSlot::Receiver,
             });
         }
 

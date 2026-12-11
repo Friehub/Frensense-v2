@@ -42,7 +42,8 @@ impl<'a> ProgramSvfg<'a> {
             let ir = self.functions[fi].ir;
             let fname = self.functions[fi].name.clone();
             let mut bindings: Vec<CallBinding> = Vec::new();
-            let mut arg_slots: FxHashMap<NodeKey, (usize, usize)> = FxHashMap::default();
+            let mut arg_slots: FxHashMap<NodeKey, (usize, crate::graph::svfg::ArgSlot)> =
+                FxHashMap::default();
 
             let mut block_ids: Vec<BlockId> = ir.blocks.keys().copied().collect();
             block_ids.sort_by_key(|b| b.0);
@@ -158,10 +159,12 @@ impl<'a> ProgramSvfg<'a> {
                     });
                     let bi = bindings.len() - 1;
                     if let Some(r) = bindings[bi].receiver {
-                        arg_slots.insert(r, (bi, usize::MAX));
+                        arg_slots.insert(r, (bi, crate::graph::svfg::ArgSlot::Receiver));
                     }
                     for (k, s) in &bindings[bi].args {
-                        arg_slots.insert(*k, (bi, *s));
+                        if let Some(slot) = crate::graph::svfg::ArgSlot::from_index(*s) {
+                            arg_slots.insert(*k, (bi, slot));
+                        }
                     }
                 }
             }

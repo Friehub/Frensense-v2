@@ -250,7 +250,7 @@ fn main() {
     println!("=== {} findings:", engine.findings.len());
     for f in &engine.findings {
         println!(
-            "  [{}] {} arg#{} → {:?}",
+            "  [{}] {} arg#{:?} → {:?}",
             f.function, f.sink, f.arg_slot, f.verdict
         );
         if let Some(a) = &f.alert {

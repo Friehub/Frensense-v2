@@ -3,7 +3,7 @@ pub mod frensense_engine
 pub mod frensense_engine::analysis
 pub mod frensense_engine::analysis::forward
 pub struct frensense_engine::analysis::forward::FunctionEntry<'a>
-pub frensense_engine::analysis::forward::FunctionEntry::arg_slots: rustc_hash::FxHashMap<frensense_engine::graph::svfg::NodeKey, (usize, usize)>
+pub frensense_engine::analysis::forward::FunctionEntry::arg_slots: rustc_hash::FxHashMap<frensense_engine::graph::svfg::NodeKey, (usize, frensense_engine::graph::svfg::ArgSlot)>
 pub frensense_engine::analysis::forward::FunctionEntry::bindings: alloc::vec::Vec<frensense_engine::analysis::forward::bindings::CallBinding>
 pub frensense_engine::analysis::forward::FunctionEntry::def_site: rustc_hash::FxHashMap<frensense_engine::ir::function::VarId, frensense_engine::graph::svfg::NodeKey>
 pub frensense_engine::analysis::forward::FunctionEntry::ir: &'a frensense_engine::ir::function::FunctionIR
@@ -58,7 +58,7 @@ pub frensense_engine::analysis::taint::engine::SanitizerSuppression::call: alloc
 pub frensense_engine::analysis::taint::engine::SanitizerSuppression::classes: alloc::vec::Vec<alloc::string::String>
 #[non_exhaustive] pub struct frensense_engine::analysis::taint::engine::SinkFinding
 pub frensense_engine::analysis::taint::engine::SinkFinding::alert: core::option::Option<frensense_engine::analysis::forward::SinkAlert>
-pub frensense_engine::analysis::taint::engine::SinkFinding::arg_slot: usize
+pub frensense_engine::analysis::taint::engine::SinkFinding::arg_slot: frensense_engine::graph::svfg::ArgSlot
 pub frensense_engine::analysis::taint::engine::SinkFinding::cut_reasons: alloc::vec::Vec<&'static str>
 pub frensense_engine::analysis::taint::engine::SinkFinding::finding_class: frensense_engine::analysis::taint::engine::FindingClass
 pub frensense_engine::analysis::taint::engine::SinkFinding::function: alloc::string::String
@@ -76,7 +76,7 @@ pub fn frensense_engine::analysis::taint::engine::SinkFinding::classify_from_cwe
 pub struct frensense_engine::analysis::taint::engine::SinkFindingBuilder
 impl frensense_engine::analysis::taint::engine::SinkFindingBuilder
 pub fn frensense_engine::analysis::taint::engine::SinkFindingBuilder::alert(self, core::option::Option<frensense_engine::analysis::forward::SinkAlert>) -> Self
-pub fn frensense_engine::analysis::taint::engine::SinkFindingBuilder::arg_slot(self, usize) -> Self
+pub fn frensense_engine::analysis::taint::engine::SinkFindingBuilder::arg_slot(self, frensense_engine::graph::svfg::ArgSlot) -> Self
 pub fn frensense_engine::analysis::taint::engine::SinkFindingBuilder::build(self) -> frensense_engine::analysis::taint::engine::SinkFinding
 pub fn frensense_engine::analysis::taint::engine::SinkFindingBuilder::cut_reasons(self, alloc::vec::Vec<&'static str>) -> Self
 pub fn frensense_engine::analysis::taint::engine::SinkFindingBuilder::finding_class(self, frensense_engine::analysis::taint::engine::FindingClass) -> Self
@@ -584,7 +584,7 @@ pub frensense_engine::analysis::taint::path::PathStep::Assignment::variable: u32
 pub frensense_engine::analysis::taint::path::PathStep::CallArgument
 pub frensense_engine::analysis::taint::path::PathStep::CallArgument::callee: alloc::string::String
 pub frensense_engine::analysis::taint::path::PathStep::CallArgument::function: alloc::string::String
-pub frensense_engine::analysis::taint::path::PathStep::CallArgument::slot: usize
+pub frensense_engine::analysis::taint::path::PathStep::CallArgument::slot: frensense_engine::graph::svfg::ArgSlot
 pub frensense_engine::analysis::taint::path::PathStep::CallReturn
 pub frensense_engine::analysis::taint::path::PathStep::CallReturn::callee: alloc::string::String
 pub frensense_engine::analysis::taint::path::PathStep::CallReturn::external: bool
@@ -852,6 +852,11 @@ pub const frensense_engine::graph::svfg::artifact::MIN_SUPPORTED_SVFG_VERSION: u
 pub const frensense_engine::graph::svfg::artifact::SVFG_MAGIC: [u8; 6]
 pub const frensense_engine::graph::svfg::artifact::SVFG_SCHEMA_VERSION: u16
 pub fn frensense_engine::graph::svfg::artifact::ir_fingerprint() -> u64
+#[non_exhaustive] pub enum frensense_engine::graph::svfg::ArgSlot
+pub frensense_engine::graph::svfg::ArgSlot::Arg(u32)
+pub frensense_engine::graph::svfg::ArgSlot::Receiver
+impl frensense_engine::graph::svfg::ArgSlot
+pub const fn frensense_engine::graph::svfg::ArgSlot::index(&self) -> core::option::Option<u32>
 #[non_exhaustive] pub enum frensense_engine::graph::svfg::EdgeClass
 pub frensense_engine::graph::svfg::EdgeClass::BufferBuiltin
 pub frensense_engine::graph::svfg::EdgeClass::DefUse
@@ -866,7 +871,7 @@ impl core::convert::From<frensense_engine::graph::svfg::EdgeClass> for frensense
 pub fn frensense_engine::graph::program::ProgramEdgeClass::from(frensense_engine::graph::svfg::EdgeClass) -> Self
 #[non_exhaustive] pub enum frensense_engine::graph::svfg::NodeKind
 pub frensense_engine::graph::svfg::NodeKind::ActualArg
-pub frensense_engine::graph::svfg::NodeKind::ActualArg::arg_index: usize
+pub frensense_engine::graph::svfg::NodeKind::ActualArg::arg_index: frensense_engine::graph::svfg::ArgSlot
 pub frensense_engine::graph::svfg::NodeKind::ActualArg::call_site: frensense_engine::graph::svfg::NodeKey
 pub frensense_engine::graph::svfg::NodeKind::ActualRet
 pub frensense_engine::graph::svfg::NodeKind::ActualRet::call_site: frensense_engine::graph::svfg::NodeKey
@@ -899,7 +904,6 @@ pub fn frensense_engine::graph::svfg::Svfg::deserialize<D: serde_core::de::Deser
 pub struct frensense_engine::graph::svfg::SvfgNode
 pub frensense_engine::graph::svfg::SvfgNode::key: frensense_engine::graph::svfg::NodeKey
 pub frensense_engine::graph::svfg::SvfgNode::kind: frensense_engine::graph::svfg::NodeKind
-pub const frensense_engine::graph::svfg::RECEIVER_ARG_INDEX: usize
 pub mod frensense_engine::harness
 pub fn frensense_engine::harness::lower_source(&str, &str, &str) -> core::result::Result<rustc_hash::FxHashMap<alloc::string::String, frensense_engine::ir::function::FunctionIR>, alloc::string::String>
 pub fn frensense_engine::harness::lower_source_with_facts(&str, &str, &str, core::option::Option<&frensense_engine::analysis::taint::facts::FactTable>) -> core::result::Result<rustc_hash::FxHashMap<alloc::string::String, frensense_engine::ir::function::FunctionIR>, alloc::string::String>

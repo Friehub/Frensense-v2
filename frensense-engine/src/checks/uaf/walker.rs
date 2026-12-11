@@ -169,13 +169,13 @@ impl<'a> Walker<'a> {
                     let NodeKind::ActualArg { arg_index, .. } = sn.kind else {
                         continue;
                     };
-                    if arg_index == usize::MAX {
+                    let crate::graph::svfg::ArgSlot::Arg(slot) = arg_index else {
                         continue;
-                    }
+                    };
                     let Some(callee_fi) = self.single_callee(fi, &s) else {
                         continue;
                     };
-                    let Some(blocks) = self.scan_callee_frees(callee_fi, arg_index) else {
+                    let Some(blocks) = self.scan_callee_frees(callee_fi, slot as usize) else {
                         continue;
                     };
                     if blocks.is_empty() {

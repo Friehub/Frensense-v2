@@ -782,6 +782,7 @@ pub struct ScanResult {
     /// ```
     /// use frensense_engine::analysis::taint::config::TaintConfig;
     /// use frensense_engine::analysis::taint::facts::{FactTable, SinkSignature};
+    /// use frensense_engine::graph::svfg::ArgSlot;
     /// use frensense_engine::scan::scan;
     ///
     /// let config = TaintConfig {
@@ -791,17 +792,21 @@ pub struct ScanResult {
     /// };
     /// let src = "declare const db: any\nexport function h(req: any) { db.query('SELECT ' + req.body.id) }\n";
     /// let files = [("a.ts".to_string(), src.to_string(), "ts".to_string())];
-    /// let slots = |sig: SinkSignature| -> Vec<usize> {
+    /// let slots = |sig: SinkSignature| -> Vec<ArgSlot> {
     ///     let mut facts = FactTable::from_config(&config);
     ///     facts.sink_signatures.insert("query".into(), sig);
-    ///     let mut s: Vec<usize> = scan(&files, &config, &facts).findings.iter().map(|f| f.arg_slot).collect();
+    ///     let mut s: Vec<ArgSlot> = scan(&files, &config, &facts)
+    ///         .findings
+    ///         .iter()
+    ///         .map(|f| f.arg_slot)
+    ///         .collect();
     ///     s.sort();
     ///     s
     /// };
-    /// assert_eq!(slots(SinkSignature::with_args("query", &[0])), vec![0]);
+    /// assert_eq!(slots(SinkSignature::with_args("query", &[0])), vec![ArgSlot::Arg(0)]);
     /// // The receiver `db` is not an argument, and an all-args signature
     /// // arms arguments only, so both signatures report the same slot.
-    /// assert_eq!(slots(SinkSignature::all_args("query")), vec![0]);
+    /// assert_eq!(slots(SinkSignature::all_args("query")), vec![ArgSlot::Arg(0)]);
     /// ```
     pub findings: Vec<SinkFinding>,
     /// The same findings resolved to source locations (file/line/column).

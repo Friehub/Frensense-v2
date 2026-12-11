@@ -10,16 +10,19 @@
 
 use crate::policy::reports_finding;
 use frensense_engine::analysis::taint::engine::BackwardVerdict;
+use frensense_engine::graph::svfg::ArgSlot;
 use frensense_engine::scan::{LocatedCutSite, LocatedFinding};
 
-/// How a sink argument slot reads to a person: the receiver of a method call
-/// is stored as `usize::MAX`, which must never reach the screen as a number.
+/// How a sink argument slot reads to a person: a method call's receiver is
+/// named, and an argument shows its zero-based position.
 #[must_use]
-pub(crate) fn slot_label(slot: usize) -> String {
-    if slot == frensense_engine::graph::svfg::RECEIVER_ARG_INDEX {
-        "receiver".to_string()
-    } else {
-        format!("arg {slot}")
+pub(crate) fn slot_label(slot: ArgSlot) -> String {
+    match slot {
+        ArgSlot::Receiver => "receiver".to_string(),
+        ArgSlot::Arg(index) => format!("arg {index}"),
+        // `ArgSlot` is `#[non_exhaustive]`: a future operand kind gets a name
+        // before it gets a number.
+        _ => "unknown operand".to_string(),
     }
 }
 
@@ -28,7 +31,7 @@ pub(crate) fn slot_label(slot: usize) -> String {
 /// receiver is stored as `usize::MAX`, so formatting the raw number put
 /// "flows to `Open` (argument 18446744073709551615)" into a report.
 #[must_use]
-pub(crate) fn flow_summary(src: &str, sink: &str, slot: usize) -> String {
+pub(crate) fn flow_summary(src: &str, sink: &str, slot: ArgSlot) -> String {
     format!("`{src}` flows to `{sink}` ({}).", slot_label(slot))
 }
 
@@ -67,7 +70,7 @@ pub struct ExplainRecord {
     pub file: String,
     pub line: u32,
     pub sink: String,
-    pub arg_slot: usize,
+    pub arg_slot: ArgSlot,
     /// Short verdict label: `"no-source"`, `"sanitized"`, `"unknown"`, or
     /// `"safe-channel"` (vulnerable flow into a non-dangerous slot).
     pub verdict: String,
@@ -99,7 +102,7 @@ impl ExplainRecord {
             "line": self.line,
             "function": self.function,
             "sink": self.sink,
-            "arg_slot": self.arg_slot,
+            "arg_slot": self.arg_slot.index(),
             "arg": slot_label(self.arg_slot),
             "verdict": self.verdict,
             "cut_reasons": self.cut_reasons,
@@ -264,7 +267,7 @@ mod explain_tests {
             finding: SinkFinding::builder()
                 .function("handler")
                 .sink("exec")
-                .arg_slot(0)
+                .arg_slot(ArgSlot::Arg(0))
                 .alert(alert)
                 .verdict(verdict)
                 .finding_class(FindingClass::Injection)
@@ -288,23 +291,30 @@ mod explain_tests {
             flow_summary(
                 "body",
                 "setAttribute",
-                frensense_engine::graph::svfg::RECEIVER_ARG_INDEX
+                ArgSlot::Receiver
             ),
             "`body` flows to `setAttribute` (receiver)."
         );
         assert_eq!(
-            flow_summary("p", "execute", 1),
+            flow_summary("p", "execute", ArgSlot::Arg(1)),
             "`p` flows to `execute` (arg 1)."
         );
     }
 
     #[test]
+    fn the_json_slot_is_null_for_a_receiver() {
+        let mut finding = loc(BackwardVerdict::Vulnerable, None, Vec::new());
+        finding.finding.arg_slot = ArgSlot::Receiver;
+        let record = explain_silent(&finding).expect("a finding is explained");
+        let json = record.to_json();
+        assert!(json["arg_slot"].is_null(), "a receiver has no slot number");
+        assert_eq!(json["arg"], "receiver");
+    }
+
+    #[test]
     fn the_receiver_slot_reads_as_receiver() {
-        assert_eq!(slot_label(0), "arg 0");
-        assert_eq!(
-            slot_label(frensense_engine::graph::svfg::RECEIVER_ARG_INDEX),
-            "receiver"
-        );
+        assert_eq!(slot_label(ArgSlot::Arg(0)), "arg 0");
+        assert_eq!(slot_label(ArgSlot::Receiver), "receiver");
         // The JSON carries both the raw slot and the label.
         let record = explain_silent(&loc(BackwardVerdict::Clean, None, vec!["value-const"]))
             .expect("a silent finding is explained");

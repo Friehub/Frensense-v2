@@ -3,8 +3,10 @@
 // Use in proprietary products without GPL obligations needs a separate license: https://friehub.cloud/licensing
 
 use crate::Advisory;
+use crate::explain::slot_label;
 use crate::policy::Coverage;
 use frensense_engine::analysis::taint::path::{PathStep, TaintPath};
+use frensense_engine::graph::svfg::ArgSlot;
 use std::collections::HashMap;
 use std::fmt::Write;
 use std::path::Path;
@@ -428,14 +430,8 @@ pub fn describe_step(step: &PathStep, span: Option<&(String, (usize, usize))>) -
             callee,
             slot,
         } => {
-            // The SVFG marks a call's receiver operand (`x.f(..)`), not a
-            // positional argument, with the sentinel arg index.
             let function = short_fn(function);
-            if *slot == frensense_engine::graph::svfg::RECEIVER_ARG_INDEX {
-                format!("`{function}`: passes receiver to `{callee}`")
-            } else {
-                format!("`{function}`: passes value to `{callee}` (arg {slot})")
-            }
+            format!("`{function}`: passes value to `{callee}` ({})", slot_label(*slot))
         }
         PathStep::FormalParam { function, param } => {
             format!("`{}`: enters as parameter `{param}`", short_fn(function))
@@ -634,6 +630,7 @@ fn line_col_for(file: &str, byte_offset: usize) -> Option<(usize, usize)> {
 #[cfg(test)]
 mod taint_render_tests {
     use frensense_engine::analysis::taint::path::{PathStep, TaintPath};
+use frensense_engine::graph::svfg::ArgSlot;
 
     use super::{describe_step, render_taint_path};
 
@@ -772,7 +769,7 @@ mod taint_render_tests {
             PathStep::CallArgument {
                 function: "f".into(),
                 callee: "g".into(),
-                slot: 2,
+                slot: ArgSlot::Arg(2),
             },
             PathStep::FormalParam {
                 function: "f".into(),
@@ -795,6 +792,7 @@ mod taint_render_tests {
 mod sarif_line_mapping_tests {
     use super::{Reporter, code_frame, frame_from_source};
     use crate::Advisory;
+use crate::explain::slot_label;
     use std::path::Path;
 
     #[test]

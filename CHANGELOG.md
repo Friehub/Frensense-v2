@@ -21,6 +21,15 @@ harness and keeps no changelog.
 
 ## [0.9.5]
 
+### Changed
+
+- **A finding says which call operand it came from, without a magic number.**
+  `--explain-json` wrote `arg_slot: 18446744073709551615` for a method's
+  receiver, a value that is not an argument position and does not exist on a
+  32-bit host (#282). The field is now `null` for a receiver and the argument
+  position otherwise, and `--explain` prints `(receiver)` next to it.
+  `frensense-engine` 0.17.0 carries the type change (`ArgSlot`).
+
 ### Added
 
 - **A finished scan says what it could not conclude.** The text report now

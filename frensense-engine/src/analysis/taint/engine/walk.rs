@@ -273,6 +273,7 @@ mod sanitizer_cut;
 mod sink;
 mod sink_gate;
 mod store_base;
+mod triplets;
 
 /// Every variable a file's merged module IR declares for `name`.
 ///

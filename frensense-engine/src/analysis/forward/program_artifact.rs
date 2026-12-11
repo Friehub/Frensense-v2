@@ -17,7 +17,7 @@ use crate::graph::program::{
 use crate::graph::svfg::artifact::{
     IR_FINGERPRINT, SvfgArtifactError, encode_key, encode_kind, node_span,
 };
-use crate::graph::svfg::{RECEIVER_ARG_INDEX, SvfgNode};
+use crate::graph::svfg::{ArgSlot, SvfgNode};
 
 impl<'a> ProgramSvfg<'a> {
     /// Export the whole-program graph as a canonical [`ProgramArtifact`].
@@ -165,7 +165,7 @@ impl<'a> ProgramSvfg<'a> {
         // Receiver passing also targets a formal parameter, so this test comes
         // before the `ParamIn` test.
         if let Some(NodeKind::ActualArg { arg_index, .. }) = from_kind
-            && *arg_index == RECEIVER_ARG_INDEX
+            && *arg_index == ArgSlot::Receiver
         {
             return ProgramEdgeClass::Receiver;
         }

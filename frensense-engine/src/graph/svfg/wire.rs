@@ -11,7 +11,7 @@
 //! [`NodeKey`] order using fixed-width integers, and directed edges are emitted
 //! once per `(from, to)` pair sorted by canonical node index.
 
-use super::{EdgeClass, NodeKey, NodeKind, Svfg, SvfgNode};
+use super::{ArgSlot, EdgeClass, NodeKey, NodeKind, Svfg, SvfgNode};
 use crate::ir::function::{BlockId, VarId};
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -92,7 +92,7 @@ impl From<&NodeKind> for WireNodeKind {
                 arg_index,
             } => Self::ActualArg {
                 call_site: (*call_site).into(),
-                arg_index: encode_usize(*arg_index),
+                arg_index: arg_index.wire_u64(),
             },
             NodeKind::ActualRet { call_site } => Self::ActualRet {
                 call_site: (*call_site).into(),
@@ -114,7 +114,8 @@ impl WireNodeKind {
                 arg_index,
             } => NodeKind::ActualArg {
                 call_site: call_site.try_into_node_key()?,
-                arg_index: decode_usize(arg_index)?,
+                arg_index: ArgSlot::from_wire_u64(arg_index)
+                    .ok_or_else(|| E::custom("arg slot does not fit u32"))?,
             },
             Self::ActualRet { call_site } => NodeKind::ActualRet {
                 call_site: call_site.try_into_node_key()?,

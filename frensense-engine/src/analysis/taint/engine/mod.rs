@@ -48,13 +48,15 @@ use crate::analysis::forward::{ProgramSvfg, SinkAlert, member_access_path, sourc
 use crate::analysis::taint::config::TaintConfig;
 use crate::analysis::taint::facts::FactTable;
 use crate::analysis::taint::path::TaintPath;
-use crate::graph::svfg::NodeKey;
+use crate::graph::svfg::{ArgSlot, NodeKey};
 use crate::ir::function::*;
 
 mod context;
 mod stats;
 
+pub use builder::SinkFindingBuilder;
 pub use stats::BackwardStats;
+mod builder;
 mod guard;
 mod walk;
 
@@ -140,12 +142,14 @@ pub struct SinkFinding {
     pub function: String,
     /// Name of the sink call.
     pub sink: String,
-    /// Zero-based position of the tainted argument as written in the call, not counting the receiver. `usize::MAX` ([`crate::graph::svfg::RECEIVER_ARG_INDEX`]) marks the receiver of a method call.
+    /// Which operand of the call carries the taint: a zero-based positional
+    /// argument, or the method call's receiver.
     ///
     /// ```
     /// use frensense_engine::analysis::forward::ProgramSvfg;
     /// use frensense_engine::analysis::taint::config::TaintConfig;
     /// use frensense_engine::analysis::taint::engine::{BackwardTaintEngine, BackwardVerdict};
+    /// use frensense_engine::graph::svfg::ArgSlot;
     /// use frensense_engine::harness::lower_source;
     /// use frensense_engine::ir::function::FunctionIR;
     ///
@@ -170,8 +174,8 @@ pub struct SinkFinding {
     /// let mut engine = BackwardTaintEngine::new(&prog, &cfg);
     /// engine.run();
     ///
-    /// let slots_of = |v: BackwardVerdict| -> Vec<usize> {
-    ///     let mut s: Vec<usize> = engine
+    /// let slots_of = |v: BackwardVerdict| -> Vec<ArgSlot> {
+    ///     let mut s: Vec<ArgSlot> = engine
     ///         .findings
     ///         .iter()
     ///         .filter(|f| f.verdict == v)
@@ -181,10 +185,13 @@ pub struct SinkFinding {
     ///     s
     /// };
     /// // `db.execute(q)`: `q` is argument 0, the receiver `db` is clean.
-    /// // `q.execute(..)`: the tainted value is the receiver, slot `usize::MAX`.
-    /// assert_eq!(slots_of(BackwardVerdict::Vulnerable), vec![0, usize::MAX]);
+    /// // `q.execute(..)`: the tainted value is the receiver.
+    /// assert_eq!(
+    ///     slots_of(BackwardVerdict::Vulnerable),
+    ///     vec![ArgSlot::Receiver, ArgSlot::Arg(0)]
+    /// );
     /// ```
-    pub arg_slot: usize,
+    pub arg_slot: ArgSlot,
     /// Structured sink alert (present exactly when the slot is dangerous);
     /// `None` when the slot is a safe channel.
     pub alert: Option<SinkAlert>,
@@ -259,122 +266,7 @@ impl SinkFinding {
     /// each field starts at a neutral value and is set with a chained method.
     /// Adding a field later is a minor release (it gains a builder method).
     pub fn builder() -> SinkFindingBuilder {
-        SinkFindingBuilder {
-            function: String::new(),
-            sink: String::new(),
-            arg_slot: 0,
-            alert: None,
-            verdict: BackwardVerdict::Clean,
-            finding_class: FindingClass::default(),
-            role: crate::analysis::taint::role::SinkRole::Execution,
-            label: None,
-            source_desc: None,
-            sink_span: None,
-            path: TaintPath::default(),
-            cut_reasons: Vec::new(),
-            cut_sites: Vec::new(),
-            suppressions: Vec::new(),
-        }
-    }
-}
-
-/// Builder for [`SinkFinding`] (which is `#[non_exhaustive]`).
-///
-/// All fields start at neutral defaults; set only what you care about, then
-/// call [`SinkFindingBuilder::build`].
-#[derive(Debug, Clone)]
-#[must_use]
-pub struct SinkFindingBuilder {
-    function: String,
-    sink: String,
-    arg_slot: usize,
-    alert: Option<SinkAlert>,
-    verdict: BackwardVerdict,
-    finding_class: FindingClass,
-    role: crate::analysis::taint::role::SinkRole,
-    label: Option<String>,
-    source_desc: Option<String>,
-    sink_span: Option<(usize, usize)>,
-    path: TaintPath,
-    cut_reasons: Vec<&'static str>,
-    cut_sites: Vec<CutSite>,
-    suppressions: Vec<SanitizerSuppression>,
-}
-
-impl SinkFindingBuilder {
-    /// Set the enclosing function name.
-    pub fn function(mut self, v: impl Into<String>) -> Self {
-        self.function = v.into();
-        self
-    }
-    /// Set the sink call name.
-    pub fn sink(mut self, v: impl Into<String>) -> Self {
-        self.sink = v.into();
-        self
-    }
-    /// Set the tainted argument slot: a zero-based position excluding the receiver, or `usize::MAX` for the receiver.
-    pub fn arg_slot(mut self, v: usize) -> Self {
-        self.arg_slot = v;
-        self
-    }
-    /// Set the structured sink alert.
-    pub fn alert(mut self, v: Option<SinkAlert>) -> Self {
-        self.alert = v;
-        self
-    }
-    /// Set the backward-walk verdict.
-    pub fn verdict(mut self, v: BackwardVerdict) -> Self {
-        self.verdict = v;
-        self
-    }
-    /// Set the shape classification.
-    pub fn finding_class(mut self, v: FindingClass) -> Self {
-        self.finding_class = v;
-        self
-    }
-    /// Set what the sink does with its input.
-    pub fn role(mut self, v: crate::analysis::taint::role::SinkRole) -> Self {
-        self.role = v;
-        self
-    }
-    /// Set the identity-reporting label slug.
-    pub fn label(mut self, v: Option<String>) -> Self {
-        self.label = v;
-        self
-    }
-    /// Set the human description of the taint origin.
-    pub fn source_desc(mut self, v: Option<String>) -> Self {
-        self.source_desc = v;
-        self
-    }
-    /// Set the reconstructed source-to-sink chain.
-    pub fn path(mut self, v: TaintPath) -> Self {
-        self.path = v;
-        self
-    }
-    /// Set the distinct reasons the backward walk was cut short.
-    pub fn cut_reasons(mut self, v: Vec<&'static str>) -> Self {
-        self.cut_reasons = v;
-        self
-    }
-    /// Finish, returning the [`SinkFinding`].
-    pub fn build(self) -> SinkFinding {
-        SinkFinding {
-            function: self.function,
-            sink: self.sink,
-            arg_slot: self.arg_slot,
-            alert: self.alert,
-            verdict: self.verdict,
-            finding_class: self.finding_class,
-            role: self.role,
-            label: self.label,
-            source_desc: self.source_desc,
-            sink_span: self.sink_span,
-            path: self.path,
-            cut_reasons: self.cut_reasons,
-            cut_sites: self.cut_sites,
-            suppressions: self.suppressions,
-        }
+        SinkFindingBuilder::neutral()
     }
 }
 

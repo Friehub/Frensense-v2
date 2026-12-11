@@ -10,7 +10,7 @@
 //! order, and an explicit header (`SVFG_MAGIC`, `SVFG_SCHEMA_VERSION`,
 //! `IR_FINGERPRINT`) so incompatible builds fail with a named error.
 
-use super::{EdgeClass, NodeKey, NodeKind, Svfg, SvfgNode};
+use super::{ArgSlot, EdgeClass, NodeKey, NodeKind, Svfg, SvfgNode};
 use crate::ir::function::{BlockId, FunctionIR, VarId};
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::fmt::{self, Write as _};
@@ -296,7 +296,7 @@ pub(crate) fn encode_kind(kind: &NodeKind) -> Result<SvfgArtifactNodeKind, SvfgA
             arg_index,
         } => SvfgArtifactNodeKind::ActualArg {
             call_site: encode_key(*call_site)?,
-            arg_index: encode_u32_id(*arg_index, "arg_index")?,
+            arg_index: arg_index.wire_u32(),
         },
         NodeKind::ActualRet { call_site } => SvfgArtifactNodeKind::ActualRet {
             call_site: encode_key(*call_site)?,
@@ -316,7 +316,7 @@ fn decode_kind(kind: &SvfgArtifactNodeKind) -> NodeKind {
             arg_index,
         } => NodeKind::ActualArg {
             call_site: decode_key(*call_site),
-            arg_index: decode_u32_id(*arg_index),
+            arg_index: ArgSlot::from_wire_u32(*arg_index),
         },
         SvfgArtifactNodeKind::ActualRet { call_site } => NodeKind::ActualRet {
             call_site: decode_key(*call_site),

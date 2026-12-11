@@ -375,14 +375,17 @@ impl<'a> ProgramSvfg<'a> {
                                     .and_then(|m| m.source_name.as_deref())
                                     .is_some_and(|name| facts.is_receiver_param(name))
                             });
-                        let callee_slot = if slot == usize::MAX {
-                            if callee_has_recv { Some(0) } else { None }
-                        } else {
-                            Some(slot + if callee_has_recv { 1 } else { 0 })
+                        let callee_slot = match slot {
+                            crate::graph::svfg::ArgSlot::Receiver => {
+                                callee_has_recv.then_some(0)
+                            }
+                            crate::graph::svfg::ArgSlot::Arg(index) => {
+                                Some(index + u32::from(callee_has_recv))
+                            }
                         };
                         if let Some(cs) = callee_slot
                             && let Some(sum) = &self.functions[gi].summary
-                            && sum.taints_return(cs)
+                            && sum.taints_return(cs as usize)
                             && let Some(ret) = binding.ret_node
                             && visited.insert(ret)
                         {

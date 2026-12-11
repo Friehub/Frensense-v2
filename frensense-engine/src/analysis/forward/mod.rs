@@ -103,7 +103,7 @@ pub struct FunctionEntry<'a> {
     /// blocks sorted by id, instructions by index).
     pub bindings: Vec<CallBinding>,
     /// Arg use-node key → `(binding index, formal slot)`.
-    pub arg_slots: FxHashMap<NodeKey, (usize, usize)>,
+    pub arg_slots: FxHashMap<NodeKey, (usize, crate::graph::svfg::ArgSlot)>,
     /// Filled bottom-up while the program-level value-flow structure is built.
     pub summary: Option<TaintSummary>,
 }
