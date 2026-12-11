@@ -1,6 +1,6 @@
-import { h } from 'vue'
 import DefaultTheme from 'vitepress/theme'
-import AnnouncementBanner from './AnnouncementBanner.vue'
+import Layout from './Layout.vue'
+import { onRouteChanged } from './translate'
 import BlogIndex from './BlogIndex.vue'
 import DownloadStrip from './DownloadStrip.vue'
 import BenchmarkScorecard from './BenchmarkScorecard.vue'
@@ -9,9 +9,10 @@ import './custom.css'
 
 export default {
   extends: DefaultTheme,
-  // Layout.vue (language picker) is not wired in; the banner mounts through the
-  // default theme's layout-top slot without touching it.
-  Layout: () => h(DefaultTheme.Layout, null, { 'layout-top': () => h(AnnouncementBanner) }),
+  // Layout.vue carries the announcement banner (`layout-top`) and the language
+  // picker (`nav-bar-content-after`, `nav-screen-content-after`). The picker
+  // renders nothing unless `FRENSENSE_TRANSLATE_HOST` was set at build time.
+  Layout,
   enhanceApp({ app, router }) {
     app.component('BlogIndex', BlogIndex)
     app.component('DownloadStrip', DownloadStrip)
@@ -31,6 +32,9 @@ export default {
       if (router) {
         router.onAfterRouteChanged = () => {
           ensureMainLandmark()
+          // VitePress replaces the page subtree on navigation, and the
+          // translator's MutationObserver does not always see that swap.
+          onRouteChanged()
         }
       }
     }

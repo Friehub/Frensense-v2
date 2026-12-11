@@ -346,6 +346,11 @@ export default withMermaid(defineConfig({
   // llmstxt.org v2: emits llms.txt, llms-full.txt, and per-page .md versions
   // so coding agents and chat assistants can consume the docs without HTML noise
   vite: {
+    // `translate.ts` reads this at build time; an empty value disables the
+    // language picker so the site never offers a translator nobody deployed.
+    define: {
+      __TRANSLATE_HOST__: JSON.stringify(process.env.FRENSENSE_TRANSLATE_HOST ?? ''),
+    },
     // `vitepress-plugin-mermaid` prebundles mermaid's ESM chunks but leaves
     // `fastdom` (a CommonJS package with only a `main` field) out, so dev
     // served `node_modules/fastdom/fastdom.js` raw and the chunk's
