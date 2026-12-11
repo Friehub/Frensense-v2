@@ -51,6 +51,14 @@ what this crate does.
 
 ### Added
 
+- **A graph key says what it is (`KeyRole`).** `NodeKey::role` returns
+  `Var`, `CallSite`, `TerminatorUse` or `Param { slot }`, so a reader no longer
+  compares `VarId(usize::MAX)` or `usize::MAX - 1` to find out which node it
+  holds. The reserved indices live once in `graph::svfg::key_role`, the builder
+  uses `NodeKey::call_site`, `NodeKey::terminator_use` and `NodeKey::param`
+  instead of arithmetic, and the artifact's sentinel band is sized from the
+  same constants with a compile-time check. The `svfg/v1` bytes do not move:
+  the pinned-bytes test still passes.
 - **Content-addressed lowering cache (`GraphStore`, #262).** A scan that
   repeats over the same tree can skip lowering a file whose content, path and
   engine identity did not change. `ProgramBuilder::with_graph_store` attaches

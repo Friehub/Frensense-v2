@@ -30,7 +30,14 @@ pub const MIN_SUPPORTED_SVFG_VERSION: u16 = 1;
 /// until this constant is updated and `SVFG_SCHEMA_VERSION` is reviewed.
 pub const IR_FINGERPRINT: u64 = 0x7b63_84dc_d567_cff3;
 
+/// Width of the wire band that holds the reserved keys. Room for
+/// [`super::key_role::PARAM_SLOTS`] parameter slots plus the two keys above them.
 const SENTINEL_BAND: usize = 1024;
+
+const _: () = assert!(
+    super::key_role::PARAM_SLOTS + 2 <= SENTINEL_BAND,
+    "the parameter band must fit inside SENTINEL_BAND"
+);
 const U32_NORMAL_LIMIT: usize = (u32::MAX as usize) - SENTINEL_BAND;
 
 /// Canonical description hashed by [`ir_fingerprint`].
@@ -258,6 +265,8 @@ fn encode_u32_id(val: usize, field: &'static str) -> Result<u32, SvfgArtifactErr
     Err(SvfgArtifactError::IdOverflow { field })
 }
 
+/// `encode_u32_id` maps the reserved keys of [`super::KeyRole`] onto values in
+/// this band, so a key near `usize::MAX` keeps its identity on the wire.
 fn decode_u32_id(val: u32) -> usize {
     if val >= u32::MAX - (SENTINEL_BAND as u32) {
         let offset = (u32::MAX - val) as usize;
@@ -277,7 +286,7 @@ pub(crate) fn encode_key(key: NodeKey) -> Result<SvfgArtifactKey, SvfgArtifactEr
     })
 }
 
-fn decode_key(key: SvfgArtifactKey) -> NodeKey {
+pub(crate) fn decode_key(key: SvfgArtifactKey) -> NodeKey {
     NodeKey {
         block: BlockId(decode_u32_id(key.block)),
         instr_idx: key.instr.map(decode_u32_id),

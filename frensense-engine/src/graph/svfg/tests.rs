@@ -231,6 +231,37 @@ fn wire_deserialization_rejects_out_of_range_edges() {
     );
 }
 
+#[test]
+fn every_reserved_key_round_trips_through_the_artifact() {
+    use super::artifact::{decode_key, encode_key};
+    let block = BlockId(0);
+    let var = VarId(1);
+    let keys = [
+        NodeKey::instr(block, 3, var),
+        NodeKey::call_site(block, 3),
+        NodeKey::terminator_use(block, var),
+        NodeKey::param(block, 0, var),
+        NodeKey::param(block, 512, var),
+    ];
+    for key in keys {
+        let encoded = encode_key(key).expect("a reserved key fits the u32 band");
+        assert_eq!(decode_key(encoded), key, "role: {:?}", key.role());
+    }
+    assert_eq!(
+        NodeKey::instr(block, 3, var).role(),
+        super::KeyRole::Var
+    );
+    assert_eq!(NodeKey::call_site(block, 3).role(), super::KeyRole::CallSite);
+    assert_eq!(
+        NodeKey::terminator_use(block, var).role(),
+        super::KeyRole::TerminatorUse
+    );
+    assert_eq!(
+        NodeKey::param(block, 7, var).role(),
+        super::KeyRole::Param { slot: 7 }
+    );
+}
+
 #[cfg(feature = "serialize")]
 #[test]
 fn a_receiver_is_u32_max_in_every_serialized_form() {

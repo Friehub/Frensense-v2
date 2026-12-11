@@ -340,7 +340,7 @@ impl<'a> Walker<'a> {
         let fe = &prog.functions[callee_fi];
         let ir = fe.ir;
         let param_var = *ir.parameters.get(param_idx)?;
-        let start = NodeKey::instr(ir.entry_block, usize::MAX - 2 - param_idx, param_var);
+        let start = NodeKey::param(ir.entry_block, param_idx, param_var);
         let svfg = &fe.svfg;
         svfg.node(&start)?;
         let mut seen: FxHashSet<NodeKey> = FxHashSet::default();

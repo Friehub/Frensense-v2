@@ -12,7 +12,7 @@ use super::*;
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
 pub struct CallBinding {
-    /// Sentinel key identifying the call instruction (var = `VarId(usize::MAX)`).
+    /// The call instruction's own node ([`NodeKey::role`] is `KeyRole::CallSite`).
     pub call_site: NodeKey,
     /// Indices of resolved callees in [`ProgramSvfg::functions`], sorted and
     /// deduped. Empty when every target is external/unresolved, dynamic
@@ -85,7 +85,7 @@ impl<'a> ProgramSvfg<'a> {
                         _ => continue,
                     };
 
-                    let call_site = NodeKey::instr(block, idx, VarId(usize::MAX));
+                    let call_site = NodeKey::call_site(block, idx);
                     let mut bargs: Vec<(NodeKey, usize)> = Vec::new();
                     let recv_node = if let Some(Operand::Var(r)) = receiver {
                         Some(NodeKey::instr(block, idx, *r))

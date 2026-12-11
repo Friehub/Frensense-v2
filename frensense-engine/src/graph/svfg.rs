@@ -67,6 +67,7 @@ pub mod artifact;
 pub(crate) mod artifact_codec;
 mod arg_slot;
 mod edges;
+mod key_role;
 mod keyed;
 mod positional;
 mod traversal;
@@ -77,6 +78,7 @@ mod uses;
 mod wire;
 
 pub use arg_slot::ArgSlot;
+pub use key_role::KeyRole;
 pub(crate) use keyed::is_keyed_library_read;
 use keyed::keyed_load_field;
 use positional::mutates_receiver_object;
@@ -389,20 +391,18 @@ impl<'a> SvfgBuilder<'a> {
     }
 
     /// Pass 0: register formal parameters and the initial memory state as def
-    /// nodes. Neither is "inside" an instruction, so each gets a synthetic
-    /// key: real instructions occupy `[0, n)` and terminators use `MAX-1`, so
-    /// parameters live at `MAX - 2 - i` (one distinct slot per parameter).
+    /// nodes. Neither is "inside" an instruction, so each gets a reserved key
+    /// (see [`KeyRole`]); one distinct slot per parameter.
     fn register_formals(&mut self) {
         let entry = self.ir.entry_block;
-        let param_slot_base = usize::MAX - 2;
-        for (idx, &param_var) in self.ir.parameters.iter().enumerate() {
-            let key = NodeKey::instr(entry, param_slot_base - idx, param_var);
+        for (slot, &param_var) in self.ir.parameters.iter().enumerate() {
+            let key = NodeKey::param(entry, slot, param_var);
             self.graph.ensure_node(key, NodeKind::FormalParam);
             self.def_site.insert(param_var, key);
         }
         // The initial memory state is also a "parameter" of sorts.
         let mem = self.ir.initial_memory_state;
-        let key = NodeKey::instr(entry, param_slot_base, mem);
+        let key = NodeKey::param(entry, 0, mem);
         self.graph.ensure_node(key, NodeKind::FormalParam);
         self.def_site.insert(mem, key);
     }
@@ -594,10 +594,9 @@ impl<'a> SvfgBuilder<'a> {
 
             // --- Terminator uses (Return / Throw / Branch) ---
             for use_var in uses::terminator_uses(&block.terminator) {
-                // Terminators don't define variables. We reserve `usize::MAX - 1`
-                // as the terminator's instr_idx (parameters live at MAX-2-i and
-                // below, so there is no collision).
-                let use_key = NodeKey::instr(block_id, usize::MAX - 1, use_var);
+                // Terminators don't define variables, so their use node takes
+                // the reserved terminator key.
+                let use_key = NodeKey::terminator_use(block_id, use_var);
                 let kind = if matches!(&block.terminator, Terminator::Return { .. }) {
                     NodeKind::FormalRet
                 } else {
@@ -869,7 +868,7 @@ impl<'a> SvfgBuilder<'a> {
     /// existing node's kind in place (the node is the same value-flow point
     /// either way; the kind is just metadata for later interprocedural linking).
     fn register_call_stubs(&mut self, block: BlockId, idx: usize, instr: &Instruction) {
-        let call_site_key = NodeKey::instr(block, idx, VarId(usize::MAX));
+        let call_site_key = NodeKey::call_site(block, idx);
 
         let (args, receiver, dest): (&Vec<Operand>, Option<&Operand>, Option<VarId>) = match instr {
             Instruction::CallStatic { dest, args, .. } => (args, None, *dest),

@@ -869,6 +869,12 @@ pub frensense_engine::graph::svfg::EdgeClass::Receiver
 pub frensense_engine::graph::svfg::EdgeClass::Suppressed
 impl core::convert::From<frensense_engine::graph::svfg::EdgeClass> for frensense_engine::graph::program::ProgramEdgeClass
 pub fn frensense_engine::graph::program::ProgramEdgeClass::from(frensense_engine::graph::svfg::EdgeClass) -> Self
+#[non_exhaustive] pub enum frensense_engine::graph::svfg::KeyRole
+pub frensense_engine::graph::svfg::KeyRole::CallSite
+pub frensense_engine::graph::svfg::KeyRole::Param
+pub frensense_engine::graph::svfg::KeyRole::Param::slot: usize
+pub frensense_engine::graph::svfg::KeyRole::TerminatorUse
+pub frensense_engine::graph::svfg::KeyRole::Var
 #[non_exhaustive] pub enum frensense_engine::graph::svfg::NodeKind
 pub frensense_engine::graph::svfg::NodeKind::ActualArg
 pub frensense_engine::graph::svfg::NodeKind::ActualArg::arg_index: frensense_engine::graph::svfg::ArgSlot
@@ -886,6 +892,8 @@ pub frensense_engine::graph::svfg::NodeKey::instr_idx: core::option::Option<usiz
 pub frensense_engine::graph::svfg::NodeKey::var: frensense_engine::ir::function::VarId
 impl frensense_engine::graph::svfg::NodeKey
 pub fn frensense_engine::graph::svfg::NodeKey::instruction<'a>(&self, &'a frensense_engine::ir::function::FunctionIR) -> core::option::Option<&'a frensense_engine::ir::function::Instruction>
+impl frensense_engine::graph::svfg::NodeKey
+pub fn frensense_engine::graph::svfg::NodeKey::role(&self) -> frensense_engine::graph::svfg::KeyRole
 pub struct frensense_engine::graph::svfg::Svfg
 impl frensense_engine::graph::svfg::Svfg
 pub fn frensense_engine::graph::svfg::Svfg::edge_class(&self, &frensense_engine::graph::svfg::NodeKey, &frensense_engine::graph::svfg::NodeKey) -> core::option::Option<frensense_engine::graph::svfg::EdgeClass>
