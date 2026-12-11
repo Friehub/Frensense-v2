@@ -77,7 +77,9 @@ pub(super) fn classify_python(kind: &str) -> NodeRole {
         // execute, so an unreachable tainted arm tainted the join.
         "if_statement" => NodeRole::Branch,
         "for_statement" | "while_statement" => NodeRole::Loop,
-        "return_statement" => NodeRole::Return,
+        // `yield p` hands `p` to the caller's loop, exactly like a return for
+        // value flow: the generator's caller binds the loop variable to it.
+        "return_statement" | "yield" => NodeRole::Return,
         "try_statement" => NodeRole::Try,
         // Python uses `except_clause`, NOT `catch_clause`
         "except_clause" | "except_group_clause" => NodeRole::Catch,

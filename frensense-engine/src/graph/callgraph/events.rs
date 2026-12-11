@@ -108,16 +108,5 @@ impl<'a> CallGraphBuilder<'a> {
         }
     }
 
-    /// The variable at the end of `v`'s copy chain.
-    fn alias_root(&self, f: &FnFacts, v: VarId) -> VarId {
-        let mut cur = v;
-        for _ in 0..32 {
-            match f.aliases.get(&cur) {
-                Some(&next) if next != cur => cur = next,
-                _ => break,
-            }
-        }
-        cur
-    }
 
 }

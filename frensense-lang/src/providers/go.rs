@@ -96,7 +96,14 @@ fn classify_go(kind: &str) -> NodeRole {
         // Go has no try/catch - but defer/recover pattern exists
         "defer_statement" => NodeRole::Await, // closest analogue
         "go_statement" => NodeRole::Await,    // goroutine launch
-        "send_statement" => NodeRole::Other,
+        // `ch <- v` writes v into the channel; a receive reads the channel
+        // back, so modelling the send as a write to the channel variable keeps
+        // the value flowing. Dropped before, the send vanished from the IR and
+        // a channel-fed sink read clean.
+        "send_statement" => NodeRole::Assignment {
+            lhs_field: "channel".into(),
+            rhs_field: "value".into(),
+        },
 
         // ── Structural ───────────────────────────────────────────────────
         "block" => NodeRole::Block,

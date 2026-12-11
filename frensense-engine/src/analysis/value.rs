@@ -521,11 +521,16 @@ pub struct ValueInfo {
     /// narrower-than-true values, so consumers that prune or promote based
     /// on these values must treat the whole result as `Top`.
     pub converged: bool,
+    /// Variables whose address escapes (`&x`). A pointer holder can write
+    /// through it, so a literal the function assigned stays no proof that the
+    /// value is attacker-independent.
+    pub address_taken: FxHashSet<VarId>,
 }
 
 /// Analyse one function.
 pub fn analyze(ir: &FunctionIR) -> ValueInfo {
     let (in_states, converged) = fixpoint(ir);
+    let address_taken = super::value_addr::address_taken(ir);
 
     let mut values: FxHashMap<VarId, Value> = FxHashMap::default();
     for (bid, mut state) in in_states.clone() {
@@ -554,54 +559,6 @@ pub fn analyze(ir: &FunctionIR) -> ValueInfo {
         blocks: ir.blocks.len(),
         block_entry_states: in_states,
         converged,
-    }
-}
-
-impl ValueInfo {
-    /// The constant value of `var`, if provably constant.
-    pub fn const_int(&self, var: VarId) -> Option<i64> {
-        match self.values.get(&var)? {
-            Value::IntConst(n) => Some(*n),
-            Value::Range(lo, hi) if lo == hi => Some(*lo),
-            _ => None,
-        }
-    }
-
-    /// The string constant of `var`, if provably constant.
-    pub fn const_str(&self, var: VarId) -> Option<&str> {
-        match self.values.get(&var)? {
-            Value::StrConst(s) => Some(s.as_str()),
-            _ => None,
-        }
-    }
-
-    /// The boolean constant of `var`, if provably constant.
-    pub fn const_bool(&self, var: VarId) -> Option<bool> {
-        match self.values.get(&var)? {
-            Value::BoolConst(b) => Some(*b),
-            _ => None,
-        }
-    }
-
-    /// The interval of `var`, if an integer with a known range.
-    pub(crate) fn range(&self, var: VarId) -> Option<(i64, i64)> {
-        self.values.get(&var).and_then(Value::interval)
-    }
-
-    /// The constant integer value of `var` at the entry of `block`.
-    pub(crate) fn const_int_at(&self, block: BlockId, var: VarId) -> Option<i64> {
-        match self.block_entry_states.get(&block)?.get(&var)? {
-            Value::IntConst(n) => Some(*n),
-            Value::Range(lo, hi) if lo == hi => Some(*lo),
-            _ => None,
-        }
-    }
-
-    /// The interval of `var` at the entry of `block`.
-    pub(crate) fn range_at(&self, block: BlockId, var: VarId) -> Option<(i64, i64)> {
-        self.block_entry_states
-            .get(&block)?
-            .get(&var)
-            .and_then(Value::interval)
+        address_taken,
     }
 }

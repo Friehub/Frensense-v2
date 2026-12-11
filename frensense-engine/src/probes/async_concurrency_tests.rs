@@ -6,7 +6,6 @@
 use super::*;
 
 #[test]
-#[ignore = "Blind spot: Node.js EventEmitter emit/on dataflow"]
 fn probe_async_01_event_emitter() {
     let src = r#"
         export function test(req: any) {

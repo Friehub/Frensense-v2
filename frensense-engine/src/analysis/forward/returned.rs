@@ -111,6 +111,21 @@ pub(super) fn copies_of(ir: &FunctionIR, var: VarId) -> VarId {
     cur
 }
 
+/// `&v` inside `ir`: the variable whose address `v` holds.
+fn address_of(ir: &FunctionIR, var: VarId) -> Option<VarId> {
+    let var = copies_of(ir, var);
+    for block in ir.blocks.values() {
+        for instr in &block.instructions {
+            if let Instruction::AddressOf { dest, src } = instr
+                && copies_of(ir, *dest) == var
+            {
+                return Some(*src);
+            }
+        }
+    }
+    None
+}
+
 impl<'a> ProgramSvfg<'a> {
     /// The names of the function values this call site passes as arguments:
     /// the extracted `<fn@N>` bodies, the same string the call graph uses as a
@@ -225,6 +240,71 @@ impl<'a> ProgramSvfg<'a> {
                                 .entry((gi, src_key))
                                 .or_default()
                                 .push((fi, load_key));
+                        }
+                    }
+                }
+            }
+        }
+        for edges in self.cross_edges.values_mut() {
+            sort_dedup_edges(edges);
+        }
+    }
+
+    /// C out-parameters: `void get(char **out) { *out = t; }` called as
+    /// `get(&cmd); system(cmd);`.
+    ///
+    /// The callee writes the value through a parameter, not its return value,
+    /// so no argument carries it back and the caller's `cmd` read Clean. When
+    /// the caller passes an address, every store the callee makes through that
+    /// slot feeds the addressed variable.
+    pub(super) fn install_outparam_edges(&mut self) {
+        for fi in 0..self.functions.len() {
+            let Some(fe) = self.functions.get(fi) else {
+                continue;
+            };
+            let caller_ir = fe.ir;
+            let bindings = fe.bindings.clone();
+            for b in &bindings {
+                for &gi in &b.callees {
+                    if gi == fi {
+                        continue;
+                    }
+                    let Some(ge) = self.functions.get(gi) else {
+                        continue;
+                    };
+                    let callee_ir = ge.ir;
+                    let slot_offset = usize::from(b.receiver.is_some());
+                    for (arg_key, slot) in &b.args {
+                        let Some(&param_var) =
+                            callee_ir.parameters.get(slot + slot_offset)
+                        else {
+                            continue;
+                        };
+                        let Some(addressed) = address_of(caller_ir, arg_key.var) else {
+                            continue;
+                        };
+                        let param = copies_of(callee_ir, param_var);
+                        for block in callee_ir.blocks.values() {
+                            for (idx, instr) in block.instructions.iter().enumerate() {
+                                let (base, src) = match instr {
+                                    Instruction::StoreElement { base, src, .. }
+                                    | Instruction::StoreField { base, src, .. } => (base, src),
+                                    _ => continue,
+                                };
+                                let Operand::Var(src) = src else { continue };
+                                if copies_of(callee_ir, *base) != param {
+                                    continue;
+                                }
+                                let from = NodeKey::instr(block.id, idx, *src);
+                                for node in fe.svfg.nodes.values() {
+                                    if node.key.var == addressed {
+                                        self.cross_edges
+                                            .entry((gi, from))
+                                            .or_default()
+                                            .push((fi, node.key));
+                                    }
+                                }
+                            }
                         }
                     }
                 }

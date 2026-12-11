@@ -14,6 +14,8 @@
 pub mod forward;
 pub mod taint;
 pub mod value;
+mod value_addr;
+mod value_info;
 
 #[cfg(test)]
 mod value_tests;

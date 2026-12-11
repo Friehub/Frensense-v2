@@ -62,6 +62,27 @@ what this crate does.
   method, so the receiver-mutating method list never saw it: the new element got
   no heap store and the result carried no element source. Argument 0 is now the
   container for both.
+- **Six more language shapes carry their data to the sink.**
+  - Python `yield` is a return, so the yielded value reaches the caller's loop
+    variable and a sink in the loop body sees it.
+  - A Go channel send writes the channel, so a receive on it reads the sent
+    value.
+  - A C out-parameter: `f(&x)` now links `x` to the callee's writes through
+    the pointer, keyed on the `AddressOf` argument.
+  - Constant propagation no longer prunes a variable whose address escapes
+    (`ValueInfo::address_taken`), which the out-parameter edge needs.
+  - A struct field read keeps its guard facts across lowered temporaries of
+    the same member path, so an early-return guard still refines it.
+  - A numeric method name is an element call (`table[0](x)`) and resolves
+    through the slot's store source.
+  `probe_24_python_generator_yield`,
+  `probe_ml_02_go_channel_concurrency`, `probe_62_c_pointer_outparam`,
+  `probe_fin_02_c_function_pointer_strategy_vtable`,
+  `probe_fin_03_ring_buffer_zero_alloc_slots` and
+  `probe_ps_01_early_return_guard` pass and are un-ignored. The new passes live
+  in `graph/callgraph/element_calls.rs`, `graph/svfg/builtins.rs`,
+  `analysis/value_addr.rs`, `analysis/value_info.rs` and
+  `analysis/taint/engine/guard_paths.rs`, so no file grew past its size limit.
 
 ### Breaking
 

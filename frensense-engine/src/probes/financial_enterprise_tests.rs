@@ -46,7 +46,6 @@ fn probe_fin_01_rust_monadic_result_pipeline() {
 }
 
 #[test]
-#[ignore = "Blind spot: C struct function pointer strategy table callgraph resolution"]
 fn probe_fin_02_c_function_pointer_strategy_vtable() {
     let src = r#"
         #include <stdlib.h>
@@ -76,7 +75,6 @@ fn probe_fin_02_c_function_pointer_strategy_vtable() {
 }
 
 #[test]
-#[ignore = "Blind spot: Pre-allocated struct array slot mutation and strcpy outparam"]
 fn probe_fin_03_ring_buffer_zero_alloc_slots() {
     let src = r#"
         #include <stdlib.h>

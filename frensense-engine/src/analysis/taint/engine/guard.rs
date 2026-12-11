@@ -11,11 +11,11 @@ use super::*;
 /// One registered guard: the block it makes safe, the classes it was proven
 /// for (empty = a structural guard valid for every class) and, when a
 /// sanitizer fact registered it, that fact's call name.
-#[derive(Debug)]
-struct GuardEntry {
-    block: BlockId,
-    classes: Vec<String>,
-    call: Option<String>,
+#[derive(Clone, Debug)]
+pub(super) struct GuardEntry {
+    pub(super) block: BlockId,
+    pub(super) classes: Vec<String>,
+    pub(super) call: Option<String>,
 }
 
 impl GuardEntry {
@@ -175,7 +175,9 @@ impl GuardMap {
         let mut block_ids: Vec<BlockId> = ir.blocks.keys().copied().collect();
         block_ids.sort_by_key(|b| b.0);
         for &bid in &block_ids {
-            let blk = &ir.blocks[&bid];
+            let Some(blk) = ir.blocks.get(&bid) else {
+                continue;
+            };
             let (cond_var, true_block, false_block) = match &blk.terminator {
                 Terminator::Branch {
                     cond: Operand::Var(c),
@@ -336,9 +338,12 @@ impl GuardMap {
         }
         let _ = config;
 
+        super::guard_paths::copy_member_paths(ir, &mut guards);
+
         // Dominators: shared structural module (also serves policy guard
         // dominance and control-dependence queries in checks).
         let dominators = crate::ir::control::dominators(ir);
+
 
         Self { guards, dominators }
     }

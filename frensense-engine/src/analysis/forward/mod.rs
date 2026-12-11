@@ -265,6 +265,7 @@ impl<'a> ProgramSvfg<'a> {
         }
         prog.install_cross_edges(facts);
         prog.install_returned_field_edges();
+        prog.install_outparam_edges();
         if crate::debug_flags::DebugFlags::get().mem {
             eprintln!(
                 "[mem]   cross_edges={} rss_kb={}",

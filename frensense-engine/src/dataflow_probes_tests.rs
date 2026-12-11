@@ -346,7 +346,6 @@ def test(request):
     }
 
     #[test]
-    #[ignore = "Blind spot: Python generator yield summary"]
     fn probe_24_python_generator_yield() {
         let src = r#"
 def gen(p):
@@ -677,7 +676,6 @@ def test(request):
     }
 
     #[test]
-    #[ignore = "Blind spot: C pointer out-parameter dereference write"]
     fn probe_62_c_pointer_outparam() {
         let src = r#"
             #include <stdlib.h>

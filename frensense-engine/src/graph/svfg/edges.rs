@@ -291,6 +291,20 @@ impl<'a> SvfgBuilder<'a> {
                 {
                     copies.insert(*dest, *receiver);
                 }
+                // `Promise.all([a, b])` resolves to an array with the same
+                // element slots: the callback's element read finds the array's
+                // stores.
+                if let Instruction::CallVirtual {
+                    method,
+                    args,
+                    dest: Some(dest),
+                    ..
+                } = instr
+                    && matches!(method.as_str(), "all" | "allSettled" | "any" | "race")
+                    && let Some(Operand::Var(base)) = args.first()
+                {
+                    copies.insert(*dest, *base);
+                }
                 // `a = append(a, x)` returns a slice holding the old elements
                 // plus the new ones; a read of the result is answered from the
                 // container argument's stores.

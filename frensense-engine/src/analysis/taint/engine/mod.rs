@@ -58,6 +58,7 @@ pub use builder::SinkFindingBuilder;
 pub use stats::BackwardStats;
 mod builder;
 mod guard;
+mod guard_paths;
 mod walk;
 
 use self::guard::{GuardFact, GuardMap};

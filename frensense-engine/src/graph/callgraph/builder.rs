@@ -102,6 +102,19 @@ impl<'a> CallGraphBuilder<'a> {
                             method, receiver, ..
                         } => {
                             let resolved_method = self.resolve_call_alias(fname, method);
+                            // `table[0](x)`: an element call whose slot holds a
+                            // function name. The lowering spells the index as
+                            // the method name, so resolve the store.
+                            if resolved_method.chars().all(|c| c.is_ascii_digit())
+                                && let Operand::Var(r) = receiver
+                                && let Some(fun) = self.element_fn_ref(ir, f, *r, resolved_method)
+                            {
+                                targets.push(CallTarget::Function(fun));
+                                targets.sort();
+                                targets.dedup();
+                                graph.sites.insert(site_key, targets);
+                                continue;
+                            }
                             // `fn.call(thisArg, ...)` / `fn.apply(thisArg, [..])`
                             // name no method: the receiver IS the function.
                             if matches!(resolved_method, "call" | "apply")

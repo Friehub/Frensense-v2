@@ -6,7 +6,6 @@
 use super::*;
 
 #[test]
-#[ignore = "Blind spot: Dominator path sensitivity on early return guards (false positive)"]
 fn probe_ps_01_early_return_guard() {
     let src = r#"
         export function test(req: any) {
