@@ -47,8 +47,10 @@ level of call-site context.
 
 Worth knowing when you read a scan that reported nothing:
 
-- **Top-level code** that is not inside a function (a script's own body, for
-  instance) is not analysed.
+- **Module-level code** is now lowered into a module-scope function and
+  analysed; it used to be skipped. Some paths that run only through
+  module-level bindings are still open
+  ([#125](https://github.com/Friehub/Frensense-v2/issues/125)).
 - **Types are not resolved.** The engine matches calls by name and by the
   package a value was imported from. It does not yet know that a variable holds
   a particular class, so it cannot follow an interface to its implementation.

@@ -23,6 +23,8 @@ mod program_artifact_tests;
 #[path = "svfg/program_codec.rs"]
 mod program_codec;
 pub(crate) mod steensgaard;
+/// Content-addressed graph store (`#262`, task 4.5).
+pub mod store;
 pub mod svfg;
 
 #[cfg(test)]

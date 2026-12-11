@@ -165,48 +165,12 @@ pub fn scan_file(
 
 pub use prepared::PreparedProgram;
 
-/// Stack size for the per-file lowering thread (the default 4 MiB overflows
-/// on deeply nested real-world functions; one such overflow used to abort the
-/// process and lose every file's findings).
-const LOWER_STACK_BYTES: usize = 32 * 1024 * 1024;
+#[cfg(feature = "graph-cache")]
+mod cache;
+mod lowering;
 
-/// Lower one file on its own thread with a larger stack.
-///
-/// Returns the extracted functions and whether the file only partially
-/// parsed. A panic is contained here and reported as that file's error.
-type IsolatedLowering = (FxHashMap<String, FunctionIR>, bool, Vec<CapHit>);
-
-#[allow(
-    clippy::disallowed_methods,
-    reason = "lowering runs on a dedicated 32 MiB thread because real-world deeply nested functions overflow the default 4 MiB stack; stacker cannot recover a stack overflow that happens inside the tree-sitter lowering call frames"
-)]
-fn lower_isolated(
-    path: &str,
-    source: &str,
-    ext: &str,
-    facts: Option<&FactTable>,
-    companion: Option<(&str, &[frensense_lang::spec::TemplateBinding])>,
-) -> Result<IsolatedLowering, String> {
-    type Lowered = Result<(FxHashMap<String, FunctionIR>, bool), String>;
-    type JoinOutcome = Result<(Lowered, Vec<CapHit>), Box<dyn std::any::Any + Send + 'static>>;
-    let outcome: Result<JoinOutcome, std::io::Error> = std::thread::scope(|scope| {
-        let handle = std::thread::Builder::new()
-            .stack_size(LOWER_STACK_BYTES)
-            .spawn_scoped(scope, || {
-                let lowered =
-                    crate::harness::lower_source_detailed(path, source, ext, facts, companion);
-                let caps = crate::telemetry::drain_caps();
-                (lowered, caps)
-            })?;
-        Ok(handle.join())
-    });
-    match outcome {
-        Ok(Ok((Ok((functions, partial)), caps))) => Ok((functions, partial, caps)),
-        Ok(Ok((Err(error), _))) => Err(error),
-        Ok(Err(_)) => Err("lowering worker panicked; see the file path in scan accounting".into()),
-        Err(_) => Err("failed to spawn lowering worker".into()),
-    }
-}
+#[cfg(not(feature = "graph-cache"))]
+use lowering::lower_isolated;
 
 /// One file lowered by a [`ProgramBuilder`], before the program-wide merge.
 #[derive(Debug)]
@@ -255,6 +219,12 @@ pub struct FileReport {
 #[derive(Debug, Default)]
 pub struct ProgramBuilder<'a> {
     files: Vec<LoweredFile<'a>>,
+    /// Content-addressed lowering cache, off unless `with_graph_store` is called.
+    #[cfg(feature = "graph-cache")]
+    store: Option<std::sync::Arc<crate::graph::store::GraphStore>>,
+    /// Name of the knowledge a cached lowering ran under (`with_cache_context`).
+    #[cfg(feature = "graph-cache")]
+    cache_context: Option<String>,
 }
 
 impl<'a> ProgramBuilder<'a> {
@@ -291,6 +261,9 @@ impl<'a> ProgramBuilder<'a> {
         companion: Option<(&str, &[frensense_lang::spec::TemplateBinding])>,
     ) -> FileReport {
         let started = Instant::now();
+        #[cfg(feature = "graph-cache")]
+        let lowered = self.lower_with_cache(path, source, ext, facts, companion);
+        #[cfg(not(feature = "graph-cache"))]
         let lowered = lower_isolated(path, source, ext, facts, companion);
         let ms = millis_since(started);
         match lowered {

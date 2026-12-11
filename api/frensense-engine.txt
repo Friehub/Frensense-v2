@@ -755,6 +755,33 @@ pub frensense_engine::graph::program::ProgramSummary::param_taints_return: alloc
 pub frensense_engine::graph::program::ProgramSummary::partial: bool
 pub const frensense_engine::graph::program::PROGRAM_MAGIC: [u8; 6]
 pub const frensense_engine::graph::program::PROGRAM_SCHEMA_VERSION: u16
+pub mod frensense_engine::graph::store
+pub struct frensense_engine::graph::store::GraphStore
+impl frensense_engine::graph::store::GraphStore
+pub fn frensense_engine::graph::store::GraphStore::get(&self, &frensense_engine::graph::store::StoreKey) -> core::option::Option<alloc::vec::Vec<u8>>
+pub fn frensense_engine::graph::store::GraphStore::key(&self, &str, &str, &str, &str) -> frensense_engine::graph::store::StoreKey
+pub fn frensense_engine::graph::store::GraphStore::new(impl core::convert::Into<std::path::PathBuf>) -> Self
+pub fn frensense_engine::graph::store::GraphStore::put(&self, &frensense_engine::graph::store::StoreKey, &[u8]) -> std::io::error::Result<()>
+pub fn frensense_engine::graph::store::GraphStore::root(&self) -> &std::path::Path
+pub fn frensense_engine::graph::store::GraphStore::stats(&self) -> frensense_engine::graph::store::StoreStats
+pub fn frensense_engine::graph::store::GraphStore::with_limits(impl core::convert::Into<std::path::PathBuf>, u64, core::time::Duration) -> Self
+pub struct frensense_engine::graph::store::StoreKey(_)
+impl frensense_engine::graph::store::StoreKey
+pub fn frensense_engine::graph::store::StoreKey::as_str(&self) -> &str
+impl core::fmt::Display for frensense_engine::graph::store::StoreKey
+pub fn frensense_engine::graph::store::StoreKey::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+#[non_exhaustive] pub struct frensense_engine::graph::store::StoreStats
+pub frensense_engine::graph::store::StoreStats::bytes_read: u64
+pub frensense_engine::graph::store::StoreStats::bytes_written: u64
+pub frensense_engine::graph::store::StoreStats::evicted: u64
+pub frensense_engine::graph::store::StoreStats::hits: u64
+pub frensense_engine::graph::store::StoreStats::misses: u64
+pub frensense_engine::graph::store::StoreStats::rejected: u64
+pub frensense_engine::graph::store::StoreStats::writes: u64
+pub const frensense_engine::graph::store::DEFAULT_MAX_AGE: core::time::Duration
+pub const frensense_engine::graph::store::DEFAULT_MAX_BYTES: u64
+pub const frensense_engine::graph::store::STORE_MAGIC: [u8; 5]
+pub const frensense_engine::graph::store::STORE_SCHEMA_VERSION: u16
 pub mod frensense_engine::graph::svfg
 pub mod frensense_engine::graph::svfg::artifact
 #[non_exhaustive] pub enum frensense_engine::graph::svfg::artifact::SvfgArtifactError
@@ -1118,6 +1145,10 @@ impl<'a> frensense_engine::scan::ProgramBuilder<'a>
 pub fn frensense_engine::scan::ProgramBuilder<'a>::add_file_with_companion(&mut self, &str, &'a str, &str, core::option::Option<&frensense_engine::analysis::taint::facts::FactTable>, core::option::Option<(&str, &[frensense_lang::spec::TemplateBinding])>) -> frensense_engine::scan::FileReport
 pub fn frensense_engine::scan::ProgramBuilder<'a>::finish(self) -> frensense_engine::scan::PreparedProgram
 pub fn frensense_engine::scan::ProgramBuilder<'a>::new() -> Self
+impl<'a> frensense_engine::scan::ProgramBuilder<'a>
+pub fn frensense_engine::scan::ProgramBuilder<'a>::graph_store_stats(&self) -> core::option::Option<frensense_engine::graph::store::StoreStats>
+pub fn frensense_engine::scan::ProgramBuilder<'a>::with_cache_context(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn frensense_engine::scan::ProgramBuilder<'a>::with_graph_store(self, alloc::sync::Arc<frensense_engine::graph::store::GraphStore>) -> Self
 pub struct frensense_engine::scan::ScanResult
 pub frensense_engine::scan::ScanResult::analysis_incomplete: alloc::vec::Vec<frensense_engine::scan::IncompleteFunction>
 pub frensense_engine::scan::ScanResult::checker: alloc::vec::Vec<frensense_engine::checks::CheckerFinding>

@@ -68,6 +68,7 @@ pub(crate) mod artifact_codec;
 mod edges;
 mod keyed;
 mod positional;
+mod traversal;
 #[cfg(test)]
 mod tests;
 mod uses;
@@ -84,15 +85,15 @@ use positional::mutates_receiver_object;
 
 /// A stable, cheap key identifying a node in the SVFG.
 ///
-/// We use the *instruction index* within a block rather than a pointer so the
-/// graph is fully serialisable and deterministic (important for task 4.5, the
-/// corpus graph store).
+/// An instruction index, not a pointer: the key is stable and serialisable.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
 pub struct NodeKey {
     /// Block the node belongs to.
     pub block: BlockId,
     /// `None` for Phi nodes, `Some(idx)` for regular instructions.
+    /// In memory a `usize`; on the wire an `Option<u32>` (#283).
+    #[cfg_attr(feature = "serialize", serde(with = "crate::ir::wire::opt_id"))]
     pub instr_idx: Option<usize>,
     /// Variable the node defines or uses.
     pub var: VarId,
@@ -290,59 +291,6 @@ pub struct Svfg {
 }
 
 impl Svfg {
-    /// Returns the node for the given key, if it exists.
-    #[inline]
-    pub fn node(&self, key: &NodeKey) -> Option<&SvfgNode> {
-        self.nodes.get(key)
-    }
-
-    /// Iterates over every node in this function's SVFG (in arbitrary map order).
-    pub fn nodes(&self) -> impl Iterator<Item = &SvfgNode> + '_ {
-        self.nodes.values()
-    }
-
-    /// Number of nodes in this function's graph.
-    pub fn node_count(&self) -> usize {
-        self.nodes.len()
-    }
-
-    /// Directed value-flow edges leaving `key`. Returns an empty iterator if
-    /// `key` is not in the graph.
-    ///
-    /// Note: a per-function `Svfg` includes conservative call-site pass-through
-    /// edges; interprocedural consumers that want summary-suppressed edges
-    /// should consult [`ProgramSvfg`](crate::analysis::forward::ProgramSvfg).
-    pub fn successors(&self, key: &NodeKey) -> impl Iterator<Item = NodeKey> + '_ {
-        self.nodes
-            .get(key)
-            .into_iter()
-            .flat_map(|n| n.successors.iter().copied())
-    }
-
-    /// Directed value-flow edges entering `key`. Returns an empty iterator if
-    /// `key` is not in the graph.
-    ///
-    /// Note: a per-function `Svfg` includes conservative call-site pass-through
-    /// edges that [`ProgramSvfg`](crate::analysis::forward::ProgramSvfg) may
-    /// suppress when every resolved callee has a complete summary.
-    pub fn predecessors(&self, key: &NodeKey) -> impl Iterator<Item = NodeKey> + '_ {
-        self.nodes
-            .get(key)
-            .into_iter()
-            .flat_map(|n| n.predecessors.iter().copied())
-    }
-
-    /// Number of value-flow edges leaving every node in this function's graph.
-    pub fn edge_count(&self) -> usize {
-        self.nodes.values().map(|n| n.successors.len()).sum()
-    }
-
-    /// Semantic class of the directed edge `from -> to`, or `None` if the edge
-    /// is not present in this graph.
-    pub fn edge_class(&self, from: &NodeKey, to: &NodeKey) -> Option<EdgeClass> {
-        self.edge_classes.get(&(*from, *to)).copied()
-    }
-
     /// Add a directed edge `from → to` with an explicit [`EdgeClass`].
     pub(crate) fn add_typed_edge(&mut self, from: NodeKey, to: NodeKey, class: EdgeClass) {
         let mut added = false;

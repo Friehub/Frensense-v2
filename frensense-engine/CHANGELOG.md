@@ -14,6 +14,14 @@ what this crate does.
 
 ### Breaking
 
+- **Serialized IR identifiers are fixed-width `u32` (#283).** `VarId`,
+  `BlockId`, `NodeKey::instr_idx`, `ExtractValue::index` and every source span
+  used to serialize as `usize`: 8 bytes each on a 64-bit host, and a value that
+  needs all 64 bits (the receiver sentinel) could not be decoded on a 32-bit
+  host at all. They now encode as `u32` through `ir::wire`, and a value that
+  does not fit is refused with a named error instead of being truncated. Any
+  `FunctionIR` bytes written by an earlier version are unreadable; the
+  in-memory representation is still `usize`.
 - **`NodeKind` is now `#[non_exhaustive]` (#263).** Downstream crates can no
   longer exhaustively match or directly construct `NodeKind` without a
   wildcard arm; adding new node kinds in future releases is now additive.
@@ -24,6 +32,33 @@ what this crate does.
 
 ### Added
 
+- **Content-addressed lowering cache (`GraphStore`, #262).** A scan that
+  repeats over the same tree can skip lowering a file whose content, path and
+  engine identity did not change. `ProgramBuilder::with_graph_store` attaches
+  a store, `ProgramBuilder::graph_store_stats` reports hits and misses, and the
+  new `graph-cache` feature (it pulls `serde` and `bincode`) enables the pair.
+  `ProgramBuilder::with_cache_context` names the knowledge the lowering ran
+  under (for example `frensense_bundler::format::default_pack_blake3_hex()`),
+  so a changed pack or bundle starts a fresh set of keys. Without a context, a
+  scan that supplies a fact table is not cached: facts decide which calls are
+  route registrations, so an unnamed table cannot be trusted to reuse an entry.
+  The store writes one file per input, named by a hash of path, extension,
+  source text, that context, `IR_FINGERPRINT` and the engine version; `put`
+  writes a temporary file and renames it, so a reader never sees a partial
+  entry; every
+  `put` evicts by age and by size in a deterministic order (oldest first). A
+  missing, truncated, foreign or corrupt entry is a clean miss that deletes the
+  file and rebuilds it, never a wrong graph. Measured on
+  `frensense-engine/src` (233 files, release): a cold run lowered in 2 693 ms
+  and wrote 8.1 MiB; a warm run served all 233 files from the store in 992 ms
+  (2.7x on the lowering phase), and every function came out byte-identical.
+  On a real tree (`friehub-core/sites`, 153 JS/TS files, release, shipped
+  default pack, 155 findings) a cold scan took 3 250 ms with 1 436 ms of
+  lowering; the warm scan took 2 199 ms with 518 ms of lowering, 153 hits,
+  0 misses, and the same 155 findings. Editing one file gave 152 hits and
+  1 miss. A companion template still bypasses the cache, because it adds a
+  second source to lower. The store is off unless a caller constructs one; the
+  CLI has no flag for it yet.
 - **Public read-only SVFG traversal (#264).** Added `Svfg::nodes`,
   `Svfg::node_count`, `Svfg::successors`, `Svfg::predecessors`,
   `Svfg::edge_class`, and promoted `Svfg::edge_count` and
@@ -56,6 +91,30 @@ what this crate does.
 
 ### Fixed
 
+- **Container elements survive copying calls (#107, #197).** `map`, `filter`,
+  `slice`, `concat`, `flatMap`, `toSorted`, `toReversed`, `sort` and `reverse`
+  return a new container, so an element read of the result (`qs[0]`) matched no
+  store and the flow stopped there. The SVFG heap pass now answers a read from
+  the container the elements came from, following SSA copies and chains of
+  calls. `[req.body.payload].map(x => x)`, `.filter(..)` and
+  `[req.query.q].map(x => "SELECT " + x)` now report, while a literal element
+  stays clean. The `probe_06_array_map_transform` blind-spot probe is enabled.
+
+- **An inline callback keeps its argument slot.** A function value passed
+  straight into a call (`xs.map((n) => "SELECT " + q)`) has no operand of its
+  own: extraction moves its body into a dedicated IR, so the argument vanished
+  and the call lowered one argument short
+  (`CallVirtual { method: "map", args: [] }`). The call graph had no callback
+  to resolve, the callback's result never reached the call's destination, and
+  the flow was lost: `exec(qs[0])` read clean (#197, JavaScript form). The slot
+  now holds the extracted IR's name, the same reference a callback passed by
+  name already used, through one shared rule
+  (`ir::lowering::positional_fn_name`) that the extractor and the call lowering
+  both call. On the reproduction the whole-program graph gains the callback's
+  `ParamOut` edge into the call destination, its `Receiver` edge from the
+  array, and its `Closure` edge from the capturing scope; the scan reports
+  `taint.command-injection` where it printed nothing, and a callback that
+  returns a constant stays clean.
 - **Canonical `Svfg` serialization (#266).** `Svfg`'s `Serialize` /
   `Deserialize` impls now encode a decoupled canonical DTO sorted by
   `(block, instr, var)` and `(from, to, class)` with one record per edge
