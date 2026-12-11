@@ -108,7 +108,7 @@ impl<'a> ProgramSvfg<'a> {
                     }
                     for (slot, a) in args.iter().enumerate() {
                         if let Operand::Var(v) = a {
-                            let s = if is_higher_order { slot + 1 } else { slot };
+                            let s = slot + usize::from(is_higher_order);
                             bargs.push((NodeKey::instr(block, idx, *v), s));
                         }
                     }
@@ -148,6 +148,17 @@ impl<'a> ProgramSvfg<'a> {
                     }
                     callees.sort_unstable();
                     callees.dedup();
+
+                    // `fn.call(thisArg, ...)` / `fn.apply(thisArg, [..])`:
+                    // argument 0 is the receiver, not a formal. Every real
+                    // argument moves down one slot, and the receiver offset
+                    // the cross-edge installer applies then lands it on the
+                    // callee's first non-receiver formal.
+                    if matches!(callee_name.as_str(), "call" | "apply") {
+                        for (_, slot) in &mut bargs {
+                            *slot = slot.saturating_sub(1);
+                        }
+                    }
 
                     bindings.push(CallBinding {
                         call_site,

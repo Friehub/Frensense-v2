@@ -14,6 +14,18 @@ what this crate does.
 
 ### Fixed
 
+- **A call resolves through the program shapes it used to drop.** Three gaps,
+  all in how a call site finds its target: an inline IIFE callee
+  (`((v) => { eval(v); })(req.body.x)`) lowered to `CallPointer { func_ptr:
+  Unknown }` because the callee was a function expression, so the body had no
+  caller and its sink saw nothing; a call to one of the function's own
+  parameters (`cb(val)`) was recorded as an external callee named `cb`; and
+  `fn.call(thisArg, ...)` / `fn.apply(thisArg, [..])` named no method, so the
+  receiver function was never the target. The call now points at the extracted
+  `<fn@N>` body, a call to a parameter is a call through a function value (the
+  callback pass binds it), and `.call`/`.apply` resolve to the receiver plus a
+  one-slot argument shift. `probe_14_iife_argument` and
+  `probe_66_call_apply_dispatch` pass un-ignored.
 - **Go's `append` is modelled, so `a = append(a, r.FormValue("c"))` and a later
   `exec.Command("sh", "-c", a[0])` report.** `append` is a builtin, not a
   method, so the receiver-mutating method list never saw it: the new element got

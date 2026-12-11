@@ -79,6 +79,13 @@ impl<'a> CallGraphBuilder<'a> {
 
                     match instr {
                         Instruction::CallStatic { func, .. } => {
+                            // A call to one of this function's own parameters is
+                            // a call through a function value, not a named
+                            // external callee: the callback pass binds it to the
+                            // function the caller passed.
+                            if facts::param_slot_by_name(ir, func).is_some() {
+                                continue;
+                            }
                             let resolved_func = self.resolve_call_alias(fname, func);
                             if self.irs.contains_key(resolved_func) {
                                 targets.push(CallTarget::Function(resolved_func.to_string()));
@@ -91,6 +98,19 @@ impl<'a> CallGraphBuilder<'a> {
                             method, receiver, ..
                         } => {
                             let resolved_method = self.resolve_call_alias(fname, method);
+                            // `fn.call(thisArg, ...)` / `fn.apply(thisArg, [..])`
+                            // name no method: the receiver IS the function.
+                            if matches!(resolved_method, "call" | "apply")
+                                && let Operand::Var(r) = receiver
+                                && let Some(fun) = self.follow_alias_to_fn(*r, f)
+                            {
+                                let fun = self.resolve_call_alias(fname, &fun).to_string();
+                                targets.push(CallTarget::Function(fun));
+                                targets.sort();
+                                targets.dedup();
+                                graph.sites.insert(site_key, targets);
+                                continue;
+                            }
                             if let Some(target) =
                                 namespace::receiver_root(ir, receiver).and_then(|root| {
                                     self.resolve_namespace_member(fname, root, resolved_method)

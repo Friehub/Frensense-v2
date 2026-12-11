@@ -114,7 +114,29 @@ impl<'a> LoweringContext<'a> {
         let dest = self.new_temp(node);
 
         let callee_role = self.classify_node(callee_node.kind());
-        if matches!(callee_role, NodeRole::Identifier) {
+        // `((v) => { … })(x)` and `(function (v) { … })(x)`: the callee IS the
+        // function body, extracted under its own name. `visit_node` on an
+        // inline function value yields nothing, so the call used to lower to
+        // `CallPointer { func_ptr: Unknown }`, the call graph had no target,
+        // and the body's sink never saw the argument.
+        if let Some(fn_node) = inline_function_callee(callee_node, self.spec) {
+            let func = self
+                .spec
+                .function_name_node(fn_node)
+                .map(|n| self.source[n.start_byte()..n.end_byte()].to_string())
+                .unwrap_or_else(|| positional_fn_name(fn_node.start_byte()));
+            self.ir.push_instruction(
+                self.current_block,
+                Instruction::CallStatic {
+                    dest: Some(dest),
+                    mem_out: self.memory_var,
+                    mem_in: self.memory_var,
+                    func,
+                    args,
+                    arg_names,
+                },
+            );
+        } else if matches!(callee_role, NodeRole::Identifier) {
             let func_name =
                 self.source[callee_node.start_byte()..callee_node.end_byte()].to_string();
             self.ir.push_instruction(
@@ -212,4 +234,23 @@ impl<'a> LoweringContext<'a> {
 
         Some(Operand::Var(dest))
     }
+}
+
+/// The function value a call target spells directly, with its enclosing
+/// parentheses removed.
+fn inline_function_callee<'t>(
+    callee: Node<'t>,
+    spec: &dyn frensense_lang::spec::LanguageSpec,
+) -> Option<Node<'t>> {
+    let mut cur = callee;
+    for _ in 0..8 {
+        if spec.is_function_value(cur.kind()) {
+            return Some(cur);
+        }
+        if !cur.kind().contains("parenthesized") {
+            return None;
+        }
+        cur = cur.named_child(0)?;
+    }
+    None
 }

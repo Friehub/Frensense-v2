@@ -222,7 +222,6 @@ mod tier1_syntactic_probes {
     }
 
     #[test]
-    #[ignore = "Blind spot: Parenthesized IIFE expression callee resolution"]
     fn probe_14_iife_argument() {
         let src = r#"
             export function test(req: any) {
@@ -762,7 +761,6 @@ def test(request):
     }
 
     #[test]
-    #[ignore = "Blind spot: Function prototype call and apply dispatch"]
     fn probe_66_call_apply_dispatch() {
         let src = r#"
             function runner(this: any, arg: any) {
