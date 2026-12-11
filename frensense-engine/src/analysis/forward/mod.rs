@@ -68,6 +68,8 @@ use crate::ir::function::*;
 pub(crate) mod bindings;
 /// Interprocedural value-flow edges between call sites and callees.
 pub(crate) mod edges;
+#[cfg(test)]
+mod higher_order_tests;
 /// Source, sink and sanitizer predicates over the fact table.
 pub(crate) mod predicates;
 /// Whole-program graph export (`svfg/v1`, #260).

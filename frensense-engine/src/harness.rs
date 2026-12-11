@@ -14,8 +14,13 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use crate::analysis::taint::facts::FactTable;
 use crate::ir::function::*;
 use crate::ir::lowering::LoweringContext;
+use crate::ir::lowering::positional_fn_name;
 use crate::ir::ssa::SSABuilder;
 use frensense_lang::NodeRole;
+
+mod type_path;
+
+use type_path::normalize_type_path;
 
 /// Lower a single source file into a set of SSA'd `FunctionIR`s keyed by
 /// function name.
@@ -141,7 +146,7 @@ pub(crate) fn lower_source_detailed(
             // home, and call sites resolve to it by name or by cross edge.
             let is_twin = name.is_none() && bound_fns.contains(&node.start_byte());
             if !is_twin {
-                let name = name.unwrap_or_else(|| format!("<fn@{}>", node.start_byte()));
+                let name = name.unwrap_or_else(|| positional_fn_name(node.start_byte()));
                 let mut ir = lower_one(&name, node, source, spec, facts);
                 ir.enclosing_fn = enclosing_extracted_name(node, source, path, spec, facts);
                 insert_ir(&mut irs, ir, node.start_byte());
@@ -167,7 +172,7 @@ pub(crate) fn lower_source_detailed(
                 let name = decl
                     .child_by_field_name("name")
                     .map(|n| source[n.start_byte()..n.end_byte()].to_string())
-                    .unwrap_or_else(|| format!("<fn@{}>", decl.start_byte()));
+                    .unwrap_or_else(|| positional_fn_name(decl.start_byte()));
                 if spec.is_function_value(value.kind()) {
                     bound_fns.insert(value.start_byte());
                     let mut ir = lower_one(&name, value, source, spec, facts);
@@ -319,7 +324,7 @@ fn extracted_ancestor_name(
         let name = parent
             .child_by_field_name("name")
             .map(|n| source[n.start_byte()..n.end_byte()].to_string())
-            .unwrap_or_else(|| format!("<fn@{}>", parent.start_byte()));
+            .unwrap_or_else(|| positional_fn_name(parent.start_byte()));
         return Some(name);
     }
     // Route-registration handler: `app.get("/", handler)`.
@@ -338,7 +343,7 @@ fn extracted_ancestor_name(
         return Some(format!("<{}:handler@{}>", path, fn_node.start_byte()));
     }
     // Nameless, unbound function: extracted positionally by byte offset.
-    Some(format!("<fn@{}>", fn_node.start_byte()))
+    Some(positional_fn_name(fn_node.start_byte()))
 }
 
 /// The program name of the innermost enclosing extracted function for a
@@ -869,38 +874,6 @@ fn bind_params(
             }
             ctx.env.last_mut().unwrap().insert(name, v);
         }
-    }
-}
-
-/// Normalize a parameter type annotation to its path: strip references and
-/// mutability (`&mut Foo`), keep the path before the generic arguments
-/// (`web::Query<P>` → `web::Query`), drop whitespace.
-fn normalize_type_path(raw: &str) -> String {
-    // The borrow marker is PRESERVED: framework request extractors are
-    // consumed by value (`Path<P>`, `web::Query<Q>`, `Json<B>`), while a
-    // borrowed type is the language's own value (`&Path` is `std::path::Path`).
-    // Dropping `&` made them indistinguishable, so every helper taking
-    // `&Path` was treated as an axum extractor and became a taint source.
-    let borrowed = raw.trim_start().starts_with('&');
-    let t = raw.trim();
-    let t = t.trim_start_matches('&').trim();
-    // Lifetime parameter: `&'a Path` -> `Path`.
-    let t = t
-        .strip_prefix('\'')
-        .map_or(t, |rest| match rest.find(char::is_whitespace) {
-            Some(i) => rest[i..].trim(),
-            None => rest,
-        });
-    let t = t.trim_start_matches("mut").trim();
-    let t = t.split('<').next().unwrap_or(t);
-    let path: String = t.chars().filter(|c| !c.is_whitespace()).collect();
-    if borrowed {
-        let mut owned = String::with_capacity(path.len() + 1);
-        owned.push('&');
-        owned.push_str(&path);
-        owned
-    } else {
-        path
     }
 }
 

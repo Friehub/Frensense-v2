@@ -5,6 +5,7 @@
 use crate::ir::function::*;
 use crate::ir::lowering::LoweringContext;
 use crate::ir::lowering::lvalue::LValue;
+use crate::ir::lowering::positional_fn_name;
 use frensense_lang::NodeRole;
 use tree_sitter::Node;
 
@@ -87,6 +88,21 @@ impl<'a> LoweringContext<'a> {
                     args.push(op);
                     arg_names.push(name);
                 }
+                continue;
+            }
+            // A function value owns its body: extraction lowers it into a
+            // dedicated IR, so `visit_node` yields nothing and the argument
+            // slot used to disappear. `xs.map((x) => SQL + x)` then lowered
+            // to `CallVirtual { method: "map", args: [] }`, the call graph
+            // had no callback to resolve, and the callback's result never
+            // reached the call's destination (issue #197, JavaScript form).
+            // The extracted IR's name is the reference, exactly like a
+            // function passed by name.
+            if self.spec.is_function_value(child.kind()) {
+                args.push(Operand::StringLiteral(positional_fn_name(
+                    child.start_byte(),
+                )));
+                arg_names.push(String::new());
                 continue;
             }
             if let Some(op) = self.visit_node(child) {

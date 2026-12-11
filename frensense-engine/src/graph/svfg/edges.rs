@@ -8,9 +8,20 @@
 //! the store/load matching lives beside the helpers it consults.
 
 use crate::ir::function::*;
+use rustc_hash::FxHashMap;
 
 use super::positional::{PositionalLists, mutates_receiver_object};
 use super::{EdgeClass, NodeKey, SvfgBuilder, keyed::keyed_load_field, keyed::keyed_store_field};
+
+/// Array methods whose result carries the receiver's elements.
+fn copies_receiver_elements(method: &str) -> bool {
+    matches!(
+        method,
+        "map" | "flatMap" | "flat_map" | "filter" | "slice" | "concat" | "toSorted" | "toReversed"
+            | "sort"
+            | "reverse"
+    )
+}
 
 impl<'a> SvfgBuilder<'a> {
     /// Pass 3: field-sensitive heap edges.
@@ -47,6 +58,10 @@ impl<'a> SvfgBuilder<'a> {
         if stores.is_empty() && positional.reads.is_empty() {
             return;
         }
+        // `xs.map(f)`, `xs.filter(f)` and `xs.slice(..)` return a NEW container.
+        // Its elements are the receiver's (or a transforming callback's), so a
+        // read of the result is answered from the receiver's stores.
+        let shapes = self.element_copies(block_ids);
 
         // For every field load, link to every matching store.
         for &block_id in block_ids {
@@ -71,15 +86,20 @@ impl<'a> SvfgBuilder<'a> {
                 else {
                     continue;
                 };
-                for (sbase, sfield, src_use_key) in &stores {
-                    if sfield != &field && field != "*" && sfield != "*" {
-                        continue; // field-sensitive: exact match or a wildcard side
+                for read_base in Self::element_source(base, &shapes) {
+                    for (sbase, sfield, src_use_key) in &stores {
+                        if sfield != &field && field != "*" && sfield != "*" {
+                            continue; // field-sensitive: exact match or a wildcard side
+                        }
+                        if *sbase != read_base && !self.may_alias_cached(*sbase, read_base) {
+                            continue;
+                        }
+                        self.graph.add_typed_edge(
+                            *src_use_key,
+                            load_dest_key,
+                            EdgeClass::Heap,
+                        );
                     }
-                    if !self.may_alias_cached(*sbase, base) {
-                        continue;
-                    }
-                    self.graph
-                        .add_typed_edge(*src_use_key, load_dest_key, EdgeClass::Heap);
                 }
             }
         }
@@ -192,4 +212,84 @@ impl<'a> SvfgBuilder<'a> {
         };
         Some((base, field, NodeKey::instr(block_id, idx, dest)))
     }
+
+    /// Containers whose elements a call result carries: `dest` -> `receiver`.
+    ///
+    /// A transforming library call returns a fresh container, so the result has
+    /// no points-to location holding the receiver's elements and an element
+    /// read of it finds no store (issues #107 and #197). Linking the result to
+    /// the receiver's own stores is exact for `filter`, `slice` and `concat`,
+    /// and an over-approximation for `map`/`sort`/`reverse`: a transforming
+    /// callback keeps the flow, a sanitising one is reported.
+    fn element_copies(&self, block_ids: &[BlockId]) -> FxHashMap<VarId, VarId> {
+        let mut copies = FxHashMap::default();
+        for &block_id in block_ids {
+            let Some(block) = self.ir.blocks.get(&block_id) else {
+                continue;
+            };
+            for instr in &block.instructions {
+                if let Instruction::CallVirtual {
+                    receiver: Operand::Var(receiver),
+                    method,
+                    dest: Some(dest),
+                    ..
+                } = instr
+                    && copies_receiver_elements(method)
+                {
+                    copies.insert(*dest, *receiver);
+                }
+            }
+        }
+        // The result reaches later reads through SSA copies (`const arr = ..`),
+        // so follow them to the container the elements came from.
+        for _ in 0..8 {
+            let mut grew = false;
+            for &block_id in block_ids {
+                let Some(block) = self.ir.blocks.get(&block_id) else {
+                    continue;
+                };
+                for instr in &block.instructions {
+                    if let Instruction::Assign {
+                        dest,
+                        src: Operand::Var(src),
+                    } = instr
+                        && let Some(&source) = copies.get(src)
+                        && copies.insert(*dest, source).is_none()
+                    {
+                        grew = true;
+                    }
+                }
+            }
+            if !grew {
+                break;
+            }
+        }
+        copies
+    }
+
+    /// `var` and the containers its elements come from, nearest first.
+    ///
+    /// `[t].map(f).filter(g)` reads the result of `filter`, whose elements come
+    /// from the `map` result, whose elements come from the literal. The chain
+    /// is capped because a malformed IR could cycle.
+    fn element_source(var: VarId, copies: &FxHashMap<VarId, VarId>) -> Vec<VarId> {
+        let mut out = vec![var];
+        let mut current = var;
+        for _ in 0..8 {
+            let Some(&next) = copies.get(&current) else {
+                break;
+            };
+            if out.contains(&next) {
+                break;
+            }
+            out.push(next);
+            current = next;
+        }
+        out
+    }
+
 }
+
+#[cfg(test)]
+#[path = "element_copy_tests.rs"]
+mod element_copy_tests;

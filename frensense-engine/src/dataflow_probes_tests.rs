@@ -129,7 +129,6 @@ mod tier1_syntactic_probes {
     }
 
     #[test]
-    #[ignore = "Blind spot: Array map transform element-level propagation"]
     fn probe_06_array_map_transform() {
         let src = r#"
             export function test(req: any) {
