@@ -8,7 +8,8 @@
 ///
 /// A method call has a receiver (`q.execute(..)`) that is not a positional
 /// argument, so the two cases are separate variants instead of a magic index
-/// (#282). The wire form keeps `u32::MAX` for a receiver (svfg/v1).
+/// (#282). Every serialized form writes `u32::MAX` for a receiver, the same
+/// value the `svfg/v1` artifact uses.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
 #[non_exhaustive]
@@ -54,21 +55,4 @@ impl ArgSlot {
         }
     }
 
-    /// Serde form: `u64::MAX` marks a receiver (the bytes before #282).
-    #[must_use]
-    pub(crate) const fn wire_u64(&self) -> u64 {
-        match self {
-            Self::Receiver => u64::MAX,
-            Self::Arg(slot) => *slot as u64,
-        }
-    }
-
-    /// Read the serde form, refusing a slot that does not fit `u32`.
-    #[must_use]
-    pub(crate) fn from_wire_u64(value: u64) -> Option<Self> {
-        if value == u64::MAX {
-            return Some(Self::Receiver);
-        }
-        u32::try_from(value).ok().map(Self::Arg)
-    }
 }

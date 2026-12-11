@@ -231,6 +231,26 @@ fn wire_deserialization_rejects_out_of_range_edges() {
     );
 }
 
+#[cfg(feature = "serialize")]
+#[test]
+fn a_receiver_is_u32_max_in_every_serialized_form() {
+    use super::artifact::{SvfgArtifactNodeKind, encode_kind};
+    use super::wire::WireNodeKind;
+    use super::ArgSlot;
+    let kind = NodeKind::ActualArg {
+        call_site: NodeKey::instr(BlockId(0), 0, VarId(0)),
+        arg_index: ArgSlot::Receiver,
+    };
+    match encode_kind(&kind).expect("artifact kind") {
+        SvfgArtifactNodeKind::ActualArg { arg_index, .. } => assert_eq!(arg_index, u32::MAX),
+        other => panic!("wrong artifact kind: {other:?}"),
+    }
+    match WireNodeKind::from(&kind) {
+        WireNodeKind::ActualArg { arg_index, .. } => assert_eq!(arg_index, u32::MAX),
+        other => panic!("wrong serde kind: {other:?}"),
+    }
+}
+
 #[test]
 fn ir_fingerprint_is_committed() {
     use super::artifact::{IR_FINGERPRINT, ir_fingerprint};

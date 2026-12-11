@@ -20,9 +20,11 @@ what this crate does.
   `FunctionEntry::arg_slots` and `SinkFindingBuilder::arg_slot` use it, and
   `RECEIVER_ARG_INDEX` is gone. `usize::MAX` was not an argument position, it
   overflowed on `arg_slot + 1`, and it serialized as a 64-bit number that has no
-  meaning on a 32-bit host. The `svfg/v1` artifact still writes `u32::MAX` for a
-  receiver and the serde form still writes `u64::MAX`, so existing bytes decode
-  as before. Matching on `ArgSlot` needs a `_` arm (`#[non_exhaustive]`).
+  meaning on a 32-bit host. One sentinel now names a receiver in every format:
+  `u32::MAX`. The `svfg/v1` artifact already wrote it, and the `Svfg` serde
+  form (`serialize` feature) wrote `u64::MAX` until now; its `arg_index` field
+  narrowed from `u64` to `u32`, so `Svfg` bytes written by an earlier release
+  are unreadable. Matching on `ArgSlot` needs a `_` arm (`#[non_exhaustive]`).
 - **Grammar-fact lookups follow the naming and typing conventions (#284).**
   `FactTable::get_grammar_role` is now `grammar_role`, and
   `FactTable::has_grammar_feature` is now `learns_feature`, returning `bool`.

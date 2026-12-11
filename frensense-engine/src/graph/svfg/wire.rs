@@ -32,7 +32,7 @@ pub(super) enum WireNodeKind {
     FormalParam,
     ActualArg {
         call_site: WireNodeKey,
-        arg_index: u64,
+        arg_index: u32,
     },
     ActualRet {
         call_site: WireNodeKey,
@@ -92,7 +92,7 @@ impl From<&NodeKind> for WireNodeKind {
                 arg_index,
             } => Self::ActualArg {
                 call_site: (*call_site).into(),
-                arg_index: arg_index.wire_u64(),
+                arg_index: arg_index.wire_u32(),
             },
             NodeKind::ActualRet { call_site } => Self::ActualRet {
                 call_site: (*call_site).into(),
@@ -114,8 +114,7 @@ impl WireNodeKind {
                 arg_index,
             } => NodeKind::ActualArg {
                 call_site: call_site.try_into_node_key()?,
-                arg_index: ArgSlot::from_wire_u64(arg_index)
-                    .ok_or_else(|| E::custom("arg slot does not fit u32"))?,
+                arg_index: ArgSlot::from_wire_u32(arg_index),
             },
             Self::ActualRet { call_site } => NodeKind::ActualRet {
                 call_site: call_site.try_into_node_key()?,
