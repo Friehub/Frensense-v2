@@ -137,6 +137,10 @@ docs-site/.vitepress/cache/
 !docs/FRENSENSE_CORPUS_GUIDE.md
 !docs/TEACHABILITY.md
 !docs/SPEC_FALSE_POSITIVE_REDUCTION.md
+# Committed files link this guide; a checked-in link must resolve in a clone.
+!docs/ENGINE_MAINTAINERS_GUIDE.md
+# The CVE verification record is public (CHANGELOG advertises it).
+!docs/CVE_DATASHEET.md
 !docs-site/**
 # The re-include above is a whole-subtree negation, so it also re-includes the
 # `__pycache__/` rules further up. Interpreter bytecode is rebuilt by running
