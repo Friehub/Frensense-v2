@@ -77,6 +77,14 @@ fn classify_go(kind: &str) -> NodeRole {
             object_field: "operand".into(),
             property_field: "field".into(),
         },
+        // `a[0]`, `m["k"]`: the same role C and JS give `subscript_expression`.
+        // Without this the lowering dropped the whole expression, so
+        // `exec.Command("sh", "-c", a[0])` reached the sink with the bare index
+        // and the taint in `a` never arrived.
+        "index_expression" => NodeRole::MemberAccess {
+            object_field: "operand".into(),
+            property_field: "index".into(),
+        },
 
         // ── Control flow ─────────────────────────────────────────────────
         // Go uses a single `for` for loops, range, and while-style

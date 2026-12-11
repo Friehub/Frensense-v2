@@ -90,7 +90,6 @@ fn probe_ps_03_throw_dominates_sink() {
 }
 
 #[test]
-#[ignore = "Blind spot: Infeasible branch constant folding pruning (false positive)"]
 fn probe_ps_04_infeasible_contradictory_branch() {
     let src = r#"
         export function test(req: any) {

@@ -163,7 +163,6 @@ mod tier1_syntactic_probes {
     }
 
     #[test]
-    #[ignore = "Blind spot: Multi-level nested object destructuring binding"]
     fn probe_09_object_destructuring_nested() {
         let src = r#"
             export function test(req: any) {
@@ -197,7 +196,6 @@ mod tier1_syntactic_probes {
     }
 
     #[test]
-    #[ignore = "Blind spot: Promise.then chaining callback resolution"]
     fn probe_12_promise_then_chain() {
         let src = r#"
             export function test(req: any) {
@@ -284,7 +282,6 @@ def test(request):
     }
 
     #[test]
-    #[ignore = "Blind spot: Array filter element content preservation"]
     fn probe_19_array_filter() {
         let src = r#"
             export function test(req: any) {
@@ -338,7 +335,6 @@ def test(request):
     }
 
     #[test]
-    #[ignore = "Blind spot: Python kwargs unpack lowering"]
     fn probe_23_python_kwargs_unpack() {
         let src = r#"
 def sink(cmd=None):
@@ -382,7 +378,6 @@ def test(request):
     }
 
     #[test]
-    #[ignore = "Blind spot: Set collection forward heap modeling"]
     fn probe_26_set_collection_flow() {
         let src = r#"
             export function test(req: any) {
@@ -397,7 +392,6 @@ def test(request):
     }
 
     #[test]
-    #[ignore = "Blind spot: Map collection key-value association"]
     fn probe_27_map_collection_flow() {
         let src = r#"
             export function test(req: any) {
@@ -455,7 +449,6 @@ def test(request):
     }
 
     #[test]
-    #[ignore = "Blind spot: C snprintf format buffer taint propagation"]
     fn probe_32_c_snprintf_format_flow() {
         let src = r#"
             #include <stdio.h>
@@ -647,7 +640,6 @@ mod tier2_interprocedural_probes {
     }
 
     #[test]
-    #[ignore = "Blind spot: rest-parameter tuple lowering. Passed before only because `args` was a blanket source name."]
     fn probe_59_rest_parameters() {
         let src = r#"
             function executeFirst(...args: any[]) {

@@ -12,6 +12,14 @@ what this crate does.
 
 ## [0.17.0]
 
+### Fixed
+
+- **Go's `append` is modelled, so `a = append(a, r.FormValue("c"))` and a later
+  `exec.Command("sh", "-c", a[0])` report.** `append` is a builtin, not a
+  method, so the receiver-mutating method list never saw it: the new element got
+  no heap store and the result carried no element source. Argument 0 is now the
+  container for both.
+
 ### Breaking
 
 - **A call operand is a type, not a sentinel index (#282).** `ArgSlot` is

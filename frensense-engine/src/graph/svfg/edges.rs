@@ -13,6 +13,13 @@ use rustc_hash::FxHashMap;
 use super::positional::{PositionalLists, mutates_receiver_object};
 use super::{EdgeClass, NodeKey, SvfgBuilder, keyed::keyed_load_field, keyed::keyed_store_field};
 
+/// Free-function append builtins (`append(dst, x)` in Go): argument 0 is the
+/// container, the rest the values it now holds. Go's `append` is a builtin, not
+/// a method, so the receiver-mutating method list never sees it.
+fn appends_to_first_arg(func: &str) -> bool {
+    func.rsplit(['.', ':']).next() == Some("append")
+}
+
 /// Array methods whose result carries the receiver's elements.
 fn copies_receiver_elements(method: &str) -> bool {
     matches!(
@@ -139,6 +146,22 @@ impl<'a> SvfgBuilder<'a> {
                         },
                         src,
                     ),
+                    // Go's `append` is a builtin: argument 0 is the container
+                    // and every later argument is a value it now holds.
+                    Instruction::CallStatic { func, args, .. } if appends_to_first_arg(func) => {
+                        if let Some(Operand::Var(base)) = args.first() {
+                            for arg in args.iter().skip(1) {
+                                if let Operand::Var(sv) = arg {
+                                    stores.push((
+                                        *base,
+                                        "*".to_string(),
+                                        NodeKey::instr(block_id, idx, *sv),
+                                    ));
+                                }
+                            }
+                        }
+                        continue;
+                    }
                     Instruction::CallVirtual {
                         receiver: Operand::Var(r),
                         method,
@@ -237,6 +260,20 @@ impl<'a> SvfgBuilder<'a> {
                     && copies_receiver_elements(method)
                 {
                     copies.insert(*dest, *receiver);
+                }
+                // `a = append(a, x)` returns a slice holding the old elements
+                // plus the new ones; a read of the result is answered from the
+                // container argument's stores.
+                if let Instruction::CallStatic {
+                    func,
+                    args,
+                    dest: Some(dest),
+                    ..
+                } = instr
+                    && appends_to_first_arg(func)
+                    && let Some(Operand::Var(base)) = args.first()
+                {
+                    copies.insert(*dest, *base);
                 }
             }
         }

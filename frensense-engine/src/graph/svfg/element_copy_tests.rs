@@ -9,7 +9,7 @@
 //! result must still see the element the receiver held.
 
 use crate::analysis::taint::engine::BackwardVerdict;
-use crate::probes::{assert_detected, scan_py, scan_ts};
+use crate::probes::{assert_clean, assert_detected, scan_go, scan_py, scan_ts};
 
 #[test]
 fn filter_keeps_the_element_value() {
@@ -82,4 +82,59 @@ fn clean_receiver_stays_clean() {
         .iter()
         .any(|l| l.finding.verdict == BackwardVerdict::Vulnerable);
     assert!(!vulnerable, "a literal element must not become a finding");
+}
+
+/// Go's `append` is a builtin, not a method: the container is argument 0.
+#[test]
+fn go_append_carries_the_new_element() {
+    let src = r#"
+        package main
+
+        import (
+            "net/http"
+            "os/exec"
+        )
+
+        func handler(w http.ResponseWriter, r *http.Request) {
+            var a []string
+            a = append(a, r.FormValue("c"))
+            exec.Command("sh", "-c", a[0]).Run()
+        }
+    "#;
+    assert_detected(&scan_go(src), "go_append_carries_the_new_element", "Command");
+}
+
+#[test]
+fn go_append_to_a_fresh_slice_keeps_the_container() {
+    let src = r#"
+        package main
+
+        import (
+            "net/http"
+            "os/exec"
+        )
+
+        func handler(w http.ResponseWriter, r *http.Request) {
+            a := []string{"safe"}
+            b := append(a, r.FormValue("c"))
+            exec.Command("sh", "-c", b[1]).Run()
+        }
+    "#;
+    assert_detected(&scan_go(src), "go_append_to_a_fresh_slice", "Command");
+}
+
+#[test]
+fn go_append_of_a_clean_value_stays_clean() {
+    let src = r#"
+        package main
+
+        import "os/exec"
+
+        func run() {
+            var a []string
+            a = append(a, "safe")
+            exec.Command("sh", "-c", a[0]).Run()
+        }
+    "#;
+    assert_clean(&scan_go(src), "go_append_clean_guard");
 }
