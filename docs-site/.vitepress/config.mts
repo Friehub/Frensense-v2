@@ -30,7 +30,8 @@ const currentVersion = await getPublishedVersion()
 // Weekly download counts for the homepage (npm + crates.io), fetched at
 // build time. DownloadStrip refreshes them client-side too, so the numbers
 // stay fresh between deploys; both APIs send `Access-Control-Allow-Origin: *`.
-type DownloadStats = { npmWeekly?: number; cratesWeekly?: number }
+type DownloadDay = { day: string; npm: number; crates: number }
+type DownloadStats = { npmWeekly?: number; cratesWeekly?: number; series?: DownloadDay[] }
 
 async function getDownloadStats(): Promise<DownloadStats> {
   const stats: DownloadStats = {}
@@ -73,7 +74,55 @@ async function getDownloadStats(): Promise<DownloadStats> {
     }
   } catch {}
 
+  stats.series = await getDownloadSeries()
   return stats
+}
+
+// Daily counts for both registries, merged by day. The home page draws them as
+// one small chart, so a reader sees the two lines against the same scale
+// instead of two unrelated totals.
+async function getDownloadSeries(): Promise<DownloadDay[]> {
+  const byDay = new Map<string, DownloadDay>()
+  const add = (day: string, key: 'npm' | 'crates', n: number) => {
+    if (!day) return
+    const row = byDay.get(day) ?? { day, npm: 0, crates: 0 }
+    row[key] += n
+    byDay.set(day, row)
+  }
+
+  try {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 3000)
+    const res = await fetch(
+      'https://api.npmjs.org/downloads/range/last-month/@friehub/frensense',
+      { signal: controller.signal }
+    )
+    clearTimeout(timer)
+    if (res.ok) {
+      const data = (await res.json()) as { downloads?: Array<{ day?: string; downloads?: number }> }
+      for (const d of data?.downloads ?? []) add(String(d.day ?? ''), 'npm', d.downloads || 0)
+    }
+  } catch {}
+
+  try {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 3000)
+    const res = await fetch('https://crates.io/api/v1/crates/frensense/downloads', {
+      headers: { 'User-Agent': 'frensense-docs-builder', Accept: 'application/json' },
+      signal: controller.signal
+    })
+    clearTimeout(timer)
+    if (res.ok) {
+      const data = (await res.json()) as {
+        version_downloads?: Array<{ date?: string; downloads?: number }>
+      }
+      for (const d of data?.version_downloads ?? []) add(String(d.date ?? ''), 'crates', d.downloads || 0)
+    }
+  } catch {}
+
+  return [...byDay.values()]
+    .sort((a, b) => (a.day < b.day ? -1 : 1))
+    .slice(-30)
 }
 
 const downloadStats = await getDownloadStats()

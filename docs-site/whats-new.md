@@ -7,8 +7,6 @@ description: A plain-language summary of what each Frensense version added.
 
 A quick look at what changed in each release, written for everyone (no compiler knowledge required).
 
----
-
 ## 0.9.5 - A Scan That Says What It Could Not Decide
 
 **A finished scan now names the places it could not judge, and three reported misses are fixed.**
@@ -22,8 +20,6 @@ A scan used to end with a count of the places it reached no verdict on, and with
 
 On the CVE corpus the release reports 157 findings over 152 cases (was 160): two authorization-object findings on list comprehensions were false positives, and one path-traversal finding reached a method receiver.
 
----
-
 ## 0.9.4 - Sinks That Know Where They Came From
 
 **A package-scoped sink now reports the class it was taught, more frameworks are recognized, and bundles install about twice as fast.**
@@ -35,8 +31,6 @@ Frensense learns sinks per package: `mongoose.findOneAndUpdate` is a NoSQL sink 
 - **Faster with a big bundle.** Learned facts are indexed instead of rescanned per insert, and bundle sanitizer/policy joins are built once per evaluation: the OWASP run with 5,000 learned facts fell from 389s to 207.5s with identical results.
 - **Policy and hygiene output are separate modes.** `--policy` reports only repository/corpus policy findings, with recorded provenance and a heuristic confidence score; `--hygiene` reports only health findings, including low-severity ones that the default warning floor used to hide.
 - **Bundle format 12.** An older bundle still loads unchanged; a bundle built by this release needs this release or newer.
-
----
 
 ## 0.9.3 - Scans You Can Audit
 
@@ -52,8 +46,6 @@ A static analysis can only be judged by what it looked at. This release makes th
 
 Reports change shape at `analysis.schema_version` 3: `timings` is now `phases`, `truncations` is `caps`, `coverage.files_scanned` is `coverage.files_analyzed`, and the sampled arrays say `*_sample` in their names.
 
----
-
 ## 0.9.2 - Frensense Stops Calling Your Code Clean
 
 **A scan now reports what it found and what it covered, and never calls your code clean.**
@@ -66,8 +58,6 @@ A static analysis can show which dangerous calls it inspected and what reached t
 - **Better logs when you want them.** `FRENSENSE_LOG` now actually selects how much analysis logging you get (`FRENSENSE_LOG=debug`, or `--trace` for the short form) and writes it to stderr, so it never mixes into JSON output. Previously the variable switched logging on but its value was ignored, and the lines landed on stdout.
 
 Nothing to migrate beyond the JSON keys: the top-level `clean` and `analysis.clean` fields are removed, and `analysis.verdicts.clean` is now `analysis.verdicts.no_source`. The report schema version is now 2. Read `analysis.coverage` for the denominator behind a no-findings result.
-
----
 
 ## 0.9.1 - Learned Sanitizers Know What They Sanitize
 
@@ -83,8 +73,6 @@ The built-in vocabulary is unchanged. The sanitizers Frensense already ships car
 - **New ways to see and steer what is hidden.** `--show-suppressed` names the bundle sanitizer that silenced an argument and the classes it was proven for; `--disable-rule` and `--only` (also `[rules]` in `.frensense.toml`) choose which rules a run reports; `--config` points the run at a specific config file.
 - **Nothing to migrate.** Existing bundles keep loading, and their sanitizers keep the old, unscoped reading until the bundle is rebuilt; a rebuilt v8 bundle is the one that carries the class scope.
 
----
-
 ## 0.9.0 - Explainable Scans and Sharper Sinks
 
 **A scan now shows its work at every stage, and more dangerous operations are recognized.**
@@ -98,8 +86,6 @@ Frensense has always been able to say "clean" or "vulnerable"; 0.9.0 makes it ea
 - **Severity is one vocabulary everywhere.** The CLI `--severity` flag and the MCP `severity_threshold` now accept the same six labels — `critical`, `high`, `medium`, `warning`, `low`, `info` — and reject anything else before scanning. A severity authored in a corpus family or bundle now reaches the report instead of being overridden by the rule registry's default.
 - **The default pack knows more frameworks.** The shipped vocabulary now includes package-scoped facts for Next.js (`next/server`, `next/navigation`, `next/headers`, `next/cache`), Vue 3 and Pinia, NestJS (TypeORM and Mongoose), and Nuxt 3 / Nitro / ofetch.
 - **Truncation is no longer silent.** Safety caps that stop a use-after-free walk, a callee scan, or an SSA budget now record themselves in `truncations`, so an incomplete analysis cannot look clean. `FRENSdbg_CAPS` prints each cap firing during a debug run.
-
----
 
 ## 0.8.2 - Honest Coverage
 
@@ -117,8 +103,6 @@ Starting with 0.8.2, a scan has to show its work:
 
 This is a reporting change only: the analysis engine is untouched, and every count comes from verdicts the scan already produced.
 
----
-
 ## 0.8.1 - Scan Progress
 
 **You can now watch Frensense work.**
@@ -134,8 +118,6 @@ Starting with 0.8.1:
 
 The scan summary at the end also now shows **Peak Memory (RSS)** and a **Files Scanned** count.
 
----
-
 ## 0.8.0 - Package-Aware Scanning and AI Agents
 
 **Fewer false positives. Built-in AI agent support.**
@@ -147,8 +129,6 @@ Frensense 0.8.0 was a major release focused on accuracy and integration:
 - **Diff-only mode**: scan only the files changed in a pull request, not the whole codebase.
 - **Baseline suppression**: accept known findings and only alert on new ones.
 - **Hidden source directory scanning**: `.vitepress` and similar dot-prefixed source trees are now scanned alongside regular source files.
-
----
 
 ## 0.7.0 - Compiler-Mode Engine
 
