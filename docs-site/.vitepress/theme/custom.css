@@ -79,31 +79,31 @@ body {
    gets clear room under the fixed nav so it never crowds or overlaps it,
    and the download section follows after its own gap. */
 .VPHomeHero {
-  /* top offset = announcement bar (if shown) + fixed nav + 64px of air */
+  /* top offset = announcement bar (if shown) + fixed nav + a short gap */
   padding-top: calc(
-    var(--vp-layout-top-height, 0px) + var(--vp-nav-height, 64px) + 64px
+    var(--vp-layout-top-height, 0px) + var(--vp-nav-height, 64px) + 28px
   ) !important;
-  padding-bottom: 32px !important;
+  padding-bottom: 20px !important;
 }
 .VPHomeHero .name,
 .VPHomeHero .text {
   letter-spacing: -0.4px;
 }
 .VPHomeHero .name {
-  font-size: 3rem !important;
+  font-size: 2.7rem !important;
   line-height: 1.1 !important;
-  margin-bottom: 6px !important;
+  margin-bottom: 2px !important;
 }
 .VPHomeHero .text {
-  font-size: 2rem !important;
-  line-height: 1.15 !important;
-  margin-bottom: 12px !important;
+  font-size: 1.85rem !important;
+  line-height: 1.2 !important;
+  margin-bottom: 14px !important;
 }
 .VPHomeHero .tagline {
   font-size: 1.05rem !important;
-  line-height: 1.5 !important;
-  max-width: 640px;
-  margin: 0 auto 16px auto !important;
+  line-height: 1.55 !important;
+  max-width: 620px;
+  margin: 0 auto !important;
 }
 /* the hero is one centered column: name, text, tagline and actions all sit on
    the page's center line, with the tagline's measure kept for readability */
@@ -122,7 +122,7 @@ body {
 }
 .VPHomeHero .actions {
   justify-content: center;
-  margin-top: 14px !important;
+  margin-top: 22px !important;
   gap: 10px !important;
 }
 
@@ -183,102 +183,77 @@ body {
   background: var(--vp-c-brand-soft);
 }
 
-/* homepage download section: registry cards + weekly download counts */
+/* Home page download section. Two rows: registry cards, then one card per
+   platform. Each card is a flat block with the same 12px radius, the same
+   inner gaps and one link at the bottom, so the two rows read as one set. */
 .download-strip {
-  max-width: 1080px;
+  max-width: 1000px;
   margin: 0 auto;
-  padding: 16px 24px 8px;
+  padding: 8px 24px 0;
   text-align: left;
 }
-/* the strip lives in the home markdown container; zero its default top
-   padding so the hero -> download gap is the one set above */
+/* the strip sits in the home markdown container: the gap below the hero is
+   the one set on the hero, and the footer keeps its own 16px */
 .VPHome > .vp-doc.container {
   padding-top: 0 !important;
-  padding-bottom: 64px !important;
+  padding-bottom: 16px !important;
 }
-.download-strip__head {
-  text-align: center;
-  margin-bottom: 36px;
-}
-.download-strip__head h2 {
-  font-size: 2.2rem;
+.vp-doc .download-strip__title {
+  margin: 0 0 18px;
+  padding: 0;
+  border: 0;
+  font-size: 1.7rem;
   font-weight: 700;
   letter-spacing: -0.02em;
-  /* the doc-page h2 rule adds its own divider and top padding; the
-     section already has one divider, so drop both here */
-  border-top: 0;
-  padding-top: 0;
-  margin-top: 0;
-  margin-bottom: 8px;
+  text-align: center;
 }
-.download-strip__head p {
+.vp-doc .download-strip__subhead {
+  margin: 24px 0 10px;
+  padding: 0;
+  border: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
   color: var(--vp-c-text-2);
-  font-size: 1.1rem;
-  line-height: 1.6;
-  max-width: 620px;
-  margin: 0 auto;
 }
 .download-strip__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 14px;
   align-items: stretch;
 }
-/* one card per platform: narrower than the registry cards, and all four fit
-   on one row at the strip's width so the choice reads as a set */
 .download-strip__grid--binaries {
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
 }
-.download-strip__subhead {
-  margin: 44px 0 18px;
-  padding: 0;
-  border-top: 0;
-  font-size: 1.15rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
-.dl-card--binary {
-  gap: 10px;
-  padding: 20px 22px;
-}
-/* out-specifies the `.vp-doc p` prose rule, which would otherwise give this
-   one line doc-sized type and 16px margins */
-.vp-doc .dl-card__platform-detail {
-  margin: 0;
-  font-size: 0.85rem;
-  line-height: 1.5;
-  color: var(--vp-c-text-2);
-}
+
+/* one card shape for both rows */
 .dl-card {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  padding: 26px 28px 24px;
-  border: 1px solid var(--vp-c-bg-soft);
+  gap: 12px;
+  min-width: 0;
+  padding: 18px 20px;
+  border: 1px solid var(--vp-c-divider);
   border-radius: 12px;
   background-color: var(--vp-c-bg-soft);
-  text-decoration: none;
   color: inherit;
-  overflow: hidden;
-  max-width: 100%;
-  transition: border-color 0.25s, background-color 0.25s;
+  text-decoration: none;
+  transition: border-color 0.2s;
 }
 .dl-card:hover {
   border-color: var(--vp-c-brand-1);
 }
-/* name and download count share the top row so the card body holds only the
-   command, leaving each card one clear block instead of a stack of lines */
 .dl-card__top {
   display: flex;
-  align-items: flex-start;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
+  gap: 12px;
 }
 .dl-card__registry {
+  font-size: 1.05rem;
   font-weight: 700;
-  font-size: 1.2rem;
   line-height: 1.3;
   color: var(--vp-c-text-1);
   text-decoration: none;
@@ -286,46 +261,52 @@ body {
 .dl-card__stat {
   margin-left: auto;
   text-align: right;
-  font-size: 1.7rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
   color: var(--vp-c-text-1);
-  line-height: 1.15;
 }
 .dl-card__stat em {
   display: block;
+  margin-top: 3px;
   font-style: normal;
-  font-size: 0.85rem;
+  font-size: 0.7rem;
   font-weight: 500;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
   color: var(--vp-c-text-2);
-  margin-top: 4px;
 }
-.dl-card__stat--muted {
-  max-width: 15rem;
-  font-size: 0.95rem;
-  font-weight: 600;
-  line-height: 1.4;
-  color: var(--vp-c-text-1);
-}
-/* the command gets the full card width; Copy sits under it, right-aligned */
+
+/* the command and its Copy button share one row, so neither floats */
 .dl-card__cmdrow {
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 10px;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
 }
-.dl-card__cmdrow .dl-card__cmd {
+.dl-card__cmd {
+  flex: 1 1 auto;
   min-width: 0;
-}
-.dl-card__copy {
-  align-self: flex-end;
-  padding: 5px 16px;
+  padding: 8px 12px;
   border: 1px solid var(--vp-c-divider);
   border-radius: 8px;
   background-color: var(--vp-c-bg);
   color: var(--vp-c-text-1);
-  font-size: 0.85rem;
+  font-family: var(--vp-font-family-mono, monospace);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+.dl-card__copy {
+  flex: 0 0 auto;
+  padding: 6px 14px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+  background-color: var(--vp-c-bg);
+  color: var(--vp-c-text-1);
+  font-size: 0.8rem;
   font-weight: 600;
   cursor: pointer;
   transition: border-color 0.2s, color 0.2s;
@@ -338,6 +319,77 @@ body {
   border-color: var(--vp-c-brand-1);
   color: var(--vp-c-brand-1);
 }
+.dl-card__cta {
+  margin-top: auto;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #0969da;
+  text-decoration: none;
+}
+.dark .dl-card__cta {
+  color: #58a6ff;
+}
+
+/* platform card: device icon and name on one row, then the build detail */
+.dl-card--binary {
+  gap: 6px;
+  padding: 16px 18px;
+}
+.dl-card__os {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.dl-card__icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: var(--vp-c-text-1);
+}
+.dl-card__icon svg {
+  width: 22px;
+  height: 22px;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+.dl-card__name {
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--vp-c-text-1);
+}
+/* out-specifies the `.vp-doc p` prose rule, which would otherwise give this
+   one line doc-sized type and 16px margins */
+.vp-doc .dl-card__platform-detail,
+.dl-card__platform-detail {
+  margin: 0 0 4px;
+  padding-left: 31px;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--vp-c-text-2);
+}
+.vp-doc .dl-card--binary .dl-card__cta {
+  padding-left: 31px;
+}
+
+.vp-doc .download-strip__foot {
+  margin: 10px 0 0;
+  text-align: left;
+  line-height: 1.6;
+  font-size: 0.82rem;
+  color: var(--vp-c-text-2);
+}
+.vp-doc .download-strip__note {
+  margin: 16px 0 0;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  color: var(--vp-c-text-2);
+}
+.download-strip__note code,
+.download-strip__foot code {
+  font-size: 0.85em;
+}
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -349,56 +401,32 @@ body {
   white-space: nowrap;
   border: 0;
 }
-.vp-doc .dl-card__note,
-.dl-card__note {
-  margin: 0;
-  line-height: 1.55;
-  font-size: 0.85rem;
-  color: var(--vp-c-text-2);
-}
-/* long commands wrap onto their own lines rather than hiding behind a
-   horizontal scroll, which would also hide the Copy button's context */
-.dl-card__cmd {
-  display: block;
-  font-family: var(--vp-font-family-mono, monospace);
-  font-size: 0.82rem;
-  line-height: 1.6;
-  padding: 12px 14px;
-  border-radius: 8px;
-  background-color: var(--vp-c-bg);
-  border: 1px solid var(--vp-c-divider);
-  color: var(--vp-c-text-1);
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-.dl-card__cta {
-  margin-top: auto;
-  font-size: 0.95rem;
-  font-weight: 600;
-  color: #0969da;
+/* the card containers are links now; keep them free of link colour and the
+   grey chip behind inline code */
+.vp-doc .dl-card {
+  color: inherit;
+  font-weight: inherit;
   text-decoration: none;
 }
-.dark .dl-card__cta {
+.vp-doc .dl-card__registry,
+.vp-doc .dl-card__name {
+  color: var(--vp-c-text-1);
+  text-decoration: none;
+}
+.vp-doc a.dl-card__cta {
+  color: #0969da;
+  font-weight: 600;
+  text-decoration: none;
+}
+.dark .vp-doc a.dl-card__cta {
   color: #58a6ff;
 }
-.vp-doc .download-strip__note {
-  margin: 16px 0 0;
-  font-size: 0.9rem;
-  line-height: 1.6;
-  color: var(--vp-c-text-2);
-}
-.download-strip__note code {
-  font-size: 0.85em;
-}
-.download-strip__foot {
-  margin-top: 32px;
-  text-align: center;
-  line-height: 1.7;
-  font-size: 1rem;
-  color: var(--vp-c-text-2);
-}
-.download-strip__foot code {
-  font-size: 0.85em;
+.vp-doc .dl-card__cmd {
+  color: var(--vp-c-text-1);
+  background-color: var(--vp-c-bg);
+  border-color: var(--vp-c-divider);
+  text-decoration: none;
+  font-weight: 400;
 }
 
 /* VitePress renders hero -> features -> markdown content in DOM order.
@@ -522,7 +550,268 @@ body {
 }
 .vp-doc .dl-card__cmd {
   color: var(--vp-c-text-1);
+  background-color: var(--vp-c-bg);
+  border-color: var(--vp-c-divider);
   text-decoration: none;
   font-weight: 400;
 }
 
+
+/* ---------------------------------------------------------------------------
+   Prose rhythm.
+   Before this block every block element carried its own margin (16px on a
+   paragraph, 48px/16px on an h2, 24px/16px on a code block) on top of the
+   theme's border above each h2 and an explicit `---` in the markdown. Two
+   rules per section and a void around each one is what made the pages look
+   uneven. Every distance below comes from one scale, headings carry no rule,
+   and tables share one width.
+   --------------------------------------------------------------------------- */
+:root {
+  --fs-gap-xs: 8px;
+  --fs-gap-sm: 15px;
+  --fs-gap-md: 22px;
+  --fs-gap-lg: 40px;
+}
+
+/* text: one size and one leading across prose, lists, tables and quotes */
+.vp-doc p,
+.vp-doc li,
+.vp-doc td,
+.vp-doc th,
+.vp-doc blockquote,
+.vp-doc dd,
+.vp-doc dt {
+  font-size: 17px;
+  line-height: 1.7;
+}
+
+/* headings: space separates sections, not a line */
+.vp-doc h1 {
+  margin: 0 0 var(--fs-gap-md);
+  font-size: 2.15rem;
+  line-height: 1.2;
+}
+.vp-doc h2 {
+  margin: var(--fs-gap-lg) 0 var(--fs-gap-sm);
+  padding-top: 0;
+  border-top: 0;
+  font-size: 1.6rem;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+}
+.vp-doc h2 + p,
+.vp-doc h3 + p,
+.vp-doc h4 + p {
+  margin-top: 0;
+}
+.vp-doc h3 {
+  margin: var(--fs-gap-md) 0 var(--fs-gap-xs);
+  font-size: 1.24rem;
+  line-height: 1.35;
+}
+.vp-doc h4 {
+  margin: var(--fs-gap-md) 0 var(--fs-gap-xs);
+  font-size: 1.06rem;
+}
+
+/* paragraphs, lists and quotes step down the page at the same distance */
+.vp-doc p {
+  margin: var(--fs-gap-sm) 0;
+}
+.vp-doc ul,
+.vp-doc ol {
+  margin: var(--fs-gap-sm) 0;
+  padding-left: 1.4em;
+}
+.vp-doc li {
+  margin: var(--fs-gap-xs) 0;
+}
+.vp-doc li > p {
+  margin: var(--fs-gap-xs) 0;
+}
+.vp-doc li > ul,
+.vp-doc li > ol {
+  margin: var(--fs-gap-xs) 0;
+}
+.vp-doc li::marker {
+  color: var(--vp-c-text-2);
+}
+.vp-doc blockquote {
+  margin: var(--fs-gap-md) 0;
+  padding: var(--fs-gap-xs) 0 var(--fs-gap-xs) var(--fs-gap-sm);
+  border-left: 3px solid var(--vp-c-divider);
+}
+.vp-doc blockquote > p {
+  margin: var(--fs-gap-xs) 0;
+}
+
+/* code, tables and callouts keep the same distance from their neighbours */
+.vp-doc div[class*='language-'],
+.vp-doc .custom-block,
+.vp-doc .mermaid,
+.vp-doc table {
+  margin: var(--fs-gap-md) 0;
+}
+
+/* one table width, so two tables on a page line up at both edges */
+.vp-doc table {
+  display: table;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 17px;
+}
+.vp-doc th,
+.vp-doc td {
+  padding: 10px 14px;
+  text-align: left;
+  vertical-align: top;
+  border: 1px solid var(--vp-c-divider);
+}
+
+/* a rule is a separator, not a spacer; the prose uses few of them now */
+.vp-doc hr {
+  margin: var(--fs-gap-lg) 0;
+  border: 0;
+  border-top: 1px solid var(--vp-c-divider);
+}
+
+/* the diagrams were drawn small and centered in the column; let them use the
+   width they have, so their labels stay readable */
+.vp-doc .mermaid {
+  display: flex;
+  justify-content: center;
+  overflow-x: auto;
+}
+/* mermaid writes an inline `max-width: <n>px` on the svg; it stays at its own
+   size (readable labels), shrinks to the column when it is wider, and
+   scrolls sideways below that instead of squeezing the text */
+.vp-doc .mermaid svg {
+  max-width: 520px !important;
+  height: auto;
+}
+
+/* The right-hand outline cut every long heading to "…", so a reader could not
+   tell two entries apart. Wrap the label instead and keep the list flush. */
+.VPDocAsideOutline .outline-link {
+  white-space: normal;
+  text-overflow: clip;
+  line-height: 1.45;
+}
+
+/* The home page is shorter than most screens. The layout grows its content box
+   to fill the viewport, which left a large empty band above the footer; on
+   this page the footer follows the content instead. */
+.VPContent.is-home {
+  flex-grow: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+/* Narrow screens: the container already holds 24px, so the strip drops its
+   own; a long install command wraps instead of hiding behind a scroll, and
+   the platform cards pair up so the page is not one card per screen. */
+@media (max-width: 639px) {
+  .download-strip {
+    padding: 8px 0 0;
+  }
+  .download-strip__grid--binaries {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .vp-doc .dl-card__cmd {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .dl-card {
+    padding: 16px;
+  }
+  .dl-card--binary {
+    padding: 14px 16px;
+  }
+}
+
+/* Registry cards lost their big total to the chart card, so they are one short
+   block: mark and name, the command, one link. */
+.vp-doc .dl-card--registry {
+  gap: 10px;
+}
+
+/* the brand marks are filled paths, not strokes */
+.dl-card__icon svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+  stroke: none;
+}
+
+/* one chart for both registries, so the two lines share a scale */
+.vp-doc .dl-card--chart {
+  gap: 10px;
+  margin: 12px 0 0;
+}
+.dl-card__range {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--vp-c-text-2);
+}
+.dl-card__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: var(--vp-c-text-2);
+}
+.dl-card__legend b {
+  color: var(--vp-c-text-1);
+  font-weight: 700;
+}
+.dl-card__dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+.dl-card__dot--npm {
+  background: #cb3837;
+}
+.dl-card__dot--crates {
+  background: #0b7031;
+}
+.dark .dl-card__dot--crates {
+  background: #35d873;
+}
+.vp-doc .dl-card__chart {
+  display: block;
+  width: 100%;
+  height: 106px;
+  margin: 2px 0 0;
+}
+.dl-card__chart-grid {
+  stroke: var(--vp-c-divider);
+  stroke-width: 1;
+}
+.dl-card__series {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.dl-card__series--npm {
+  stroke: #cb3837;
+}
+.dl-card__series--crates {
+  stroke: #0b7031;
+}
+.dark .dl-card__series--crates {
+  stroke: #35d873;
+}
+
+/* the footer line read as a stray border under the last section; the page
+   already ends with a clear gap, so the rule goes (the theme's own rule is
+   scoped, hence the !important) */
+.VPFooter,
+.VPFooter.has-sidebar {
+  border-top: 0 !important;
+}
