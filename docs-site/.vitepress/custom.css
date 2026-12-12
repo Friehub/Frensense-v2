@@ -1,0 +1,817 @@
+/* frensense v2 docs - v1-matched theme (green brand, Urbanist/Inter, glow bg) */
+/* Fonts are loaded asynchronously via non-blocking <link rel="preload"> in config.mts */
+
+/* Readability: the theme's 16px base reads small across the wide layout, so
+   the site runs one step larger. Prose gets a little more still. */
+html,
+body {
+  font-size: 17px;
+}
+
+:root {
+  --vp-font-family-base: "Urbanist", "Inter", "Geist", "SF Pro Display",
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+  /* v1 brand: green. Text and borders need a deeper green than the button
+     fill: #1cc858 on white is only 2.2:1, far below the 4.5:1 that body text
+     needs, so brand-1 is the dark green here and the bright green is kept for
+     surfaces (buttons below, dark mode, glows). */
+  --vp-c-brand-1: #0b7031; /* 6.2:1 on white */
+  --vp-c-brand-2: #085b28; /* 8.3:1, hover */
+  --vp-c-brand-3: #064420; /* 11.3:1, pressed */
+  --vp-c-brand-soft: rgba(28, 200, 88, 0.14);
+
+  --vp-button-brand-border: transparent;
+  --vp-button-brand-bg: #1cc858;
+  --vp-button-brand-hover-bg: #1ab44f;
+  --vp-button-brand-active-bg: #17a046;
+  --vp-button-brand-text: #04120a;
+  --vp-button-brand-hover-text: #04120a;
+  --vp-button-brand-active-text: #04120a;
+
+  /* hero name: v1 green gradient, deepened for legibility on the light page
+     (every stop clears 3:1 for large text) */
+  --vp-home-hero-name-color: transparent;
+  --vp-home-hero-name-background: linear-gradient(120deg, #0b7031, #14853a);
+}
+
+/* v1 dark palette */
+.dark {
+  /* on the near-black page the bright green is legible (8.9:1), so dark mode
+     keeps the v1 colour and the light-mode deepening does not apply */
+  --vp-c-brand-1: #35d873; /* 10.6:1 */
+  --vp-c-brand-2: #1cc858;
+  --vp-c-brand-3: #17a046;
+  --vp-home-hero-name-background: linear-gradient(120deg, #1cc858, #7ee2a4);
+
+  --vp-c-bg: #0a0a0a;
+  --vp-c-bg-alt: #111111;
+  --vp-c-bg-elv: #161616;
+  --vp-c-bg-soft: #161616;
+  --vp-c-divider: #222222;
+  --vp-c-border: #333333;
+  --vp-c-gutter: #222222;
+}
+
+/* v1 body: near-black with fixed green radial glows */
+.dark body {
+  background-color: #0a0a0a;
+  background-image:
+    radial-gradient(circle at 15% 50%, rgba(28, 200, 88, 0.06), transparent 25%),
+    radial-gradient(circle at 85% 30%, rgba(28, 200, 88, 0.06), transparent 25%);
+  background-attachment: fixed;
+}
+
+/* nav: dark translucent bar like v1 */
+.dark .VPNavBar:not(.home) {
+  background-color: rgba(10, 10, 10, 0.45) !important;
+  backdrop-filter: blur(24px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+}
+
+/* no divider line under the nav on the home page */
+.VPNavBar.home .divider {
+  display: none !important;
+}
+
+/* Home page is two blocks: the hero, then the download section. The hero
+   gets clear room under the fixed nav so it never crowds or overlaps it,
+   and the download section follows after its own gap. */
+.VPHomeHero {
+  /* top offset = announcement bar (if shown) + fixed nav + a short gap */
+  padding-top: calc(
+    var(--vp-layout-top-height, 0px) + var(--vp-nav-height, 64px) + 28px
+  ) !important;
+  padding-bottom: 20px !important;
+}
+.VPHomeHero .name,
+.VPHomeHero .text {
+  letter-spacing: -0.4px;
+}
+.VPHomeHero .name {
+  font-size: 2.7rem !important;
+  line-height: 1.1 !important;
+  margin-bottom: 2px !important;
+}
+.VPHomeHero .text {
+  font-size: 1.85rem !important;
+  line-height: 1.2 !important;
+  margin-bottom: 14px !important;
+}
+.VPHomeHero .tagline {
+  font-size: 1.05rem !important;
+  line-height: 1.55 !important;
+  max-width: 620px;
+  margin: 0 auto !important;
+}
+/* the hero is one centered column: name, text, tagline and actions all sit on
+   the page's center line, with the tagline's measure kept for readability */
+.VPHomeHero .container {
+  text-align: center;
+}
+/* VitePress lays name + text out in a flex heading, so text-align alone leaves
+   them at the left edge; center the flex items themselves. */
+.VPHomeHero .heading {
+  align-items: center;
+  justify-content: center;
+}
+.VPHomeHero .main {
+  max-width: 720px;
+  margin: 0 auto;
+}
+.VPHomeHero .actions {
+  justify-content: center;
+  margin-top: 22px !important;
+  gap: 10px !important;
+}
+
+/* doc headings tracking */
+.vp-doc h1 {
+  letter-spacing: -0.02em;
+}
+
+/* v1 "showcase" sections (used on landing page) */
+.showcase-container {
+  max-width: 900px;
+  margin: 2rem auto 4rem;
+  padding: 0 1.5rem;
+}
+.showcase-title {
+  font-size: 2.2rem;
+  font-weight: 700;
+  text-align: left;
+  margin-bottom: 1.5rem;
+  letter-spacing: -0.02em;
+}
+.showcase-subtitle {
+  text-align: left;
+  color: var(--vp-c-text-2);
+  margin-bottom: 3rem;
+  font-size: 1.1rem;
+}
+.about-section {
+  margin-bottom: 4rem;
+}
+.about-section p {
+  color: var(--vp-c-text-2);
+  font-size: 1.15rem;
+  line-height: 1.7;
+  margin-bottom: 1.5rem;
+  text-align: left;
+}
+.about-section strong {
+  color: var(--vp-c-text-1);
+}
+
+/* features: v1 uses flat soft-bg cards with 12px radius */
+.VPFeature {
+  border: 1px solid var(--vp-c-bg-soft);
+  border-radius: 12px;
+  background-color: var(--vp-c-bg-soft);
+  transition: border-color 0.25s, background-color 0.25s;
+}
+.VPFeature:hover {
+  border-color: var(--vp-c-brand-1);
+}
+
+/* v1 archive callout */
+.v1-note {
+  border: 1px solid var(--vp-c-brand-1);
+  border-radius: 8px;
+  padding: 12px 16px;
+  background: var(--vp-c-brand-soft);
+}
+
+/* Home page download section. Two rows: registry cards, then one card per
+   platform. Each card is a flat block with the same 12px radius, the same
+   inner gaps and one link at the bottom, so the two rows read as one set. */
+.download-strip {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 8px 24px 0;
+  text-align: left;
+}
+/* the strip sits in the home markdown container: the gap below the hero is
+   the one set on the hero, and the footer keeps its own 16px */
+.VPHome > .vp-doc.container {
+  padding-top: 0 !important;
+  padding-bottom: 16px !important;
+}
+.vp-doc .download-strip__title {
+  margin: 0 0 18px;
+  padding: 0;
+  border: 0;
+  font-size: 1.7rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-align: center;
+}
+.vp-doc .download-strip__subhead {
+  margin: 24px 0 10px;
+  padding: 0;
+  border: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--vp-c-text-2);
+}
+.download-strip__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 14px;
+  align-items: stretch;
+}
+.download-strip__grid--binaries {
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+
+/* one card shape for both rows */
+.dl-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 18px 20px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 12px;
+  background-color: var(--vp-c-bg-soft);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.2s;
+}
+.dl-card:hover {
+  border-color: var(--vp-c-brand-1);
+}
+.dl-card__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.dl-card__registry {
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--vp-c-text-1);
+  text-decoration: none;
+}
+.dl-card__stat {
+  margin-left: auto;
+  text-align: right;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+  color: var(--vp-c-text-1);
+}
+.dl-card__stat em {
+  display: block;
+  margin-top: 3px;
+  font-style: normal;
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--vp-c-text-2);
+}
+
+/* the command and its Copy button share one row, so neither floats */
+.dl-card__cmdrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.dl-card__cmd {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+  background-color: var(--vp-c-bg);
+  color: var(--vp-c-text-1);
+  font-family: var(--vp-font-family-mono, monospace);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+.dl-card__copy {
+  flex: 0 0 auto;
+  padding: 6px 14px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+  background-color: var(--vp-c-bg);
+  color: var(--vp-c-text-1);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.2s, color 0.2s;
+}
+.dl-card__copy:hover,
+.dl-card__copy:focus-visible {
+  border-color: var(--vp-c-brand-1);
+}
+.dl-card__copy--done {
+  border-color: var(--vp-c-brand-1);
+  color: var(--vp-c-brand-1);
+}
+.dl-card__cta {
+  margin-top: auto;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #0969da;
+  text-decoration: none;
+}
+.dark .dl-card__cta {
+  color: #58a6ff;
+}
+
+/* platform card: device icon and name on one row, then the build detail */
+.dl-card--binary {
+  gap: 6px;
+  padding: 16px 18px;
+}
+.dl-card__os {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.dl-card__icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: var(--vp-c-text-1);
+}
+.dl-card__icon svg {
+  width: 22px;
+  height: 22px;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+.dl-card__name {
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--vp-c-text-1);
+}
+/* out-specifies the `.vp-doc p` prose rule, which would otherwise give this
+   one line doc-sized type and 16px margins */
+.vp-doc .dl-card__platform-detail,
+.dl-card__platform-detail {
+  margin: 0 0 4px;
+  padding-left: 31px;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--vp-c-text-2);
+}
+.vp-doc .dl-card--binary .dl-card__cta {
+  padding-left: 31px;
+}
+
+.vp-doc .download-strip__foot {
+  margin: 10px 0 0;
+  text-align: left;
+  line-height: 1.6;
+  font-size: 0.82rem;
+  color: var(--vp-c-text-2);
+}
+.vp-doc .download-strip__note {
+  margin: 16px 0 0;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  color: var(--vp-c-text-2);
+}
+.download-strip__note code,
+.download-strip__foot code {
+  font-size: 0.85em;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+/* the card containers are links now; keep them free of link colour and the
+   grey chip behind inline code */
+.vp-doc .dl-card {
+  color: inherit;
+  font-weight: inherit;
+  text-decoration: none;
+}
+.vp-doc .dl-card__registry,
+.vp-doc .dl-card__name {
+  color: var(--vp-c-text-1);
+  text-decoration: none;
+}
+.vp-doc a.dl-card__cta {
+  color: #0969da;
+  font-weight: 600;
+  text-decoration: none;
+}
+.dark .vp-doc a.dl-card__cta {
+  color: #58a6ff;
+}
+.vp-doc .dl-card__cmd {
+  color: var(--vp-c-text-1);
+  background-color: var(--vp-c-bg);
+  border-color: var(--vp-c-divider);
+  text-decoration: none;
+  font-weight: 400;
+}
+
+/* VitePress renders hero -> features -> markdown content in DOM order.
+   The home page has no feature grid, so only the markdown wrapper needs
+   ordering: the download section comes right after the hero.
+   The wrapper is `.vp-doc container` (there is no VPHomeContent class
+   on the rendered element). */
+.VPHome {
+  display: flex;
+  flex-direction: column;
+}
+.VPHome > .VPHero {
+  order: 1;
+}
+.VPHome > .vp-doc.container {
+  order: 2;
+}
+
+/* High contrast, legible typography across docs and tables (no faint mint green text) */
+.vp-doc {
+  color: var(--vp-c-text-1);
+  font-size: 17px;
+}
+
+/* prose one step above the theme default (16px / 28px line) */
+.vp-doc p,
+.vp-doc li,
+.vp-doc summary,
+.vp-doc td,
+.vp-doc th,
+.vp-doc blockquote,
+.vp-doc dt,
+.vp-doc dd {
+  font-size: 17.5px;
+  line-height: 1.75;
+}
+
+/* navigation and sidebar match the larger base */
+.VPNavBarMenuLink,
+.VPNavBarMenuGroup .text {
+  font-size: 15px;
+}
+.VPSidebarItem .text {
+  font-size: 16px;
+}
+.VPDocAsideOutline .outline-link {
+  font-size: 15px;
+}
+
+.vp-doc a {
+  color: #0969da;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 500;
+}
+
+.vp-doc a:hover {
+  color: #0550ae;
+}
+
+.dark .vp-doc a {
+  color: #58a6ff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 500;
+}
+
+.dark .vp-doc a:hover {
+  color: #79c0ff;
+}
+
+/* Inline code that is part of a link takes the link's colour and drops the
+   grey chip fill. A grey block around the words hid them among the other
+   code chips and stopped them reading as links at all. */
+.vp-doc a > code,
+.vp-doc a code {
+  background-color: transparent;
+  color: inherit;
+  padding: 0;
+  font-size: 0.95em;
+}
+
+/* Accessible tables with distinct borders and headers */
+.vp-doc table {
+  width: 100%;
+  margin: 1.5rem 0;
+  border-collapse: collapse;
+}
+
+.vp-doc th {
+  background-color: var(--vp-c-bg-soft);
+  font-weight: 600;
+  color: var(--vp-c-text-1) !important;
+}
+
+.vp-doc td {
+  color: var(--vp-c-text-1) !important;
+}
+
+/* Download-strip cards are containers, not links: only the explicit CTA at
+   the foot of each card goes anywhere. The registry name is plain text, so a
+   tap anywhere in the card body does nothing instead of opening a registry.
+   (These selectors out-specify the `.vp-doc a` rule above.) */
+.vp-doc .dl-card {
+  color: inherit;
+  font-weight: inherit;
+  text-decoration: none;
+}
+.vp-doc .dl-card__registry {
+  color: var(--vp-c-text-1);
+  font-weight: 700;
+  text-decoration: none;
+}
+.vp-doc a.dl-card__cta {
+  color: #0969da;
+  font-weight: 600;
+  text-decoration: none;
+}
+.dark .vp-doc a.dl-card__cta {
+  color: #58a6ff;
+}
+.vp-doc .dl-card__cmd {
+  color: var(--vp-c-text-1);
+  background-color: var(--vp-c-bg);
+  border-color: var(--vp-c-divider);
+  text-decoration: none;
+  font-weight: 400;
+}
+
+
+/* ---------------------------------------------------------------------------
+   Prose rhythm.
+   Before this block every block element carried its own margin (16px on a
+   paragraph, 48px/16px on an h2, 24px/16px on a code block) on top of the
+   theme's border above each h2 and an explicit `---` in the markdown. Two
+   rules per section and a void around each one is what made the pages look
+   uneven. Every distance below comes from one scale, headings carry no rule,
+   and tables share one width.
+   --------------------------------------------------------------------------- */
+:root {
+  --fs-gap-xs: 8px;
+  --fs-gap-sm: 15px;
+  --fs-gap-md: 22px;
+  --fs-gap-lg: 40px;
+}
+
+/* text: one size and one leading across prose, lists, tables and quotes */
+.vp-doc p,
+.vp-doc li,
+.vp-doc td,
+.vp-doc th,
+.vp-doc blockquote,
+.vp-doc dd,
+.vp-doc dt {
+  font-size: 17px;
+  line-height: 1.7;
+}
+
+/* headings: space separates sections, not a line */
+.vp-doc h1 {
+  margin: 0 0 var(--fs-gap-md);
+  font-size: 2.15rem;
+  line-height: 1.2;
+}
+.vp-doc h2 {
+  margin: var(--fs-gap-lg) 0 var(--fs-gap-sm);
+  padding-top: 0;
+  border-top: 0;
+  font-size: 1.6rem;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+}
+.vp-doc h2 + p,
+.vp-doc h3 + p,
+.vp-doc h4 + p {
+  margin-top: 0;
+}
+.vp-doc h3 {
+  margin: var(--fs-gap-md) 0 var(--fs-gap-xs);
+  font-size: 1.24rem;
+  line-height: 1.35;
+}
+.vp-doc h4 {
+  margin: var(--fs-gap-md) 0 var(--fs-gap-xs);
+  font-size: 1.06rem;
+}
+
+/* paragraphs, lists and quotes step down the page at the same distance */
+.vp-doc p {
+  margin: var(--fs-gap-sm) 0;
+}
+.vp-doc ul,
+.vp-doc ol {
+  margin: var(--fs-gap-sm) 0;
+  padding-left: 1.4em;
+}
+.vp-doc li {
+  margin: var(--fs-gap-xs) 0;
+}
+.vp-doc li > p {
+  margin: var(--fs-gap-xs) 0;
+}
+.vp-doc li > ul,
+.vp-doc li > ol {
+  margin: var(--fs-gap-xs) 0;
+}
+.vp-doc li::marker {
+  color: var(--vp-c-text-2);
+}
+.vp-doc blockquote {
+  margin: var(--fs-gap-md) 0;
+  padding: var(--fs-gap-xs) 0 var(--fs-gap-xs) var(--fs-gap-sm);
+  border-left: 3px solid var(--vp-c-divider);
+}
+.vp-doc blockquote > p {
+  margin: var(--fs-gap-xs) 0;
+}
+
+/* code, tables and callouts keep the same distance from their neighbours */
+.vp-doc div[class*='language-'],
+.vp-doc .custom-block,
+.vp-doc .mermaid,
+.vp-doc table {
+  margin: var(--fs-gap-md) 0;
+}
+
+/* one table width, so two tables on a page line up at both edges */
+.vp-doc table {
+  display: table;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 17px;
+}
+.vp-doc th,
+.vp-doc td {
+  padding: 10px 14px;
+  text-align: left;
+  vertical-align: top;
+  border: 1px solid var(--vp-c-divider);
+}
+
+/* a rule is a separator, not a spacer; the prose uses few of them now */
+.vp-doc hr {
+  margin: var(--fs-gap-lg) 0;
+  border: 0;
+  border-top: 1px solid var(--vp-c-divider);
+}
+
+/* the diagrams were drawn small and centered in the column; let them use the
+   width they have, so their labels stay readable */
+.vp-doc .mermaid {
+  display: flex;
+  justify-content: center;
+  overflow-x: auto;
+}
+/* mermaid writes an inline `max-width: <n>px` on the svg; it stays at its own
+   size (readable labels), shrinks to the column when it is wider, and
+   scrolls sideways below that instead of squeezing the text */
+.vp-doc .mermaid svg {
+  max-width: 520px !important;
+  height: auto;
+}
+
+/* The right-hand outline cut every long heading to "…", so a reader could not
+   tell two entries apart. Wrap the label instead and keep the list flush. */
+.VPDocAsideOutline .outline-link {
+  white-space: normal;
+  text-overflow: clip;
+  line-height: 1.45;
+}
+
+/* The home page is shorter than most screens. The layout grows its content box
+   to fill the viewport, which left a large empty band above the footer; on
+   this page the footer follows the content instead. */
+.VPContent.is-home {
+  flex-grow: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+/* Narrow screens: the container already holds 24px, so the strip drops its
+   own; a long install command wraps instead of hiding behind a scroll, and
+   the platform cards pair up so the page is not one card per screen. */
+@media (max-width: 639px) {
+  .download-strip {
+    padding: 8px 0 0;
+  }
+  .download-strip__grid--binaries {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .vp-doc .dl-card__cmd {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .dl-card {
+    padding: 16px;
+  }
+  .dl-card--binary {
+    padding: 14px 16px;
+  }
+}
+
+/* Registry cards lost their big total to the chart card, so they are one short
+   block: mark and name, the command, one link. */
+.vp-doc .dl-card--registry {
+  gap: 10px;
+}
+
+/* the brand marks are filled paths, not strokes */
+.dl-card__icon svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+  stroke: none;
+}
+
+/* one chart for both registries, so the two lines share a scale */
+.vp-doc .dl-card--chart {
+  gap: 10px;
+  margin: 12px 0 0;
+}
+.dl-card__range {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--vp-c-text-2);
+}
+.dl-card__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: var(--vp-c-text-2);
+}
+.dl-card__legend b {
+  color: var(--vp-c-text-1);
+  font-weight: 700;
+}
+.dl-card__dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+.dl-card__dot--npm {
+  background: #cb3837;
+}
+.dl-card__dot--crates {
+  background: #0b7031;
+}
+.dark .dl-card__dot--crates {
+  background: #35d873;
+}
+.vp-doc .dl-card__chart {
+  display: block;
+  width: 100%;
+  height: 106px;
+  margin: 2px 0 0;
+}
+.dl-card__chart-grid {
+  stroke: var(--vp-c-divider);
+  stroke-width: 1;
+}
+.dl-card__series {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.dl-card__series--npm {
+  stroke: #cb3837;
+}
+.dl-card__series--crates {
+  stroke: #0b7031;
+}
+.dark .dl-card__series--crates {
+  stroke: #35d873;
+}
+
+/* the footer line read as a stray border under the last section; the page
+   already ends with a clear gap, so the rule goes (the theme's own rule is
+   scoped, hence the !important) */
+.VPFooter,
+.VPFooter.has-sidebar {
+  border-top: 0 !important;
+}

@@ -160,11 +160,16 @@ const DOCS_SIDEBAR = [
     items: [
       { text: 'CI and agent gating', link: '/guide/github-actions' },
       { text: 'AI agents (MCP)', link: '/guide/mcp' },
-      { text: 'Editors (LSP)', link: '/guide/lsp' },
-      { text: 'Language crate (Rust)', link: '/guide/library' },
-      { text: 'Bundler crate (Rust)', link: '/guide/bundler-crate' },
-      { text: 'Engine crate (Rust)', link: '/guide/engine-crate' },
-      { text: 'Language crate details (Rust)', link: '/guide/lang-crate-library' }
+      { text: 'Editors (LSP)', link: '/guide/lsp' }
+    ]
+  },
+  {
+    text: 'Rust API',
+    items: [
+      { text: 'Language crate', link: '/guide/library' },
+      { text: 'Language crate details', link: '/guide/lang-crate-library' },
+      { text: 'Bundler crate', link: '/guide/bundler-crate' },
+      { text: 'Engine crate', link: '/guide/engine-crate' }
     ]
   },
   {
@@ -206,7 +211,7 @@ export default withMermaid(defineConfig({
     ['link', { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' }],
     ['link', { rel: 'preload', as: 'style', href: 'https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap' }],
     ['link', { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap', media: 'print', onload: "this.media='all'" }],
-    ['noscript', {}, '<link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap\">'],
+    ['noscript', {}, '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">'],
     ['script', { type: 'application/ld+json' }, JSON.stringify({
       '@context': 'https://schema.org',
       '@type': 'SoftwareApplication',
