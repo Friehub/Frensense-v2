@@ -96,9 +96,14 @@ pub(super) fn classify_js(kind: &str) -> NodeRole {
         "object" | "array" | "parenthesized_expression" => NodeRole::Composite,
         "import_statement" => NodeRole::Import,
         "export_statement" => NodeRole::Export,
-        "identifier" | "property_identifier" | "shorthand_property_identifier" => {
-            NodeRole::Identifier
-        }
+        // `this` is the method's receiver, a value like any variable: unmapped
+        // it classified as `Other`, so `this.cmd = c` emitted no store and
+        // `return this` returned nothing.
+        "identifier"
+        | "property_identifier"
+        | "shorthand_property_identifier"
+        | "this"
+        | "super" => NodeRole::Identifier,
         "string" | "template_string" | "number" | "true" | "false" | "null" | "undefined"
         | "regex" => NodeRole::Literal,
 

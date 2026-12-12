@@ -739,6 +739,28 @@ fn lower_one(
 ) -> FunctionIR {
     let mut ctx = LoweringContext::new_with_facts(spec, source, name.to_string(), facts);
 
+    // A method's receiver is a formal at slot 0: `this.cmd = c` writes
+    // through it, and a virtual call site passes its receiver there. Without
+    // it the body's `this` was an unbound variable and every member store on
+    // it was invisible to the caller.
+    if let frensense_lang::spec::NodeRole::Function {
+        is_method: true, ..
+    } = spec.classify(fn_node.kind())
+    {
+        let this = ctx.ir.new_var(VarMetadata {
+            source_name: Some("this".to_string()),
+            type_name: None,
+            byte_range: Some((fn_node.start_byte(), fn_node.end_byte())),
+            is_memory_state: false,
+            object_keys: Vec::new(),
+            declared: true,
+        });
+        ctx.ir.parameters.push(this);
+        if let Some(scope) = ctx.env.last_mut() {
+            scope.insert("this".to_string(), this);
+        }
+    }
+
     // The list lives wherever the grammar puts it: a `parameters` field for
     // most languages, one declarator hop further for C (`function_definition →
     // declarator → function_declarator → parameters`). `function_params`

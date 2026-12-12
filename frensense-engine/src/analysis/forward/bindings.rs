@@ -42,6 +42,7 @@ impl<'a> ProgramSvfg<'a> {
             let ir = self.functions[fi].ir;
             let fname = self.functions[fi].name.clone();
             let mut bindings: Vec<CallBinding> = Vec::new();
+            let mut receiver_alias: FxHashMap<VarId, VarId> = FxHashMap::default();
             let mut arg_slots: FxHashMap<NodeKey, (usize, crate::graph::svfg::ArgSlot)> =
                 FxHashMap::default();
 
@@ -166,6 +167,19 @@ impl<'a> ProgramSvfg<'a> {
                         }
                     }
 
+                    // A callee that returns its own receiver keeps the
+                    // object: `qb.setCommand(x).build()` calls `build` on the
+                    // same object `setCommand` wrote.
+                    if let (Some(dest), Some(Operand::Var(r))) = (dest, receiver)
+                        && callees.iter().any(|&gi| {
+                            self.functions
+                                .get(gi)
+                                .is_some_and(|e| returns_param_zero(e.ir))
+                        })
+                    {
+                        receiver_alias.insert(dest, *r);
+                    }
+
                     bindings.push(CallBinding {
                         call_site,
                         callees,
@@ -186,8 +200,47 @@ impl<'a> ProgramSvfg<'a> {
                 }
             }
 
-            self.functions[fi].bindings = bindings;
-            self.functions[fi].arg_slots = arg_slots;
+            if let Some(entry) = self.functions.get_mut(fi) {
+                entry.bindings = bindings;
+                entry.arg_slots = arg_slots;
+                entry.receiver_alias = receiver_alias;
+            }
         }
     }
+}
+
+/// True when the function returns its first formal (its receiver) on some
+/// path, following the copies that formal goes through.
+fn returns_param_zero(ir: &FunctionIR) -> bool {
+    let Some(&recv) = ir.parameters.first() else {
+        return false;
+    };
+    let mut roots: FxHashSet<VarId> = FxHashSet::from_iter([recv]);
+    loop {
+        let mut grew = false;
+        for block in ir.blocks.values() {
+            for instr in &block.instructions {
+                if let Instruction::Assign {
+                    dest,
+                    src: Operand::Var(src),
+                } = instr
+                    && roots.contains(src)
+                    && roots.insert(*dest)
+                {
+                    grew = true;
+                }
+            }
+        }
+        if !grew {
+            break;
+        }
+    }
+    ir.blocks.values().any(|blk| {
+        matches!(
+            &blk.terminator,
+            Terminator::Return {
+                src: Some(Operand::Var(v)),
+            } if roots.contains(v)
+        )
+    })
 }

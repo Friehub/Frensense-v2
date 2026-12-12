@@ -83,6 +83,27 @@ what this crate does.
   in `graph/callgraph/element_calls.rs`, `graph/svfg/builtins.rs`,
   `analysis/value_addr.rs`, `analysis/value_info.rs` and
   `analysis/taint/engine/guard_paths.rs`, so no file grew past its size limit.
+- **Named arguments, class receivers and container transforms keep their
+  data.** Three more shapes lost the flow at a call boundary.
+  - A Python keyword argument (`run(cmd=q)`) bound to the callee's positional
+    slot, so a callee that reads `param.get("name")` from its formals saw no
+    source. The new pass keys an argument on its own name and joins it to that
+    formal read. `probe_61_python_kwargs_interprocedural` passes.
+  - `this` and `super` were not identifiers, so a method body that read
+    `this.field` had no receiver. They lower as `NodeRole::Identifier` now,
+    every method gets a receiver formal named `this` at slot 0, and a call
+    that returns its receiver records a receiver alias, so two calls on one
+    object pair their `this.field` store and load. A constructor guess from an
+    uppercase name may only bind a bare program name, never a
+    class-qualified key, which keeps package-scoped sinks correct.
+    `probe_64_method_chaining_fluent` passes.
+  - `map`, `filter`, `slice`, `concat`, `Promise.all` and `append` return a
+    new container, so an element read of the result matched no store. The
+    object-root pass follows those transforms to the source container.
+    `probe_async_04_promise_all_aggregate` passes.
+  The new passes live in `analysis/forward/named_args.rs`,
+  `analysis/forward/receiver_edges.rs` and
+  `analysis/forward/heap_model.rs`.
 
 ### Breaking
 

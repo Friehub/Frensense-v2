@@ -65,6 +65,27 @@ impl<'a> CallGraphBuilder<'a> {
         (cur, fields)
     }
 
+    /// Follow `v`'s alias chain to a class allocation, if any.
+    pub(super) fn follow_alias_to_class(&self, v: VarId, f: &FnFacts) -> Option<String> {
+        let mut cur = v;
+        let mut hops = 0;
+        loop {
+            if let Some(c) = f.classes.get(&cur) {
+                return Some(c.clone());
+            }
+            let next = f.aliases.get(&cur)?;
+            if *next == cur {
+                return None;
+            }
+            if hops > 32 {
+                crate::telemetry::Cap::CallgraphHops.record();
+                return None;
+            }
+            cur = *next;
+            hops += 1;
+        }
+    }
+
     /// The variable at the end of `v`'s copy chain.
     pub(super) fn alias_root(&self, f: &FnFacts, v: VarId) -> VarId {
         let mut cur = v;
@@ -75,5 +96,16 @@ impl<'a> CallGraphBuilder<'a> {
             }
         }
         cur
+    }
+}
+
+/// True when `name` names a constructor by convention: one plain identifier
+/// with an upper-case first letter (`new QueryBuilder()` lowers to a static
+/// call spelled `QueryBuilder`).
+pub(super) fn is_constructor_name(name: &str) -> bool {
+    let mut chars = name.chars();
+    match chars.next() {
+        Some(first) => first.is_ascii_uppercase() && chars.all(|c| c.is_alphanumeric() || c == '_'),
+        None => false,
     }
 }

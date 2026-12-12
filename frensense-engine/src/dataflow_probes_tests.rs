@@ -663,7 +663,6 @@ mod tier2_interprocedural_probes {
     }
 
     #[test]
-    #[ignore = "Blind spot: Python interprocedural kwargs dictionary unpacking"]
     fn probe_61_python_kwargs_interprocedural() {
         let src = r#"
 def execute_runner(**kwargs):
@@ -709,7 +708,6 @@ def test(request):
     }
 
     #[test]
-    #[ignore = "Blind spot: Fluent method chaining receiver identity"]
     fn probe_64_method_chaining_fluent() {
         let src = r#"
             class QueryBuilder {

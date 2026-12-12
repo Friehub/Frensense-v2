@@ -71,6 +71,12 @@ pub(crate) mod closure;
 pub(crate) mod edges;
 #[cfg(test)]
 mod higher_order_tests;
+/// Keyword arguments that reach a callee's `**kwargs`.
+pub(crate) mod named_args;
+/// The heap model the cross-function passes share.
+pub(crate) mod heap_model;
+/// Two methods called on the same object.
+pub(crate) mod receiver_edges;
 /// Source, sink and sanitizer predicates over the fact table.
 pub(crate) mod predicates;
 pub(crate) mod returned;
@@ -106,6 +112,10 @@ pub struct FunctionEntry<'a> {
     pub bindings: Vec<CallBinding>,
     /// Arg use-node key → `(binding index, formal slot)`.
     pub arg_slots: FxHashMap<NodeKey, (usize, crate::graph::svfg::ArgSlot)>,
+    /// Call result → the receiver it stands for, when the callee returns its
+    /// own receiver (`qb.setCommand(x).build()`: the second call's receiver is
+    /// the first call's result, the same object).
+    pub receiver_alias: FxHashMap<VarId, VarId>,
     /// Filled bottom-up while the program-level value-flow structure is built.
     pub summary: Option<TaintSummary>,
 }
@@ -193,6 +203,7 @@ impl<'a> ProgramSvfg<'a> {
                     def_site,
                     bindings: Vec::new(),
                     arg_slots: FxHashMap::default(),
+                    receiver_alias: FxHashMap::default(),
                     summary: None,
                 }
             })
@@ -266,6 +277,7 @@ impl<'a> ProgramSvfg<'a> {
         prog.install_cross_edges(facts);
         prog.install_returned_field_edges();
         prog.install_outparam_edges();
+        prog.install_named_arg_edges();
         if crate::debug_flags::DebugFlags::get().mem {
             eprintln!(
                 "[mem]   cross_edges={} rss_kb={}",
@@ -274,6 +286,7 @@ impl<'a> ProgramSvfg<'a> {
             );
         }
         prog.install_heap_cross_edges();
+        prog.install_receiver_cross_edges();
         if crate::debug_flags::DebugFlags::get().mem {
             eprintln!(
                 "[mem]   heap_cross={} rss_kb={}",
