@@ -137,6 +137,8 @@ docs-site/.vitepress/cache/
 !docs/FRENSENSE_CORPUS_GUIDE.md
 !docs/TEACHABILITY.md
 !docs/SPEC_FALSE_POSITIVE_REDUCTION.md
+# The engine design/PM reference the engine contract points at.
+!docs/ENGINE_DESIGN.md
 !docs-site/**
 # The re-include above is a whole-subtree negation, so it also re-includes the
 # `__pycache__/` rules further up. Interpreter bytecode is rebuilt by running

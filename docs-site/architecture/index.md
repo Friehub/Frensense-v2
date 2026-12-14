@@ -62,6 +62,7 @@ These are the engine's current limits.
 
 ## Chapters
 
+- [Engine design](/architecture/engine-design) — crate layering, every pipeline stage, and the algorithms
 - [The program graph](/architecture/program-graph)
 - [Checkers](/architecture/checkers)
 - [Benchmarks](/architecture/benchmarks)
