@@ -75,6 +75,23 @@ artifact compatibility.
   output. Existing `lint::...` public paths remain available; lint behavior is
   unchanged.
 
+### Fixed
+
+- **A literal diff no longer publishes weak cryptography outside a `crypto.*`
+  class.** `argument_candidates` emitted a `WeakCrypto` fact for any positive
+  argument literal the negative did not repeat, so a `net.insecure_bind`
+  family teaching `app.run(host="0.0.0.0")` also published
+  `learned_weak_crypto_run_0.0.0.0` (CWE-1327 on a bind address). The
+  candidate is now gated on the family's declared class starting with
+  `crypto.`; the literal diff still teaches its policy.
+- **The joint sink/sanitizer trial judges the pair against the family's
+  baseline tables, not the accumulated gate context.** A previously published
+  policy that happened to separate a sibling family made an unrelated
+  sink/sanitizer pair look separating, so `Telnet`/`SSHClient` published as
+  inert passengers (`SSHClient` is a receiver, not an argument sanitizer and
+  never cuts the negative). `trial_pair` now applies the pair to
+  `fam_tables`' built-in table, so only a pair that separates on its own
+  publishes; the legitimate sink+sanitizer case is unchanged.
 
 ## [0.10.0]
 

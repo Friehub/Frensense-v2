@@ -83,3 +83,88 @@ fn a_sink_and_a_sanitizer_that_only_separate_together_are_published_together() {
         "the negative's sanitizer must now cut the sink"
     );
 }
+
+// The replay that motivated this guard: a bind family publishes a policy on
+// `run`, which happens to separate the *telnet* family's twins too (the
+// policy bans the positive's call). The telnet sink/sanitizer pair was then
+// trialed against that accumulated context, "separated", and published as two
+// facts that do nothing on their own: `SSHClient` is a receiver, not an
+// argument sanitizer, so it never cuts the negative.
+//
+// The pair must be judged against the family's own baseline tables. Once the
+// policy is in the effective context it is not evidence for an unrelated
+// sink/sanitizer pair.
+const BIND_POS: &str = concat!(
+    "# [frensense]\n",
+    "# cwe: CWE-1327\n",
+    "# class: net.insecure_bind\n",
+    "# check-call: run\n",
+    "# policy: authored\n",
+    "from flask import Flask\n",
+    "app = Flask(__name__)\n",
+    "\n",
+    "def start():\n",
+    "    app.run(host=\"0.0.0.0\", port=5000)\n",
+);
+const BIND_NEG: &str = concat!(
+    "from flask import Flask\n",
+    "app = Flask(__name__)\n",
+    "\n",
+    "def start():\n",
+    "    app.run(host=\"127.0.0.1\", port=5000)\n",
+);
+const TELNET_POS: &str = concat!(
+    "# [frensense]\n",
+    "# cwe: CWE-319\n",
+    "# class: net.insecure_protocol\n",
+    "# check-call: Telnet\n",
+    "# policy: authored\n",
+    "# package: telnetlib\n",
+    "import telnetlib\n",
+    "\n",
+    "def connect(host):\n",
+    "    return telnetlib.Telnet(host)\n",
+);
+const TELNET_NEG: &str = concat!(
+    "import paramiko\n",
+    "\n",
+    "def connect(host):\n",
+    "    return paramiko.SSHClient().connect(host)\n",
+);
+
+#[test]
+fn an_earlier_policy_cannot_vouch_for_an_unrelated_sink_and_sanitizer() {
+    let dir = TempDir::new().unwrap();
+    fs::write(dir.path().join("bind_positive.py"), BIND_POS).unwrap();
+    fs::write(dir.path().join("bind_negative.py"), BIND_NEG).unwrap();
+    fs::write(dir.path().join("telnet_positive.py"), TELNET_POS).unwrap();
+    fs::write(dir.path().join("telnet_negative.py"), TELNET_NEG).unwrap();
+    let families = group_families(dir.path()).unwrap();
+    let (config, table) = all_ext_tables();
+    let (_learned, published) = extract_facts_with_tables(&families, &config, &table);
+
+    let entries: Vec<&LearnedFactEntry> = published.iter().map(|f| &f.entry).collect();
+    assert!(
+        published.iter().any(|f| matches!(
+            &f.entry,
+            LearnedFactEntry::Policy { rule, .. }
+                | LearnedFactEntry::PolicyScoped { rule, .. }
+                if rule == "policy_Telnet"
+        )),
+        "the intended telnet policy must still publish: {entries:?}"
+    );
+    let passenger = published.iter().any(|f| {
+        matches!(
+            &f.entry,
+            LearnedFactEntry::Sink { call, .. }
+                | LearnedFactEntry::LanguageSinkSlots { call, .. }
+                | LearnedFactEntry::Sanitizer { call, .. }
+                | LearnedFactEntry::LanguageSanitizer { call, .. }
+                if call == "Telnet" || call == "SSHClient"
+        )
+    });
+    assert!(
+        !passenger,
+        "the sink/sanitizer pair does not separate on its own and must not publish: {entries:?}"
+    );
+}
