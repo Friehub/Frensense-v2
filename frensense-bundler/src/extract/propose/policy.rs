@@ -240,6 +240,15 @@ pub(super) fn argument_candidates(
         Default::default()
     };
     let negative_literals = extract_call_arg_literals(negative_irs);
+    // A literal diff is a policy signal, not an algorithm signal. Only a
+    // family that declares a `crypto.*` class may teach weak cryptography
+    // from a selector literal; `app.run(host="0.0.0.0")` is a bind address,
+    // not a weak hash.
+    let crypto_family = family
+        .metadata
+        .class
+        .as_deref()
+        .is_some_and(|class| class.starts_with("crypto."));
     let mut candidates = Vec::new();
     for ((call, slot), positive_values) in &positive_literals {
         for positive_value in positive_values {
@@ -286,26 +295,28 @@ pub(super) fn argument_candidates(
                     });
                 }
             }
-            candidates.push(Candidate::WeakCrypto {
-                fact: WeakCryptoFact {
-                    rule_id: format!("learned_weak_crypto_{call}_{positive_value}"),
-                    call: call.clone(),
-                    selector_slot: Some(*slot),
-                    weak_selectors: vec![positive_value.clone()],
-                    severity: family
-                        .metadata
-                        .severity
-                        .as_deref()
-                        .unwrap_or("warning")
-                        .to_ascii_lowercase(),
-                    message: family
-                        .metadata
-                        .observation
-                        .clone()
-                        .unwrap_or_else(|| format!("Weak cryptography call `{call}`")),
-                    language: family.language().map(str::to_string),
-                },
-            });
+            if crypto_family {
+                candidates.push(Candidate::WeakCrypto {
+                    fact: WeakCryptoFact {
+                        rule_id: format!("learned_weak_crypto_{call}_{positive_value}"),
+                        call: call.clone(),
+                        selector_slot: Some(*slot),
+                        weak_selectors: vec![positive_value.clone()],
+                        severity: family
+                            .metadata
+                            .severity
+                            .as_deref()
+                            .unwrap_or("warning")
+                            .to_ascii_lowercase(),
+                        message: family
+                            .metadata
+                            .observation
+                            .clone()
+                            .unwrap_or_else(|| format!("Weak cryptography call `{call}`")),
+                        language: family.language().map(str::to_string),
+                    },
+                });
+            }
         }
     }
     candidates

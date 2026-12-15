@@ -27,8 +27,6 @@ This release introduces **Bundle Format v6** with package-aware dataflow scoping
 
 Here is an architectural breakdown of what we built and why it matters.
 
----
-
 ## 1. The Cross-Framework Problem & Package-Aware Scoping
 
 To eliminate cross-framework false positives without hardcoding rules into Rust or requiring engine recompilation, we analyzed the structural anatomy of web application vulnerabilities.
@@ -115,8 +113,6 @@ If a file does not import or instantiate the declared framework (such as `@prism
 
 **One caveat, measured honestly:** package binding is keyed per file in multi-file scans. A *single-file* CLI run (`frensense foo.ts`) currently applies that file's package imports as a blanket default for the scan, so package-scoped rules can arm on code paths in that file they would not match in a full-tree run. Track `ROADMAP.md` (single-file package fallback) for the fix; in CI you get the full-tree behavior.
 
----
-
 ## 2. Scientific Generalization: The 4-File Held-Out Replay Contract
 
 A persistent flaw in static analysis rule development is **overfitting**. A developer notices a vulnerability in a PR, authors a pattern rule tailored to that exact code snippet, and releases it. In practice, the rule is fragile: it fails when variables are renamed, or it fires aggressively on clean production code that implements legitimate validation guards.
@@ -146,8 +142,6 @@ Before any `.frc` bundle is emitted, `frensense-bundler` executes a replay verif
 
 on pain of the candidate being discarded at build time. Held-out files (the `_heldout_` variants above) are deliberately **excluded from learning** while the bundler runs, so they can be scanned afterward as independent evidence of generalization - they are a verification harness (`test_bundles.sh`), not a gate inside the bundler itself. Two independent families voting for the same call upgrades a fact from `provisional` to `confirmed`.
 
----
-
 ## 3. Engine Purity Refactor: Decoupling Language ASTs
 
 In earlier preview releases, like many traditional analyzers, `frensense-engine` contained remnant language-specific vocabulary tables, route regexes, and AST node strings. 
@@ -164,37 +158,38 @@ In Frensense 0.7.0, we completed an **Engine Purity Refactor**, enforced mechani
 2. **Standalone `frensense-packgen` Compiler**: We extracted all language grammatical knowledge into a dedicated compiler crate, `frensense-packgen`. It extracts language provider vocabularies (JavaScript, TypeScript, Python, Go, Rust, C) and emits standalone binary `.frc` packs.
 3. **13 Teachable Security Dimensions**: The engine can be taught entirely through `.frc` bundles across 13 distinct security dimensions-including custom taint sources, sinks, sanitizers, propagators, memory allocators, memory deallocators, IDOR verbs, weak crypto algorithms, schema policy builders, and argument literal constraints-with zero engine recompilation.
 
----
-
 ## 4. Advanced Compiler IR & Program Graph Precision
 
 Between 0.6.0 and 0.7.0, the core dataflow and intermediate representation underwent major architectural upgrades to eliminate classical static analysis blind spots.
 
 ### Structured CFG Lowering
+
 The IR lowering pipeline was redesigned to provide first-class lowering for `break`, `continue`, `switch`, `goto`, and labeled statements:
 - Loop targets maintain an explicit `LoopTarget` stack, wiring loop exits to clean pre-header and body-end terminators.
 - `switch` statements lower to explicit condition chains with source-order fall-through bodies and structured merge blocks, preventing orphan exits.
 - C `goto` statements and labeled jumps resolve forward and backward control-flow edges, eliminating fall-through blindness on error handling paths.
 
 ### Single-Owner Function IRs with Lexical Closure Feeding
+
 Previously, nested functions and arrow closures contributed inlined body copies to enclosing IRs, leading to linear IR memory blow-up and phantom duplicate findings (e.g. `<fn@N>` duplicate advisories). 
 
 In 0.7.0, every function body lowers to exactly **one named IR**, linked through an `enclosing_fn` chain. Free variables inside closures are fed directly along lexical closure edges from defining scopes, resolving deep parameter-plus-closure chains without duplicating AST graphs.
 
 ### Dominator-Based Control Dependence Graph (CDG)
+
 In prior analyzers, guard bypass checks could be satisfied if a validator call simply existed anywhere in the function. In 0.7.0, dominator-based CDG analysis (`ir/control.rs`) computes the exact set of predicates controlling each basic block. A guard bypass check requires that the predicate actually controls the sink's block (`feeds_predicate`). Unrelated validation checks in earlier branches no longer erroneously clear downstream taint.
 
 ### Abstract-Interpretation Value Lattice
+
 Frensense 0.7.0 incorporates an interval value lattice supporting constant propagation, string sets, and numeric intervals:
 - **Branch Sharpening**: When control branches on `Terminator::Branch`, predicate narrowing sharpens interval bounds and constant equality along true and false successor edges.
 - **Value-Aware Guard Validation**: Guards like `if len(x) > 0` or `if i < arr.len()` are validated mathematically against the value lattice. A learned range check is satisfied only if the interval condition provably dominates the sink.
 
 ### Role-Qualified Sanitizers
+
 A common static analysis vulnerability is the "sanitizer collapse": an HTML sanitizer (such as `escapeHtml`) being treated as a universal sanitizer that clears SQL injection or command injection. 
 
 In 0.7.0, sanitizers can be qualified: a bundle can scope a sanitizer so it stays where the corpus proves it belongs (same package/receiver discipline as sinks). Where a bundle supplies qualification, an HTML-encoding sanitizer does not clear a database-query sink; where no bundle supplies qualification, the sanitizer fact applies within the universe that bundle was verified against. (Roadmap item: per-role slot semantics for sanitizers are not yet enforced everywhere in the walk - `SanitizerFact.sanitizes_args` currently defaults to "all args + result" when unset; see `ROADMAP.md`.)
-
----
 
 ## 5. Systems Safety: Interprocedural Memory Lifecycle Analysis (C)
 
@@ -203,8 +198,6 @@ While web runtimes prioritize taint analysis, systems codebases written in C req
 - **Interprocedural Allocation & Deallocation Summaries**: A bottom-up interprocedural analysis (`checks/memory_summary.rs`) traces memory contracts (`returns_fresh`, `return_capacity`, `consumes_params`) across arbitrary wrapper chains (`outer_free -> inner_free -> free`), preserving allocation provenance across custom factory and deallocator layers.
 - **Spatial Memory Safety (Buffer Overflow / OOB)**: A dedicated out-of-bounds checker (`checks/oob.rs`) tracks pointer capacities and indexed element accesses (`LoadElement`, `StoreElement`) against the interval value lattice.
 - **Temporal Memory Safety (UAF & Double-Free)**: A path-sensitive finite-state machine over Steensgaard points-to classes detects use-after-free and double-free conditions, as well as deallocation of uninitialized stack pointers along unchecked error paths (CWE-401, CWE-190/680).
-
----
 
 ## 6. Developer Experience & Autonomous Agent Tooling
 
@@ -265,8 +258,6 @@ Frensense 0.7.0 consolidates multiple delivery workflows into a single self-cont
   - `frensense_audit`: Full directory audits with streaming support.
   - `frensense_scan_file`: Instant single-file verification after an agent writes code.
   - `frensense_diff`: Patch-level verification that answers: *"Did my proposed change introduce any security findings?"* without rescanning the entire repository.
-
----
 
 ## 7. Summary & Upgrade Guide
 

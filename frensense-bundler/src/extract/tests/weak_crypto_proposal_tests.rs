@@ -85,3 +85,47 @@ fn a_declared_call_no_positive_makes_teaches_nothing() {
         weak_crypto_calls(&candidates)
     );
 }
+
+fn selector_family(class: &str) -> Family {
+    Family {
+        id: "selector".to_string(),
+        positives: vec![(
+            "selector_positive.py".to_string(),
+            "from acme import run\nrun(host=\"0.0.0.0\")\n".to_string(),
+            "py".to_string(),
+        )],
+        negatives: vec![(
+            "selector_negative.py".to_string(),
+            "from acme import run\nrun(host=\"127.0.0.1\")\n".to_string(),
+            "py".to_string(),
+        )],
+        declared_check_call: Some("run".to_string()),
+        metadata: FamilyMetadata {
+            class: Some(class.to_string()),
+            ..FamilyMetadata::default()
+        },
+    }
+}
+
+#[test]
+fn a_literal_diff_outside_a_crypto_class_is_not_weak_crypto() {
+    let (config, table) = builtin();
+    let (candidates, _) =
+        propose_with_trace(&selector_family("net.insecure_bind"), &config, &table);
+    assert!(
+        weak_crypto_calls(&candidates).is_empty(),
+        "`app.run(\"0.0.0.0\")` is a bind address, not a weak algorithm: {:?}",
+        weak_crypto_calls(&candidates)
+    );
+}
+
+#[test]
+fn a_crypto_class_literal_diff_is_weak_crypto() {
+    let (config, table) = builtin();
+    let (candidates, _) = propose_with_trace(&selector_family("crypto.weak_hash"), &config, &table);
+    assert_eq!(
+        weak_crypto_calls(&candidates),
+        vec!["run".to_string()],
+        "a crypto-class family teaches the literal selector"
+    );
+}

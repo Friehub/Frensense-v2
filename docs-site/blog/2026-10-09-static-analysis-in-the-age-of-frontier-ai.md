@@ -100,8 +100,6 @@ The answer from empirical security research and production compiler engineering 
 
 To understand why, we must examine the boundary between **probabilistic semantic reasoning** and **deterministic mathematical reachability**, and why the future of secure software rests on a hybrid architecture.
 
----
-
 ## 1. The Two Modalities of Code Security
 
 Modern application security requires solving two fundamentally different classes of problems:
@@ -119,20 +117,20 @@ Modern application security requires solving two fundamentally different classes
 ```
 
 ### What Frontier LLMs Excel At
+
 Frontier models possess a capability traditional static analyzers never had: **semantic comprehension of business intent**. 
 - An LLM can inspect an e-commerce checkout handler and understand that charging a user an unchecked amount from `req.body.price` violates domain intent, even if the dataflow is technically well-formed.
 - LLMs identify Broken Object Level Authorization (IDOR), architectural race conditions, and workflow bypasses that lack any syntactic taint signature.
 - Once a flaw is located, models like Claude Opus 5.5 and Gemini 3.8 Flash synthesize idiomatic, contextual pull requests that resolve the issue while preserving API contracts.
 
 ### The Inherent Failure Modes of Pure LLM Audits
+
 Despite remarkable reasoning leaps, deploying LLMs as standalone security scanners in production pipelines breaks down against three hard barriers:
 
 1. **The Determinism Requirement**: CI/CD security gates must be mathematically deterministic. If commit `SHA-A` passes a security audit at 9:00 AM, it must pass at 9:00 PM. Frontier LLMs remain probabilistic; identical prompts on identical files can produce divergent vulnerability classifications or severity scores across runs.
 2. **The "Inner Loop" Latency Barrier**: A developer writing code in their editor, or committing via a pre-commit hook, requires sub-100 millisecond feedback. Querying a cloud frontier model entails multi-second Time-to-First-Token (TTFT) and token generation latency. Compilers and SSA dataflow traversals execute locally in single-digit milliseconds.
 3. **The Hallucination of Reachability**: Frontier models routinely hallucinate taint reachability. An LLM may inspect five nested functions, observe a sanitization method, and conclude the path is neutralized-overlooking pointer aliasing, closure capture, or branch-infeasible conditions a formal Control Flow Graph (CFG) evaluates mechanically. The engine's counterside is equally explicit: when a call or variable cannot be resolved during its demand-driven analysis, it reports **Unknown** rather than guessing clean - an honest answer that probabilistic recall over an unexecuted mental model does not have.
 4. **Token Economics at Monorepo Scale**: Full-repo security scans on 2-million-line monorepos via frontier reasoning APIs cost significant token expenditure per run and encounter strict enterprise rate limits.
-
----
 
 ## 2. The SAST Landscape in 2026: CodeQL, Semgrep, and Frensense
 
@@ -172,12 +170,11 @@ Semgrep Community Edition documents itself as intraprocedural-only: it does not 
 GitHub CodeQL represents the gold standard of semantic relational analysis, and its `none` build mode has removed most of the historical setup friction for C/C++, C#, Java, and Rust. What remains true is that CodeQL works best when a codebase can be correctly extracted (Kotlin and some compiled scenarios still need builds; no-build extraction for compiled languages *may produce less accurate results* than build-based extraction, per GitHub's own documentation), and full database construction plus query execution runs on a timescale of minutes per repository. That is an appropriate, deliberate trade for scheduled whole-repo analysis - it is simply a different latency class from an editor-loop verifier.
 
 ### The Frensense Architecture: A Different Point in the Design Space
+
 Frensense was built for the fast, deterministic verification niche rather than to displace the incumbents:
 - **Zero Build Interception**: Frensense parses raw source directly via tree-sitter - no database construction step, no build environment (CodeQL's modern no-build modes close much of the historical gap here; credit where due).
 - **Demand-driven for agent latency**: analysis is seeded at sinks and walks backward, trading exhaustive whole-program recall for millisecond-scale, IDE/agent-loop feedback with explicit **Unknown** verdicts when it cannot prove.
 - **Replay-verified knowledge**: `.frc` facts must separate their positive/negative corpus before shipping - a validation CodeQL queries and Semgrep rules do not require of themselves - at the cost of narrower per-release coverage than incumbent curated libraries.
-
----
 
 ## 3. The Autonomous Agent Dilemma: Who Audits the Auditor?
 
@@ -203,6 +200,7 @@ Furthermore, benchmarks evaluating AI-generated code (such as Meta's **CyberSecE
 ```
 
 ### Frensense as the Native Agentic Oracle
+
 Frensense embeds a native Model Context Protocol (MCP) server directly into its unified binary:
 ```bash
 frensense mcp
@@ -214,8 +212,6 @@ Through MCP, any AI coding assistant has immediate access to deterministic verif
 - `frensense_audit`: Full repository verification.
 
 When an AI agent modifies code, it invokes `frensense_diff` via MCP and receives an objective, mechanically recomputed answer on whether a new dataflow path reaches an unvalidated sink - in milliseconds, measured in the engine's own local run rather than a marketing figure. If a flaw exists, the agent receives an exact taint trace, patches the vulnerability, and verifies the resolution against the same stable finding ID before submitting the pull request.
-
----
 
 ## 4. The Future: A Tiered Hybrid Security Architecture
 
@@ -230,8 +226,6 @@ The software security industry is converging on a tiered model that pairs determ
    - Ingests Frensense's deterministic findings and automatically drafts contextual pull requests to remediate flaws.
 
 By separating deterministic dataflow verification from probabilistic semantic reasoning, engineering teams achieve both instant developer feedback and complete threat coverage.
-
----
 
 ## Getting Started
 
