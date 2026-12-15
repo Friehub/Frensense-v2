@@ -8,8 +8,8 @@
 //!
 //! Split out of `edges.rs` so each pass keeps its own helpers beside it.
 
-use super::*;
 use super::edges::sort_dedup_edges;
+use super::*;
 
 /// The argument operands of the call at `call_site`, in source order.
 fn site_args(ir: &FunctionIR, call_site: &NodeKey) -> Vec<Operand> {
@@ -76,7 +76,9 @@ fn field_loads_of(ir: &FunctionIR, bases: &[VarId], field: &str) -> Vec<VarId> {
                 ..
             } = instr
                 && loaded == field
-                && bases.iter().any(|b| copies_of(ir, *base) == copies_of(ir, *b))
+                && bases
+                    .iter()
+                    .any(|b| copies_of(ir, *base) == copies_of(ir, *b))
             {
                 out.push(*dest);
             }
@@ -275,9 +277,7 @@ impl<'a> ProgramSvfg<'a> {
                     let callee_ir = ge.ir;
                     let slot_offset = usize::from(b.receiver.is_some());
                     for (arg_key, slot) in &b.args {
-                        let Some(&param_var) =
-                            callee_ir.parameters.get(slot + slot_offset)
-                        else {
+                        let Some(&param_var) = callee_ir.parameters.get(slot + slot_offset) else {
                             continue;
                         };
                         let Some(addressed) = address_of(caller_ir, arg_key.var) else {
@@ -314,5 +314,4 @@ impl<'a> ProgramSvfg<'a> {
             sort_dedup_edges(edges);
         }
     }
-
 }

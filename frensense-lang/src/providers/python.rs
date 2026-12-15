@@ -26,7 +26,6 @@ use crate::spec::{
 
 // ── AST classification ────────────────────────────────────────────────────────
 
-
 // ── Context manager sink detection ───────────────────────────────────────────
 
 /// For `with open(path, mode) as f:`, extracts the path argument text

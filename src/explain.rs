@@ -288,11 +288,7 @@ mod explain_tests {
     #[test]
     fn the_flow_summary_never_prints_the_receiver_sentinel() {
         assert_eq!(
-            flow_summary(
-                "body",
-                "setAttribute",
-                ArgSlot::Receiver
-            ),
+            flow_summary("body", "setAttribute", ArgSlot::Receiver),
             "`body` flows to `setAttribute` (receiver)."
         );
         assert_eq!(

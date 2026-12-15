@@ -11,7 +11,7 @@
 
 use rustc_hash::FxHashMap;
 
-use super::{CallGraph, CallTarget, CallGraphBuilder, facts::FnFacts};
+use super::{CallGraph, CallGraphBuilder, CallTarget, facts::FnFacts};
 use crate::ir::function::*;
 
 /// `bus.on(event, handler)` in one function.
@@ -107,6 +107,4 @@ impl<'a> CallGraphBuilder<'a> {
             }
         }
     }
-
-
 }

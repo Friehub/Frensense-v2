@@ -454,7 +454,6 @@ struct SinkCall<'a> {
     has_receiver: bool,
 }
 
-
 impl<'a> BackwardTaintEngine<'a> {
     /// Explore a property-assignment sink if its field is armed.
     ///
@@ -641,8 +640,7 @@ impl<'a> BackwardTaintEngine<'a> {
             // writes a constant, and listing `res` as an argument made the
             // call "1 site undecided" while every all-args sink over-counted
             // `findings`/`located` by one Clean entry per call.
-            if arg_slot == ArgSlot::Receiver && verdict != BackwardVerdict::Vulnerable
-            {
+            if arg_slot == ArgSlot::Receiver && verdict != BackwardVerdict::Vulnerable {
                 continue;
             }
 

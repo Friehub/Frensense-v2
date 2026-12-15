@@ -376,9 +376,7 @@ impl<'a> ProgramSvfg<'a> {
                                     .is_some_and(|name| facts.is_receiver_param(name))
                             });
                         let callee_slot = match slot {
-                            crate::graph::svfg::ArgSlot::Receiver => {
-                                callee_has_recv.then_some(0)
-                            }
+                            crate::graph::svfg::ArgSlot::Receiver => callee_has_recv.then_some(0),
                             crate::graph::svfg::ArgSlot::Arg(index) => {
                                 Some(index + u32::from(callee_has_recv))
                             }

@@ -80,7 +80,9 @@ fn a_typescript_weak_crypto_rule_arms_the_javascript_group() {
 #[test]
 fn a_python_weak_crypto_rule_stays_single_and_unscoped_stays_unscoped() {
     assert_eq!(
-        weak_crypto_languages(super::distribute_fact_language(&weak_crypto_entry("python"))),
+        weak_crypto_languages(super::distribute_fact_language(&weak_crypto_entry(
+            "python"
+        ))),
         ["python"]
     );
     use crate::analysis::taint::facts::WeakCryptoFact;

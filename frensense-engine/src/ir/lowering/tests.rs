@@ -183,11 +183,7 @@ fn test_fact_table_merge_grammar_roles_and_features() {
 
     // Both features on kind_a should be accumulated
     assert!(table1.learns_feature("javascript", "kind_a", GrammarFeature::Cast));
-    assert!(table1.learns_feature(
-        "javascript",
-        "kind_a",
-        GrammarFeature::TemplateString
-    ));
+    assert!(table1.learns_feature("javascript", "kind_a", GrammarFeature::TemplateString));
 }
 
 #[test]

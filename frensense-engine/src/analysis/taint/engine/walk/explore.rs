@@ -290,13 +290,11 @@ impl<'a> BackwardTaintEngine<'a> {
         // fixpoint convergence: a truncated fixpoint may hold
         // narrower-than-true values, and pruning on those could drop a real
         // flow.
-        let provably_independent = self
-            .value_info_for(cf)
-            .is_some_and(|info| {
-                info.converged
-                    && info.values.contains_key(&key.var)
-                    && !info.address_taken.contains(&key.var)
-            });
+        let provably_independent = self.value_info_for(cf).is_some_and(|info| {
+            info.converged
+                && info.values.contains_key(&key.var)
+                && !info.address_taken.contains(&key.var)
+        });
         if provably_independent {
             record_cut(&mut state.cuts, "value-const");
             return WalkStop::Stop;

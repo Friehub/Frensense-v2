@@ -23,6 +23,17 @@ harness and keeps no changelog.
 
 ### Changed
 
+#### Repository & Release Tooling
+
+- **The workspace is formatted with the rustfmt CI actually runs.**
+  `cargo fmt --all -- --check` had been failing on the `0.8`-series feature
+  branches: 28 files had drifted from current stable rustfmt (glob-import
+  ordering, single-line `assert!` arguments, blank lines, and mis-indented
+  imports inside `#[cfg(test)]` modules). The sweep is formatting-only; the
+  file-size baseline is re-locked at the smaller counts it produced
+  (`src/reporter.rs` 996 -> 995, which also keeps it under its cap), and no
+  baseline number was raised.
+
 - **A finding says which call operand it came from, without a magic number.**
   `--explain-json` wrote `arg_slot: 18446744073709551615` for a method's
   receiver, a value that is not an argument position and does not exist on a

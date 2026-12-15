@@ -201,8 +201,7 @@ impl<'a> CallGraphBuilder<'a> {
                                             // keeps the object, so a chained
                                             // call on the result resolves too.
                                             if let Instruction::CallVirtual {
-                                                dest: Some(dest),
-                                                ..
+                                                dest: Some(dest), ..
                                             } = instr
                                                 && returns_receiver.contains(&callee)
                                             {

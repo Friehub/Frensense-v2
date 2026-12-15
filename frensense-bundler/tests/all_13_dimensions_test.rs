@@ -575,11 +575,7 @@ fn test_dim_12_grammar_features_template_strings() {
         GrammarFeature::TemplateString
     ));
     assert!(facts.learns_feature("javascript", "as_expression", GrammarFeature::Cast));
-    assert!(!facts.learns_feature(
-        "javascript",
-        "template_string",
-        GrammarFeature::Cast
-    ));
+    assert!(!facts.learns_feature("javascript", "template_string", GrammarFeature::Cast));
 }
 
 // ── Dimension 13: IDOR & Multi-Tenancy ─────────────────────────────────────

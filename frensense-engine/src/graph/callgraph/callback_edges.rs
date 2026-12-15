@@ -12,7 +12,7 @@
 use rustc_hash::FxHashMap;
 
 use super::facts::{self, FnFacts};
-use super::{method_key, receiver, CallGraph, CallGraphBuilder, CallTarget};
+use super::{CallGraph, CallGraphBuilder, CallTarget, method_key, receiver};
 use crate::ir::function::*;
 
 impl<'a> CallGraphBuilder<'a> {

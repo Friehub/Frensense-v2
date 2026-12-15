@@ -41,7 +41,11 @@ fn chained_transforms_keep_the_element_value() {
             eval(arr[0]);
         }
     "#;
-    assert_detected(&scan_ts(src), "chained_transforms_keep_the_element_value", "eval");
+    assert_detected(
+        &scan_ts(src),
+        "chained_transforms_keep_the_element_value",
+        "eval",
+    );
 }
 
 #[test]
@@ -52,7 +56,11 @@ fn map_callback_result_carries_the_element() {
             eval(qs[0]);
         }
     "#;
-    assert_detected(&scan_ts(src), "map_callback_result_carries_the_element", "eval");
+    assert_detected(
+        &scan_ts(src),
+        "map_callback_result_carries_the_element",
+        "eval",
+    );
 }
 
 #[test]
@@ -65,7 +73,11 @@ def h():
     qs = ["SELECT " + q for _ in range(2)]
     eval(qs[0])
 "#;
-    assert_detected(&scan_py(src), "python_comprehension_element_is_carried", "eval");
+    assert_detected(
+        &scan_py(src),
+        "python_comprehension_element_is_carried",
+        "eval",
+    );
 }
 
 #[test]
@@ -101,7 +113,11 @@ fn go_append_carries_the_new_element() {
             exec.Command("sh", "-c", a[0]).Run()
         }
     "#;
-    assert_detected(&scan_go(src), "go_append_carries_the_new_element", "Command");
+    assert_detected(
+        &scan_go(src),
+        "go_append_carries_the_new_element",
+        "Command",
+    );
 }
 
 #[test]

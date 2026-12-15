@@ -69,19 +69,19 @@ pub(crate) mod bindings;
 /// Interprocedural value-flow edges between call sites and callees.
 pub(crate) mod closure;
 pub(crate) mod edges;
+/// The heap model the cross-function passes share.
+pub(crate) mod heap_model;
 #[cfg(test)]
 mod higher_order_tests;
 /// Keyword arguments that reach a callee's `**kwargs`.
 pub(crate) mod named_args;
-/// The heap model the cross-function passes share.
-pub(crate) mod heap_model;
-/// Two methods called on the same object.
-pub(crate) mod receiver_edges;
 /// Source, sink and sanitizer predicates over the fact table.
 pub(crate) mod predicates;
-pub(crate) mod returned;
 /// Whole-program graph export (`svfg/v1`, #260).
 mod program_artifact;
+/// Two methods called on the same object.
+pub(crate) mod receiver_edges;
+pub(crate) mod returned;
 /// Per-function summaries used to cut or pass taint across calls.
 pub(crate) mod summaries;
 #[cfg(test)]

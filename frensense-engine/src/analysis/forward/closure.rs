@@ -7,8 +7,8 @@
 //!
 //! Split out of `edges.rs` so each cross-function pass keeps its own code.
 
-use super::*;
 use super::edges::sort_dedup_edges;
+use super::*;
 
 impl<'a> ProgramSvfg<'a> {
     pub(super) fn install_closure_edges(&mut self) {
@@ -111,4 +111,3 @@ impl<'a> ProgramSvfg<'a> {
         }
     }
 }
-

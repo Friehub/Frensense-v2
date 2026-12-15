@@ -343,7 +343,6 @@ impl<T: JsFamily> LanguageSpec for T {
         matches!(kind, "arrow_function" | "function_expression")
     }
 
-
     fn is_array_composite(&self, kind: &str) -> bool {
         kind == "array"
     }

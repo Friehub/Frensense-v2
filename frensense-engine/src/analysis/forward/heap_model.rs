@@ -175,7 +175,14 @@ pub(crate) fn object_roots(ir: &FunctionIR) -> FxHashMap<VarId, ObjectRoot> {
 pub(crate) fn copies_receiver_elements(method: &str) -> bool {
     matches!(
         method,
-        "map" | "flatMap" | "flat_map" | "filter" | "slice" | "concat" | "toSorted" | "toReversed"
+        "map"
+            | "flatMap"
+            | "flat_map"
+            | "filter"
+            | "slice"
+            | "concat"
+            | "toSorted"
+            | "toReversed"
             | "sort"
             | "reverse"
     )
