@@ -334,9 +334,10 @@ pub fn fact_key(e: &LearnedFactEntry) -> (String, String) {
             rule, when_call, ..
         } => ("policy".into(), format!("{rule}:{when_call}")),
         LearnedFactEntry::MemoryContract { name, .. } => ("mem".into(), name.clone()),
-        LearnedFactEntry::WeakCrypto(f) => {
-            ("weak_crypto".into(), format!("{}:{}", f.rule_id, f.call))
-        }
+        LearnedFactEntry::WeakCrypto(f) => (
+            "weak_crypto".into(),
+            format!("{}:{}:{:?}", f.rule_id, f.call, f.language),
+        ),
         LearnedFactEntry::GuardBypass(f) => (
             "guard_bypass".into(),
             format!(

@@ -169,7 +169,7 @@ fn apply_weak_crypto(table: &mut FactTable, fact: &WeakCryptoFact) {
     if let Some(existing) = table
         .weak_crypto_rules
         .iter_mut()
-        .find(|c| c.rule_id == fact.rule_id && c.call == fact.call)
+        .find(|c| c.rule_id == fact.rule_id && c.call == fact.call && c.language == fact.language)
     {
         *existing = fact.clone();
     } else {

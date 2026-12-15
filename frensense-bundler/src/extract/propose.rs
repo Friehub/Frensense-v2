@@ -187,6 +187,7 @@ pub fn propose_with_trace(
                     .observation
                     .clone()
                     .unwrap_or_else(|| format!("Weak cryptography call `{call}`")),
+                language: family.language().map(str::to_string),
             },
         });
     }
