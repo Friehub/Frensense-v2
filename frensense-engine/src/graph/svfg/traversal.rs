@@ -62,5 +62,4 @@ impl Svfg {
     pub fn edge_class(&self, from: &NodeKey, to: &NodeKey) -> Option<EdgeClass> {
         self.edge_classes.get(&(*from, *to)).copied()
     }
-
 }

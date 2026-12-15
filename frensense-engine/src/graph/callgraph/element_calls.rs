@@ -10,8 +10,8 @@
 
 use crate::ir::function::*;
 
-use super::facts::FnFacts;
 use super::CallGraphBuilder;
+use super::facts::FnFacts;
 
 impl<'a> CallGraphBuilder<'a> {
     /// The function a container element names: `engine.table[0] = handler;

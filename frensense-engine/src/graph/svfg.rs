@@ -63,17 +63,17 @@ use crate::graph::heap::PointsToAnalysis;
 use crate::ir::function::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 
+mod arg_slot;
 pub mod artifact;
 pub(crate) mod artifact_codec;
-mod arg_slot;
 mod builtins;
 mod edges;
 mod key_role;
 mod keyed;
 mod positional;
-mod traversal;
 #[cfg(test)]
 mod tests;
+mod traversal;
 mod uses;
 #[cfg(feature = "serialize")]
 mod wire;
@@ -134,8 +134,6 @@ impl NodeKey {
 // ---------------------------------------------------------------------------
 // Node kind
 // ---------------------------------------------------------------------------
-
-
 
 /// What role a node plays for its variable.
 ///

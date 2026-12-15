@@ -72,11 +72,9 @@ impl NodeKey {
     pub fn role(&self) -> KeyRole {
         match self.instr_idx {
             Some(TERMINATOR_INSTR) => KeyRole::TerminatorUse,
-            Some(idx) if (PARAM_BAND_START..=PARAM_SLOT_BASE).contains(&idx) => {
-                KeyRole::Param {
-                    slot: PARAM_SLOT_BASE - idx,
-                }
-            }
+            Some(idx) if (PARAM_BAND_START..=PARAM_SLOT_BASE).contains(&idx) => KeyRole::Param {
+                slot: PARAM_SLOT_BASE - idx,
+            },
             _ if self.var == CALL_SITE_VAR => KeyRole::CallSite,
             _ => KeyRole::Var,
         }

@@ -54,5 +54,4 @@ impl ArgSlot {
             Self::Arg(value)
         }
     }
-
 }

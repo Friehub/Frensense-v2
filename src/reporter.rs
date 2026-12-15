@@ -431,7 +431,8 @@ pub fn describe_step(step: &PathStep, span: Option<&(String, (usize, usize))>) -
             slot,
         } => {
             let function = short_fn(function);
-            format!("`{function}`: passes value to `{callee}` ({})", slot_label(*slot))
+            let label = slot_label(*slot);
+            format!("`{function}`: passes value to `{callee}` ({label})")
         }
         PathStep::FormalParam { function, param } => {
             format!("`{}`: enters as parameter `{param}`", short_fn(function))
@@ -630,7 +631,7 @@ fn line_col_for(file: &str, byte_offset: usize) -> Option<(usize, usize)> {
 #[cfg(test)]
 mod taint_render_tests {
     use frensense_engine::analysis::taint::path::{PathStep, TaintPath};
-use frensense_engine::graph::svfg::ArgSlot;
+    use frensense_engine::graph::svfg::ArgSlot;
 
     use super::{describe_step, render_taint_path};
 
@@ -792,7 +793,7 @@ use frensense_engine::graph::svfg::ArgSlot;
 mod sarif_line_mapping_tests {
     use super::{Reporter, code_frame, frame_from_source};
     use crate::Advisory;
-use crate::explain::slot_label;
+    use crate::explain::slot_label;
     use std::path::Path;
 
     #[test]

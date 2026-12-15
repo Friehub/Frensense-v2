@@ -247,11 +247,11 @@ fn every_reserved_key_round_trips_through_the_artifact() {
         let encoded = encode_key(key).expect("a reserved key fits the u32 band");
         assert_eq!(decode_key(encoded), key, "role: {:?}", key.role());
     }
+    assert_eq!(NodeKey::instr(block, 3, var).role(), super::KeyRole::Var);
     assert_eq!(
-        NodeKey::instr(block, 3, var).role(),
-        super::KeyRole::Var
+        NodeKey::call_site(block, 3).role(),
+        super::KeyRole::CallSite
     );
-    assert_eq!(NodeKey::call_site(block, 3).role(), super::KeyRole::CallSite);
     assert_eq!(
         NodeKey::terminator_use(block, var).role(),
         super::KeyRole::TerminatorUse
@@ -265,9 +265,9 @@ fn every_reserved_key_round_trips_through_the_artifact() {
 #[cfg(feature = "serialize")]
 #[test]
 fn a_receiver_is_u32_max_in_every_serialized_form() {
+    use super::ArgSlot;
     use super::artifact::{SvfgArtifactNodeKind, encode_kind};
     use super::wire::WireNodeKind;
-    use super::ArgSlot;
     let kind = NodeKind::ActualArg {
         call_site: NodeKey::instr(BlockId(0), 0, VarId(0)),
         arg_index: ArgSlot::Receiver,

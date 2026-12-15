@@ -665,7 +665,11 @@ impl FactTable {
     /// opinion, and the caller falls back to [`LanguageSpec::classify`].
     ///
     /// [`LanguageSpec::classify`]: frensense_lang::spec::LanguageSpec
-    pub fn grammar_role(&self, language: &str, node_kind: &str) -> Option<frensense_lang::NodeRole> {
+    pub fn grammar_role(
+        &self,
+        language: &str,
+        node_kind: &str,
+    ) -> Option<frensense_lang::NodeRole> {
         let lang = language.to_lowercase();
         self.grammar_roles
             .get(&(lang, node_kind.to_string()))
@@ -681,12 +685,7 @@ impl FactTable {
     /// Two outcomes exist: learned (`true`) or no opinion (`false`, and the
     /// caller falls back to the built-in spec). A bundle adds a feature; it
     /// cannot deny one the spec knows, so no state means denied (#284).
-    pub fn learns_feature(
-        &self,
-        language: &str,
-        node_kind: &str,
-        feature: GrammarFeature,
-    ) -> bool {
+    pub fn learns_feature(&self, language: &str, node_kind: &str, feature: GrammarFeature) -> bool {
         let lang = language.to_lowercase();
         let named = self.grammar_features.get(&(lang, node_kind.to_string()));
         let wildcard = self

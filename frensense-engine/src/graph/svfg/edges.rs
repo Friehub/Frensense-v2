@@ -24,7 +24,14 @@ fn appends_to_first_arg(func: &str) -> bool {
 fn copies_receiver_elements(method: &str) -> bool {
     matches!(
         method,
-        "map" | "flatMap" | "flat_map" | "filter" | "slice" | "concat" | "toSorted" | "toReversed"
+        "map"
+            | "flatMap"
+            | "flat_map"
+            | "filter"
+            | "slice"
+            | "concat"
+            | "toSorted"
+            | "toReversed"
             | "sort"
             | "reverse"
     )
@@ -101,11 +108,8 @@ impl<'a> SvfgBuilder<'a> {
                         if *sbase != read_base && !self.may_alias_cached(*sbase, read_base) {
                             continue;
                         }
-                        self.graph.add_typed_edge(
-                            *src_use_key,
-                            load_dest_key,
-                            EdgeClass::Heap,
-                        );
+                        self.graph
+                            .add_typed_edge(*src_use_key, load_dest_key, EdgeClass::Heap);
                     }
                 }
             }
@@ -202,19 +206,15 @@ impl<'a> SvfgBuilder<'a> {
         for &block_id in block_ids {
             let block = &self.ir.blocks[&block_id];
             for instr in &block.instructions {
-                let Instruction::CallVirtual {
-                    method, args, ..
-                } = instr
-                else {
+                let Instruction::CallVirtual { method, args, .. } = instr else {
                     continue;
                 };
                 if method != "assign" {
                     continue;
                 }
-                let (Some(Operand::Var(dst)), Some(Operand::Var(src))) = (
-                    args.first(),
-                    args.get(1),
-                ) else {
+                let (Some(Operand::Var(dst)), Some(Operand::Var(src))) =
+                    (args.first(), args.get(1))
+                else {
                     continue;
                 };
                 for (sbase, field, key) in &stores {
@@ -368,7 +368,6 @@ impl<'a> SvfgBuilder<'a> {
         }
         out
     }
-
 }
 
 #[cfg(test)]

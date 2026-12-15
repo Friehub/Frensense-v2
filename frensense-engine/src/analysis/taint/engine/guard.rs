@@ -344,7 +344,6 @@ impl GuardMap {
         // dominance and control-dependence queries in checks).
         let dominators = crate::ir::control::dominators(ir);
 
-
         Self { guards, dominators }
     }
 
