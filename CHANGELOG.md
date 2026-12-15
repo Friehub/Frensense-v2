@@ -43,6 +43,17 @@ harness and keeps no changelog.
 
 ### Added
 
+- **Predictable randomness in authentication code is reported.** `Math.random()`
+  in JS/TS and the Python `random` module are now `weak_random` (CWE-330,
+  `high`) when the enclosing function or parameter names a credential, so a
+  reset token or session id built from a PRNG is flagged and a UI jitter is
+  not (`frensense-packgen` 0.8.4, `frensense-lang` 0.10.2,
+  `frensense-engine` 0.18.1). First rule of the AI-mistake pack: the pattern
+  AI-written scaffolds hit most often.
+- **A policy rule name can no longer collapse to its last segment.** A pack
+  entry for `Math.random` no longer fires on an unrelated `rng.random()`
+  (`frensense-engine` 0.18.1).
+
 - **A finished scan says what it could not conclude.** The text report now
   ends with two lists, printed by every complete scan whether or not it
   decided every site. `Undecided Sinks` names the sink sites whose walk
