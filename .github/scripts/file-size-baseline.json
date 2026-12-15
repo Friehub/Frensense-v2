@@ -26,7 +26,7 @@
   "frensense-lang/src/providers/c_lang.rs": 514,
   "frensense-lang/src/providers/python.rs": 620,
   "frensense-lang/src/providers/rust_lang.rs": 534,
-  "frensense-lang/src/severity.rs": 846,
+  "frensense-lang/src/severity.rs": 841,
   "frensense-lang/src/spec.rs": 1233,
   "src/bin/frensense.rs": 964,
   "src/cli/reporting.rs": 2065,

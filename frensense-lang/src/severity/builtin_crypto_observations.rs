@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (c) 2024-2026 Friehub
+// Use in proprietary products without GPL obligations needs a separate license: https://friehub.cloud/licensing
+
+//! Observation bodies for the crypto-policy rules.
+//!
+//! Split out of `severity.rs` so the crypto policy vocabulary keeps its own
+//! module as the table grows (weak randomness joined it for the AI-mistake
+//! pack). Each arm guards on the params it needs, so a finding without them
+//! falls through to the generic shape instead of rendering an unfilled
+//! placeholder.
+
+/// The crypto rule observation, or `None` when this module does not own it.
+pub(super) fn observation(rule: &str, params: &[(&'static str, String)]) -> Option<&'static str> {
+    let has = |key: &str| params.iter().any(|(k, _)| *k == key);
+    Some(match rule {
+        "weak_hash" if has("sel") => {
+            "Weak hash primitive '{sel}' selected by `{callee}`, not acceptable \
+             for passwords or security-sensitive digests (use bcrypt/argon2/scrypt \
+             or SHA-256+)"
+        }
+        "weak_hash" if has("callee") => {
+            "Weak hash function `{callee}`, not acceptable for passwords or \
+             security-sensitive digests (use bcrypt/argon2/scrypt or SHA-256+)"
+        }
+        "weak_random" if has("callee") => {
+            "Predictable randomness from `{callee}` in a credential context: the \
+             generator is reproducible from its output, so tokens, reset links and \
+             session ids built from it can be guessed (use a CSPRNG)"
+        }
+        "weak_rsa_key_size" if has("min_bits") => {
+            "Weak key size passed to `{callee}`: provably below {min_bits} bits \
+             (use >= {min_bits} bits for {kind})"
+        }
+        "insecure_jwt_algorithm" if has("sel") => {
+            "Insecure configuration: `{callee}` called with insecure selector '{sel}'"
+        }
+        _ => return None,
+    })
+}
