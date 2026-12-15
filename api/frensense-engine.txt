@@ -8,6 +8,7 @@ pub frensense_engine::analysis::forward::FunctionEntry::bindings: alloc::vec::Ve
 pub frensense_engine::analysis::forward::FunctionEntry::def_site: rustc_hash::FxHashMap<frensense_engine::ir::function::VarId, frensense_engine::graph::svfg::NodeKey>
 pub frensense_engine::analysis::forward::FunctionEntry::ir: &'a frensense_engine::ir::function::FunctionIR
 pub frensense_engine::analysis::forward::FunctionEntry::name: alloc::string::String
+pub frensense_engine::analysis::forward::FunctionEntry::receiver_alias: rustc_hash::FxHashMap<frensense_engine::ir::function::VarId, frensense_engine::ir::function::VarId>
 pub frensense_engine::analysis::forward::FunctionEntry::summary: core::option::Option<frensense_engine::analysis::forward::summaries::TaintSummary>
 pub frensense_engine::analysis::forward::FunctionEntry::svfg: frensense_engine::graph::svfg::Svfg
 pub struct frensense_engine::analysis::forward::ProgramSvfg<'a>
@@ -550,6 +551,7 @@ pub fn frensense_engine::analysis::taint::facts::SinkSignature::is_dangerous(&se
 pub fn frensense_engine::analysis::taint::facts::SinkSignature::with_args(&str, &[usize]) -> Self
 pub struct frensense_engine::analysis::taint::facts::WeakCryptoFact
 pub frensense_engine::analysis::taint::facts::WeakCryptoFact::call: alloc::string::String
+pub frensense_engine::analysis::taint::facts::WeakCryptoFact::language: core::option::Option<alloc::string::String>
 pub frensense_engine::analysis::taint::facts::WeakCryptoFact::message: alloc::string::String
 pub frensense_engine::analysis::taint::facts::WeakCryptoFact::rule_id: alloc::string::String
 pub frensense_engine::analysis::taint::facts::WeakCryptoFact::selector_slot: core::option::Option<usize>
@@ -622,6 +624,7 @@ pub frensense_engine::analysis::value::Value::Range(i64, i64)
 pub frensense_engine::analysis::value::Value::StrConst(alloc::string::String)
 pub frensense_engine::analysis::value::Value::Top
 pub struct frensense_engine::analysis::value::ValueInfo
+pub frensense_engine::analysis::value::ValueInfo::address_taken: rustc_hash::FxHashSet<frensense_engine::ir::function::VarId>
 pub frensense_engine::analysis::value::ValueInfo::block_entry_states: rustc_hash::FxHashMap<frensense_engine::ir::function::BlockId, rustc_hash::FxHashMap<frensense_engine::ir::function::VarId, frensense_engine::analysis::value::Value>>
 pub frensense_engine::analysis::value::ValueInfo::blocks: usize
 pub frensense_engine::analysis::value::ValueInfo::converged: bool

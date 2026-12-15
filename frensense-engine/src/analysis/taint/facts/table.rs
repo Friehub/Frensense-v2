@@ -467,7 +467,7 @@ impl FactTable {
             if let Some(existing) = self
                 .weak_crypto_rules
                 .iter_mut()
-                .find(|r| r.rule_id == wc.rule_id && r.call == wc.call)
+                .find(|r| r.rule_id == wc.rule_id && r.call == wc.call && r.language == wc.language)
             {
                 *existing = wc.clone();
             } else {
