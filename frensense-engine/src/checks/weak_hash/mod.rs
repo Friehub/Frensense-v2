@@ -155,6 +155,19 @@ fn check_call(
     // relative to the cost of tracking receiver types through the IR.
     let callee_seg = last_segment(callee);
     let callee_lower = callee_seg.to_ascii_lowercase();
+    let path_lower = full_path.to_ascii_lowercase();
+    // A rule name that carries a receiver (`Math.random`, `random.random`)
+    // is matched against the whole call path; one that does not (`md5`,
+    // `createHash`) keeps the last-segment match. Without this, a pack entry
+    // for `Math.random` would also fire on every unrelated `.random()`.
+    let names_call = |rule_call: &str| {
+        let rule_call = rule_call.to_ascii_lowercase();
+        if rule_call.contains('.') {
+            path_lower == rule_call || path_lower.ends_with(&format!(".{rule_call}"))
+        } else {
+            last_segment(&rule_call).to_ascii_lowercase() == callee_lower
+        }
+    };
 
     if callee_lower == "ajv" {
         for arg in args {
@@ -229,10 +242,7 @@ fn check_call(
         // `createHash` doubles as a checksum API); rules without it fire
         // wherever a weak algorithm is named explicitly.
         if (!rule.requires_credential_context || in_credential_context(ir, facts))
-            && rule.selector_calls.iter().any(|c| {
-                let c = last_segment(c).to_ascii_lowercase();
-                c == callee_lower
-            })
+            && rule.selector_calls.iter().any(|c| names_call(c))
             && let Some(sel) = args
                 .get(rule.selector_slot)
                 .and_then(|a| arg_str_literal(a, values))
@@ -250,11 +260,12 @@ fn check_call(
             });
             return; // one finding per call site
         }
-        // Bare shape: `md5(data)`.
-        if rule
-            .bare_calls
-            .iter()
-            .any(|c| last_segment(c).to_ascii_lowercase() == callee_lower)
+        // Bare shape: `md5(data)`. The credential-context gate applies here
+        // too: a rule that is only a violation in a credential context (a
+        // predictable PRNG feeding a token) must not fire where the same call
+        // is benign.
+        if (!rule.requires_credential_context || in_credential_context(ir, facts))
+            && rule.bare_calls.iter().any(|c| names_call(c))
         {
             out.push(CheckerFinding {
                 provenance,
