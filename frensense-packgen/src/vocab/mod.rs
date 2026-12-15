@@ -32,6 +32,7 @@ mod c;
 mod go;
 mod javascript;
 mod python;
+pub(crate) mod randomness;
 mod rust;
 
 /// Sanitizer classification helper: the last segment of a dotted call.
