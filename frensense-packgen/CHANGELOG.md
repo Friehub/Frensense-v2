@@ -16,6 +16,23 @@ are the reasons the asset moved.
 There is no semver contract here (nothing is published, and
 `cargo semver-checks` excludes it). The version tracks the workspace line.
 
+## [0.8.4]
+
+### Added
+
+- **The default pack flags predictable randomness in a credential context.**
+  `Math.random()` (JS/TS) and the Python `random` module
+  (`random`, `randint`, `randrange`, `getrandbits`, `choice`, `choices`,
+  `sample`, `uniform`) now ship as `weak_random` rules (CWE-330, `high`),
+  gated on the enclosing function or parameter naming a credential. This is
+  the most common AI-written authentication bug: a reset token or session id
+  built from a PRNG whose state is recoverable from its output.
+  `Math.random()` in a UI jitter, a game or a sampling routine stays silent,
+  and the correct APIs (`crypto.randomUUID`, `secrets.token_urlsafe`) never
+  match. Go and Rust are deliberately not in the table yet: `math/rand` and
+  `crypto/rand` share method names, so they need receiver-qualified matching
+  before a bare entry is safe. Asset regenerated (130605 -> 130955 bytes).
+
 ## [0.8.3]
 
 ### Changed

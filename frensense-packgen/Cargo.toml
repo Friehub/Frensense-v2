@@ -1,6 +1,6 @@
 [package]
 name = "frensense-packgen"
-version = "0.8.3"
+version = "0.8.4"
 license = "GPL-3.0-only"
 edition = "2021"
 description = "Generates the frensense default .frc pack asset from the generator-owned vocabularies"

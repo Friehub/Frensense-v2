@@ -10,6 +10,30 @@ Built-in vocabulary tables live in `frensense-packgen`; the `.frc` envelope
 lives in `frensense-bundler`. Their changes appear here only when they alter
 what this crate does.
 
+## [0.18.1]
+
+### Changed
+
+- **A policy rule name that carries a receiver is matched against the whole
+  call path.** `WeakPrimitiveRule` entries were matched on the callee's last
+  segment only, so a pack entry for `Math.random` also fired on any unrelated
+  `.random()` (`rng.random()`, a `random()` method on a user object). A rule
+  name containing `.` now compares against the resolved receiver path
+  (`Math.random`, `random.randint`); undotted names keep the last-segment
+  match, so `createHash` and `hash` behave exactly as before. Needed for the
+  `weak_random` pack table, which must not collapse `crypto.randomUUID` or a
+  user object's `.random()` into the PRNG rule.
+
+### Fixed
+
+- **`requires_credential_context` now gates the bare-call shape too.** The
+  flag only guarded the selector shape (`createHash('md5')`), so a rule
+  listed under `bare_calls` fired everywhere regardless of its declared
+  context. No shipped rule changed behavior (the built-in bare `md5`/`sha1`
+  entries declare `requires_credential_context: false`), but a pack rule that
+  is only a violation in a credential context - a predictable PRNG feeding a
+  token - could not be expressed.
+
 ## [0.18.0]
 
 ### Breaking
