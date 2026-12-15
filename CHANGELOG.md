@@ -65,6 +65,12 @@ harness and keeps no changelog.
 
 ### Fixed
 
+- **Learned weak-crypto rules no longer fire across languages.** A fact
+  learned from a Python corpus family (`fast_hash`, `app.run`) no longer
+  reports on a TypeScript call with the same name; the rule carries the
+  learning language (`frensense-engine` 0.18.0, `frensense-bundler` 0.12.0).
+  Older bundles that carry no language keep their previous unscoped behavior.
+
 Three false negatives reported with exact reproducers are closed
 (`frensense-engine` 0.16.0, `frensense-lang` 0.10.1).
 
