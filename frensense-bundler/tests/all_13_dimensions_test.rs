@@ -383,6 +383,7 @@ fn test_dim_08_cryptographic_rules_weak_cipher() {
         weak_selectors: vec!["des".into(), "rc4".into()],
         severity: "warning".into(),
         message: String::new(),
+        language: None,
     })]);
 
     let cfg = TaintConfig::default();

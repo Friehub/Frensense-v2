@@ -34,4 +34,5 @@ mod sink_role_tests;
 mod sink_slot_tests;
 mod slot_regression_tests;
 mod source_tests;
+mod weak_crypto_language_tests;
 mod weak_crypto_proposal_tests;

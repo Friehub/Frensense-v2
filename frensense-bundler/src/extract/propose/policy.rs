@@ -313,6 +313,7 @@ pub(super) fn argument_candidates(
                             .observation
                             .clone()
                             .unwrap_or_else(|| format!("Weak cryptography call `{call}`")),
+                        language: family.language().map(str::to_string),
                     },
                 });
             }

@@ -271,6 +271,16 @@ fn check_call(
 
     // Evaluate corpus-learned weak crypto rules
     for fact in &facts.weak_crypto_rules {
+        // A learned rule is language-scoped: the same call name in another
+        // language (`app.run`, `fast_hash`) is not the API the corpus proved.
+        // `None` is an unscoped (legacy/default-pack) rule.
+        if fact
+            .language
+            .as_deref()
+            .is_some_and(|lang| lang != ir.language.as_str())
+        {
+            continue;
+        }
         let fact_call_seg = last_segment(&fact.call).to_ascii_lowercase();
         if fact_call_seg == callee_lower {
             if let Some(slot) = fact.selector_slot {

@@ -273,6 +273,7 @@ fn learned_weak_crypto_with_selector_positive_and_negative() {
         weak_selectors: vec!["des".into(), "rc4".into()],
         severity: "warning".into(),
         message: String::new(),
+        language: None,
     });
 
     // Positive sample: 'des' selected
@@ -315,6 +316,7 @@ fn learned_weak_crypto_bare_call_positive_and_negative() {
         weak_selectors: vec![],
         severity: "warning".into(),
         message: String::new(),
+        language: None,
     });
 
     // Positive sample: calls brokenCustomHash
@@ -376,6 +378,7 @@ export function hashPassword (clearTextPassword: string): string {
         weak_selectors: vec![],
         severity: "critical".into(),
         message: "authored observation".into(),
+        language: None,
     });
     let pos_src = r#"
 export function hashToken (token: string) {
@@ -428,6 +431,7 @@ export function hashPassword (clearTextPassword: string): string {
         weak_selectors: vec![],
         severity: "critical".into(),
         message: "authored observation".into(),
+        language: None,
     });
     let pos_src = r#"
 export function hashToken (token: string) {
@@ -440,4 +444,56 @@ export function hashToken (token: string) {
         .find(|f| f.rule == "learned_broken_hash_func")
         .expect("learned finding expected");
     assert_eq!(learned.message, "authored observation");
+}
+
+/// A learned weak-crypto rule is language-scoped: the same call name in
+/// another language is not the API the corpus proved. `fast_hash` exists in
+/// both Python and TypeScript; a rule taught from one must not fire on the
+/// other. `language: None` keeps the legacy unscoped behavior.
+#[test]
+fn a_language_scoped_weak_crypto_rule_is_inert_in_another_language() {
+    use crate::analysis::taint::facts::WeakCryptoFact;
+
+    const PY: &str = "def h(pw):\n    return fast_hash(\"md5\", pw)\n";
+    const TS: &str = "export function h(pw: string) { return fast_hash(\"md5\", pw); }\n";
+
+    let rule = |language: Option<&str>| {
+        let mut facts = FactTable::default();
+        facts.weak_crypto_rules.push(WeakCryptoFact {
+            rule_id: "learned_fast_hash_md5".into(),
+            call: "fast_hash".into(),
+            selector_slot: Some(0),
+            weak_selectors: vec!["md5".into()],
+            severity: "warning".into(),
+            message: String::new(),
+            language: language.map(str::to_string),
+        });
+        facts
+    };
+    let fires = |src: &str, ext: &str, facts: &FactTable| {
+        let fns = lower_source(&format!("test.{ext}"), src, ext).expect("lowering failed");
+        check_all(fns.values(), facts)
+            .into_iter()
+            .any(|f| f.rule == "learned_fast_hash_md5")
+    };
+
+    let python_rule = rule(Some("python"));
+    assert!(
+        fires(PY, "py", &python_rule),
+        "the learning language must fire"
+    );
+    assert!(
+        !fires(TS, "ts", &python_rule),
+        "a Python rule must not fire on the same TypeScript call name"
+    );
+
+    let ts_rule = rule(Some("typescript"));
+    assert!(fires(TS, "ts", &ts_rule));
+    assert!(!fires(PY, "py", &ts_rule));
+
+    let unscoped = rule(None);
+    assert!(
+        fires(PY, "py", &unscoped) && fires(TS, "ts", &unscoped),
+        "an unscoped (legacy/default-pack) rule keeps firing everywhere"
+    );
 }

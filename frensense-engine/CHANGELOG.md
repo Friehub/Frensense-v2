@@ -10,6 +10,25 @@ Built-in vocabulary tables live in `frensense-packgen`; the `.frc` envelope
 lives in `frensense-bundler`. Their changes appear here only when they alter
 what this crate does.
 
+## [0.18.0]
+
+### Breaking
+
+- **`WeakCryptoFact` gained `language: Option<String>`.** A bundle-learned
+  rule now carries the language its family was written in; `None` keeps the
+  legacy/default-pack unscoped behavior. Every constructor must set the
+  field, and the `.frc` payload layout for the `weak_crypto` variant moved
+  (`frensense-bundler`'s `BUNDLE_VERSION` 14).
+
+### Fixed
+
+- **Learned weak-crypto rules are language-scoped.** The weak-hash checker
+  matched only the call's last segment, so a rule learned from a Python
+  family (`fast_hash`, `app.run`) fired on a TypeScript call with the same
+  name. `WeakCryptoFact::language` is compared against
+  `FunctionIR::language`; an unscoped rule (`None`) still applies to every
+  language, which is what the default pack and older bundles carry.
+
 ## [0.17.0]
 
 ### Fixed

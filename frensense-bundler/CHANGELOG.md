@@ -11,6 +11,24 @@ its replay gate, the corpus `lint` checks, and the embedded default-pack asset.
 in *this* file, so a format change - not the root changelog - is what records
 artifact compatibility.
 
+## [0.12.0]
+
+### Format
+
+- **`BUNDLE_VERSION` is now 14 (updated from 13).** `WeakCryptoFact` gained a
+  trailing `language: Option<String>` field, so bincode's positional layout
+  for the `weak_crypto` variant moved; an older binary must refuse the new
+  bundle by the envelope version rather than misdecode it. The embedded
+  `frensense-default.frc` asset is regenerated against the new envelope.
+
+### Fixed
+
+- **Learned weak-crypto facts are scoped to the family's language.** Both
+  proposal paths (`weak-call:` and the selector literal) now set
+  `WeakCryptoFact::language` from the family's spec, so a Python rule no
+  longer fires on a TypeScript call with the same name. The bundle loader's
+  "applies to every language" note now only covers genuinely unscoped facts.
+
 ## [0.11.0]
 
 ### Format
