@@ -1,5 +1,5 @@
 {
-  "frensense-engine/src/analysis/forward/predicates.rs": 1108,
+  "frensense-engine/src/analysis/forward/predicates.rs": 956,
   "frensense-engine/src/analysis/taint/engine/mod.rs": 720,
   "frensense-engine/src/analysis/taint/engine/walk/sink.rs": 697,
   "frensense-engine/src/analysis/taint/engine_tests.rs": 2499,

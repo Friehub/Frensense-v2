@@ -10,6 +10,22 @@ Built-in vocabulary tables live in `frensense-packgen`; the `.frc` envelope
 lives in `frensense-bundler`. Their changes appear here only when they alter
 what this crate does.
 
+## [0.18.2]
+
+### Fixed
+
+- **A guarded IDOR query no longer emits a duplicate `Idor`-class taint
+  finding.** The authorization checker already suppresses a finder call that
+  binds an owner field (or the keyed identity value) to the authenticated
+  principal, but the taint emitter still reported the same call because it
+  only knew the dominating auth-guard bound. `analysis::forward::idor_guard`
+  now mirrors the checker's scoped proof - a principal-valued keyed argument
+  or an owner field (`*_id` / `*Id` / `*ID` or declared IDOR key) whose stored
+  value is a principal - and suppresses the taint emission, so a guarded
+  negative stays silent both during replay-gate trials and in a consumer scan.
+  The auth-guard suppression helpers moved out of `predicates.rs` into the
+  new module (`predicates.rs` 1108 -> 956 lines).
+
 ## [0.18.1]
 
 ### Changed
