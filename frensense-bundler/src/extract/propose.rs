@@ -10,6 +10,7 @@ use super::call_analysis::collect_calls;
 use super::candidate::Candidate;
 use super::family::Family;
 use super::gate::{alerts, scan_variant};
+mod idor;
 mod non_dataflow;
 mod policy;
 mod source;
@@ -108,6 +109,13 @@ pub fn propose_with_trace(
     let neg = scan_variant(&family.negatives, config, builtin);
     let pos_alerts = alerts(&pos);
     let neg_alerts = alerts(&neg);
+
+    // IDOR is an absence rule: a positive with no ownership proof and a
+    // negative that proves one carry no taint delta, so the finder proposal
+    // reads the twin pair before the taint branches narrow on separation.
+    let (idor_candidates, idor_notes) = idor::propose(family, builtin, &pos_irs, &neg_irs);
+    candidates.extend(idor_candidates);
+    notes.extend(idor_notes);
 
     if pos_alerts && !neg_alerts {
         // Taint flow already separates. Return any memory contracts discovered.

@@ -80,6 +80,7 @@ pub fn apply_candidate(table: &mut FactTable, c: &Candidate) {
         ),
         Candidate::WeakCrypto { fact } => apply_weak_crypto(table, fact),
         Candidate::GuardBypass { fact } => apply_guard_bypass(table, fact),
+        Candidate::IdorFinderSink { call, keys } => apply_idor_finder_sink(table, call, keys),
         Candidate::SchemaPolicy { fact } => apply_schema_policy(table, fact),
         Candidate::IntegerOverflowRule {
             rule,
@@ -194,6 +195,36 @@ fn apply_guard_bypass(table: &mut FactTable, fact: &GuardBypassFact) {
             .credential_params
             .insert(p.clone(), Provenance::Learned);
     }
+}
+
+/// Install an IDOR finder sink exactly as the wire entry does: the call name
+/// (and its last segment) become finder sinks, the keys join the global
+/// identity vocabulary, and a `Resource` signature carrying the per-call keys
+/// is registered so taint and the authorization checker see the same fact.
+fn apply_idor_finder_sink(table: &mut FactTable, call: &str, keys: &[String]) {
+    let last = call.rsplit('.').next().unwrap_or(call).to_string();
+    table.idor_finder_sinks.insert(call.to_string());
+    table.idor_finder_sinks.insert(last.clone());
+    for k in keys {
+        table.idor_keys.insert(k.clone());
+    }
+    let sig = SinkSignature {
+        call: call.to_string(),
+        package: None,
+        dangerous_args: BTreeSet::new(),
+        binding_args_safe: false,
+        global_only: false,
+        idor_keys: if keys.is_empty() {
+            table.idor_keys.iter().cloned().collect()
+        } else {
+            keys.to_vec()
+        },
+        role: frensense_lang::severity::SinkRole::Resource,
+        label: None,
+        base_kinds: Vec::new(),
+    };
+    table.sink_signatures.insert(call.to_string(), sig.clone());
+    table.sink_signatures.entry(last).or_insert(sig);
 }
 
 /// Install the builders, enforcers and bound keywords a schema policy names.

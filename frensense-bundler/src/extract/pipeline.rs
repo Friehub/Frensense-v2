@@ -4,6 +4,7 @@
 
 mod baseline;
 mod gate;
+mod gate_checks;
 mod proposals;
 
 use super::{family_tables, Candidate, Family, LearnedFact};

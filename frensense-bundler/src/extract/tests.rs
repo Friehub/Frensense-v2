@@ -23,6 +23,7 @@ mod build_contract_tests;
 mod compound_ext_tests;
 mod downstream_echo_tests;
 mod grouping_tests;
+mod idor_gate_tests;
 mod joint_trial_tests;
 mod language_group_tests;
 mod metadata_tests;

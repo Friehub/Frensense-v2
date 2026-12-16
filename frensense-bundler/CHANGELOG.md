@@ -11,6 +11,45 @@ its replay gate, the corpus `lint` checks, and the embedded default-pack asset.
 in *this* file, so a format change - not the root changelog - is what records
 artifact compatibility.
 
+## [0.12.1]
+
+### Fixed
+
+- **The replay gate now certifies IDOR (absence/guard) corpus families instead
+  of accepting a separating twin by accident.** Three gaps let a family teach
+  a finder fact with no proof that the guard was the difference:
+  1. A voting family that already separated at baseline (the engine's built-in
+     checker knew another call in the positive) was still counted as evidence
+     for the new candidate. Such a *passenger voter* is now rejected for every
+     candidate except memory contracts, whose training pair supplies an
+     abstraction even when the built-in analyzer already separates it.
+  2. IDOR twins are checked for attribution: the negative must be the positive
+     plus a guard binding (`shape::shape_delta` reports 0 removed tokens and at
+     most 32 added tokens), so a rewritten handler or a dropped branch cannot
+     certify a finder.
+  3. Guard necessity is proved by ablation: with an `IdorFinderSink` candidate
+     applied and `auth_guard_hints` cleared, the negative must alert under the
+     authorization checker. A negative that stays silent because of an unused
+     record or a constant comparison is rejected.
+
+- **IDOR-class corpus families propose their finder facts.** A family with a
+  `class:` naming IDOR/`authz.*` now proposes `Candidate::IdorFinderSink` from
+  the positive twin's finder call and request-derived identity payload keys
+  (keyword argument names and object-literal fields), provided the negative
+  calls the same finder. The candidate is published as a language-scoped
+  `LanguageIdorSink` when the family language is known, and the bundler's
+  `apply_candidate` mirrors the engine wire installation (finder sinks, global
+  keys and a `Resource` sink signature with the per-call keys), so gate trials
+  and the final bundle scan the same fact. Verified with JS/TS object, Python
+  dict and Python keyword families: each publishes
+  `LanguageIdorSink { language, call, keys }` and separates its twins, while
+  non-attributable negatives, constant guards and passenger voters publish no
+  IDOR finder.
+
+- **The embedded `frensense-default.frc` asset was regenerated for the
+  `0.12.1` generator stamp.** Facts are unchanged (2153 entries); only the
+  version byte in the envelope moved with the crate version.
+
 ## [0.12.0]
 
 ### Format
