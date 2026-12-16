@@ -43,6 +43,13 @@ harness and keeps no changelog.
 
 ### Added
 
+- **IDOR corpus families can now be taught and replay-certified.** The bundle
+  gate rejects passenger voters, non-attributable twin rewrites and guards
+  that are not proved against the authenticated principal, and proposes
+  language-scoped IDOR finder facts for `authz.*` corpus families
+  (`frensense-bundler` 0.12.1). A guarded negative no longer carries a
+  duplicate `Idor` taint finding (`frensense-engine` 0.18.2).
+
 - **Predictable randomness in authentication code is reported.** `Math.random()`
   in JS/TS and the Python `random` module are now `weak_random` (CWE-330,
   `high`) when the enclosing function or parameter names a credential, so a
