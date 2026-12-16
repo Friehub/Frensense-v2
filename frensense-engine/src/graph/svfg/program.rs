@@ -4,7 +4,7 @@
 
 //! Whole-program graph artifact (`svfg/v1` envelope, #260).
 //!
-//! This is the interprocedural companion to [`SvfgArtifact`](super::artifact::SvfgArtifact).
+//! This is the interprocedural companion to [`SvfgArtifact`](crate::graph::svfg::artifact::SvfgArtifact).
 //! It keeps the `svfg/v1` header (`schema_version`, `IR_FINGERPRINT`) and adds
 //! one flat record set: `functions[]`, then `nodes[]` with a function index,
 //! then `edges[]` with a typed class. A consumer can rebuild the exact edge set
@@ -13,7 +13,7 @@
 //!
 //! ## Edge classes
 //!
-//! Local (intra-function) edges keep their [`EdgeClass`](super::EdgeClass)
+//! Local (intra-function) edges keep their [`EdgeClass`](crate::graph::svfg::EdgeClass)
 //! meaning. Cross-function edges add:
 //!
 //! * `ParamIn` - call argument to formal parameter.
@@ -22,7 +22,7 @@
 //! * `HeapCross` - field store to field load across a call boundary.
 //! * `Closure` - captured free variable to its defining scope.
 //! * `Suppressed` - a local pass-through edge the summary replaced. It stays in
-//!   the artifact, labelled, because [`ProgramArtifact::suppressed_edges_excluded`]
+//!   the artifact, labelled, because [`ProgramArtifact::suppressed_edges_excluded`](crate::graph::program::ProgramArtifact::suppressed_edges_excluded)
 //!   says the walker skips it.
 
 use crate::graph::svfg::EdgeClass;

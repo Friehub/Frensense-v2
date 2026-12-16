@@ -9,7 +9,7 @@
 //! the engine's identity, in a directory the caller chooses:
 //!
 //! * **Content-addressed.** The key is a hash of the file path, extension,
-//!   source text, the engine version and [`IR_FINGERPRINT`]. A changed byte
+//!   source text, the engine version and [`IR_FINGERPRINT`](crate::graph::svfg::artifact::IR_FINGERPRINT). A changed byte
 //!   changes the key, so an edited file can never read the old entry.
 //! * **One file, one entry.** `put` writes a temporary file and renames it, so
 //!   a reader never sees a partial entry, and two writers cannot interleave.
