@@ -156,14 +156,15 @@ fn check_call(
     let callee_seg = last_segment(callee);
     let callee_lower = callee_seg.to_ascii_lowercase();
     let path_lower = full_path.to_ascii_lowercase();
-    // A rule name that carries a receiver (`Math.random`, `random.random`)
-    // is matched against the whole call path; one that does not (`md5`,
-    // `createHash`) keeps the last-segment match. Without this, a pack entry
-    // for `Math.random` would also fire on every unrelated `.random()`.
+    // Receiver-qualified rules (`Math.random`) match the whole path; bare
+    // names (`md5`) keep the last-segment match so `.random()` stays clean.
     let names_call = |rule_call: &str| {
         let rule_call = rule_call.to_ascii_lowercase();
         if rule_call.contains('.') {
-            path_lower == rule_call || path_lower.ends_with(&format!(".{rule_call}"))
+            path_lower == rule_call
+                || path_lower
+                    .strip_suffix(&rule_call)
+                    .is_some_and(|p| p.ends_with('.'))
         } else {
             last_segment(&rule_call).to_ascii_lowercase() == callee_lower
         }

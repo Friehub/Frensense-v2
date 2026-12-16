@@ -96,6 +96,9 @@ pub(super) fn vote_key(c: &Candidate) -> String {
             "gb:{:?}:{:?}:{:?}",
             fact.containment_callees, fact.credential_sinks, fact.credential_params
         ),
+        Candidate::IdorFinderSink { call, keys } => {
+            format!("idor_sink:{call}:{}", keys.join(","))
+        }
         Candidate::SchemaPolicy { fact } => format!(
             "sp:{:?}:{:?}:{:?}",
             fact.builders, fact.enforcers, fact.bound_keywords

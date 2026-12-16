@@ -121,6 +121,7 @@ pub(super) fn candidate_calls(cand: &Candidate) -> Vec<&str> {
         }
         Candidate::MemoryContract { name, .. } => vec![name.as_str()],
         Candidate::WeakCrypto { fact } => vec![fact.call.as_str()],
+        Candidate::IdorFinderSink { call, .. } => vec![call.as_str()],
         Candidate::GuardBypass { fact } => {
             let mut calls = Vec::new();
             for c in &fact.containment_callees {

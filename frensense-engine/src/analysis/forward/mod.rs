@@ -73,6 +73,8 @@ pub(crate) mod edges;
 pub(crate) mod heap_model;
 #[cfg(test)]
 mod higher_order_tests;
+/// IDOR emitter suppression, mirroring the authorization checker's proofs.
+pub(crate) mod idor_guard;
 /// Keyword arguments that reach a callee's `**kwargs`.
 pub(crate) mod named_args;
 /// Source, sink and sanitizer predicates over the fact table.
