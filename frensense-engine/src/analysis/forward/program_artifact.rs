@@ -28,7 +28,7 @@ impl<'a> ProgramSvfg<'a> {
     /// order the analysis uses, so the bytes are stable across runs.
     ///
     /// `Suppressed` edges stay in the artifact, labelled, and
-    /// [`ProgramArtifact::suppressed_edges_excluded`] is set: skip them to walk
+    /// [`ProgramArtifact::suppressed_edges_excluded`](crate::graph::program::ProgramArtifact::suppressed_edges_excluded) is set: skip them to walk
     /// the exact edge set of the backward taint engine.
     ///
     /// # Errors
