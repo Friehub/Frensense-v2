@@ -92,6 +92,18 @@ harness and keeps no changelog.
   route handlers now seed taint for their handler bodies (`frensense-engine`
   0.12.0).
 
+#### Repository & Release Tooling
+
+- **AI-code and agent-skill failure modes are mapped to default-pack
+  candidates.** `docs/AI_CODE_BUG_CLASS_REPORT.md` collects the measured
+  evidence (real-world vibe-coded app audits, model benchmarks, package
+  hallucination, and agent-skill/harness studies), separates what the current
+  59-class default pack already covers from the gaps, and ranks the next
+  detector classes — route auth coverage, insecure security defaults, mass
+  assignment, client-side DB/RLS, LLM output to sink, and Zip Slip — plus the
+  separate agent-artifact track that needs a Markdown/YAML/shell frontend.
+  No detector behavior changes in this entry.
+
 ### Fixed
 
 - **Learned weak-crypto rules no longer fire across languages.** A fact
