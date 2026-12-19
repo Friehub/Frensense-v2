@@ -28,6 +28,7 @@ pub(crate) mod noreturn;
 pub(crate) mod oob;
 pub mod policy;
 pub(crate) mod registry;
+pub(crate) mod route_auth;
 pub(crate) mod schema_policy;
 pub(crate) mod uaf;
 pub(crate) mod weak_hash;

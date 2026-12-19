@@ -12,6 +12,31 @@ what this crate does.
 
 ## [0.18.2]
 
+### Added
+
+- **Route authentication coverage for TypeScript handlers.** The new
+  `route_auth` checker (`route_auth_missing`) reports a TypeScript route
+  handler that performs a sensitive action without an effective authentication
+  guard. A guard counts when it is an entry guard (Express middleware argument
+  or `router.use(...)`, a NestJS decorator such as `@UseGuards(AuthGuard)`, or
+  a Next.js/Express auth middleware), or when an auth-conditioned branch that
+  rejects and exits dominates the action. Sensitivity is structural - a
+  mutating HTTP method, a DB/ORM finder, a sink signature, a privileged route
+  name, or request-field access - while credential entry points such as login,
+  signup, password reset and health checks stay silent. The check consumes the
+  default-pack `auth_guard_hints` / `credential_context_hints` through a
+  shared `FactTable` matcher, and the auth-condition/principal proofs moved
+  into `analysis/forward/auth_guard.rs` so the authorization checker and IDOR
+  suppression use the same mechanism.
+- **Route metadata is extracted from registration, middleware, decorators and
+  Next.js file paths.** `harness/routes.rs` records the method and pattern of
+  Express/NestJS/Python route registrations, attaches middleware guards only
+  to later routes on the same receiver, associates decorators with the next
+  method/function only, and gives App Router `route.ts` exports their
+  method-and-path and pages/api default handlers their `ANY` path. Earlier
+  middleware arguments no longer become the route target, so a middleware
+  helper is not analyzed as the handler.
+
 ### Fixed
 
 - **A guarded IDOR query no longer emits a duplicate `Idor`-class taint

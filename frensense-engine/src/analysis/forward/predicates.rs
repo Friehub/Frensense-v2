@@ -862,7 +862,7 @@ fn operand_member_path_at(ir: &FunctionIR, op: &Operand, depth: usize) -> String
 
 /// Walk `LoadField`/`LoadGlobal`/`Assign` definitions to rebuild the dotted
 /// path a receiver expression denotes (`security.authenticatedUsers`).
-pub(super) fn var_member_path(ir: &FunctionIR, v: VarId, depth: usize) -> String {
+pub(crate) fn var_member_path(ir: &FunctionIR, v: VarId, depth: usize) -> String {
     if depth > 16 {
         return String::new();
     }
