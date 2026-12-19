@@ -44,6 +44,7 @@
 //! differs, and pin both in `providers/node_vocabulary_tests.rs`.
 
 mod category;
+mod decorators;
 mod param_bindings;
 use std::borrow::Cow;
 use tree_sitter::Node;
@@ -611,24 +612,7 @@ pub trait LanguageSpec: Send + Sync + 'static {
         node: tree_sitter::Node<'a>,
         source: &'a str,
     ) -> Vec<&'a str> {
-        let mut out = Vec::new();
-        let mut visit = |n: tree_sitter::Node<'a>| {
-            if let Some(name) = decorator_call_name(node_text(n, source)) {
-                out.push(name);
-            }
-        };
-        let mut cursor = node.walk();
-        for child in node.children(&mut cursor) {
-            visit(child);
-        }
-        let mut prev = node;
-        while let Some(sib) = prev.prev_sibling() {
-            if is_attribute_text(node_text(sib, source)) {
-                visit(sib);
-            }
-            prev = sib;
-        }
-        out
+        decorators::decorator_guard_calls(node, source)
     }
 
     /// Returns `true` if this node kind represents a string template or interpolated string (e.g. `template_string`, `f_string`).

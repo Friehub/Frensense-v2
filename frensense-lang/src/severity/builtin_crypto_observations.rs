@@ -35,6 +35,11 @@ pub(super) fn observation(rule: &str, params: &[(&'static str, String)]) -> Opti
         "insecure_jwt_algorithm" if has("sel") => {
             "Insecure configuration: `{callee}` called with insecure selector '{sel}'"
         }
+        "route_auth_missing" if has("route") => {
+            "Sensitive route `{route}` performs {action} without an effective \
+             authentication guard (add middleware/decorator auth or reject \
+             unauthenticated requests before the action)"
+        }
         _ => return None,
     })
 }

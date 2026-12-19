@@ -39,6 +39,16 @@ pub(super) static CHECK: &[(&str, RuleCard)] = &[
         ),
     ),
     (
+        "route_auth_missing",
+        card(
+            "check.route-auth-missing",
+            "Sensitive route without authentication",
+            &["CWE-306", "CWE-862"],
+            "The route exposes a sensitive action or request data without an effective authentication guard.",
+            "Add an authentication guard at the route entry or reject unauthenticated requests before the sensitive operation.",
+        ),
+    ),
+    (
         "weak_hash",
         card(
             "check.weak-hash",
