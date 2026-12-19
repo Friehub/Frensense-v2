@@ -14,6 +14,21 @@ what this crate does.
 
 ### Added
 
+- **Monetary precision checks for all supported languages.** The new
+  `money_precision` non-dataflow checker reports two LLM-frequent finance
+  defects over the lowered IR: `money_float_storage` (CWE-682) fires when a
+  monetary value is declared as `float`/`double`/`f32`/`f64` or converted
+  through a binary-float parse (`parseFloat`, Python `float()`, Go
+  `strconv.ParseFloat`/`float64()`, C `atof`/`strtod`), and
+  `money_float_equality` (CWE-697) fires when a monetary value is compared
+  for exact equality (`==`/`!=`/`===`/`!==`) with floating-point evidence
+  such as a float literal, a float-typed value, or a `/` result in a
+  dynamic-typed language. Money names are token-split camelCase/snake_case
+  against a narrow noun table, and explicit minor-unit names (`amountCents`,
+  `price_minor`) and integer comparisons stay silent. Probes cover
+  TypeScript, Python, Go, Rust and C, so the check has no language-specific
+  branch.
+
 - **Route authentication coverage for TypeScript handlers.** The new
   `route_auth` checker (`route_auth_missing`) reports a TypeScript route
   handler that performs a sensitive action without an effective authentication
