@@ -34,6 +34,12 @@ harness and keeps no changelog.
   (`src/reporter.rs` 996 -> 995, which also keeps it under its cap), and no
   baseline number was raised.
 
+- **Route-auth extraction lowered two oversize files.** Moving route
+  metadata out of `frensense-engine/src/harness.rs` and decorator extraction
+  out of `frensense-lang/src/spec.rs` into their own modules shrinks the
+  file-size baseline entries from 944 to 637 lines and from 1233 to 1217
+  lines, with no new file over the 500-line cap.
+
 - **A finding says which call operand it came from, without a magic number.**
   `--explain-json` wrote `arg_slot: 18446744073709551615` for a method's
   receiver, a value that is not an argument position and does not exist on a
