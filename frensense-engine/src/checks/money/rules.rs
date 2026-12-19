@@ -27,8 +27,7 @@ fn find_span(ir: &FunctionIR, dest: VarId, operands: &[&Operand]) -> Option<(usi
 }
 
 /// Run the monetary precision checks over one function.
-pub(super) fn run(ir: &FunctionIR) -> Vec<CheckerFinding> {
-    let kinds = ValueKinds::analyze(ir);
+pub(super) fn run(ir: &FunctionIR, kinds: &ValueKinds) -> Vec<CheckerFinding> {
     let mut findings = Vec::new();
     let mut seen: FxHashSet<(String, usize)> = FxHashSet::default();
     let mut push = |f: CheckerFinding| {
@@ -110,7 +109,7 @@ pub(super) fn run(ir: &FunctionIR) -> Vec<CheckerFinding> {
                     let path = func.clone();
                     check_conversion(
                         ir,
-                        &kinds,
+                        kinds,
                         dest.as_ref(),
                         &path,
                         args,
@@ -128,7 +127,7 @@ pub(super) fn run(ir: &FunctionIR) -> Vec<CheckerFinding> {
                     let path = receiver_call_path(ir, receiver, method);
                     check_conversion(
                         ir,
-                        &kinds,
+                        kinds,
                         dest.as_ref(),
                         &path,
                         args,
@@ -139,7 +138,7 @@ pub(super) fn run(ir: &FunctionIR) -> Vec<CheckerFinding> {
                 Instruction::BinaryOp { dest, op, lhs, rhs }
                     if matches!(op.as_str(), "==" | "!=" | "===" | "!==") =>
                 {
-                    check_equality(ir, &kinds, *dest, op, lhs, rhs, &mut push);
+                    check_equality(ir, kinds, *dest, op, lhs, rhs, &mut push);
                 }
                 _ => {}
             }

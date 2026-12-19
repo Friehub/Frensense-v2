@@ -2,7 +2,8 @@
 // Copyright (c) 2024-2026 Friehub
 // Use in proprietary products without GPL obligations needs a separate license: https://friehub.cloud/licensing
 
-//! Monetary-name, float-type and numeric-literal helpers for the money check.
+//! Monetary-name, float/currency helpers and numeric-literal parsing for the
+//! money check.
 
 use crate::checks::last_segment;
 use crate::ir::function::{FunctionIR, Operand, VarId, strip_quotes};
@@ -89,6 +90,14 @@ pub(super) static MINOR_UNIT_WORDS: &[&str] = &[
     "cent", "cents", "penny", "pennies", "minor", "mills", "basis",
 ];
 
+/// ISO currency codes that can disambiguate a monetary variable's currency.
+/// `try` (Turkish lira) is deliberately omitted because it collides with the
+/// English verb in names like `tryAgain`.
+pub(super) static CURRENCY_CODES: &[&str] = &[
+    "usd", "eur", "gbp", "jpy", "inr", "cny", "aud", "cad", "chf", "hkd", "sgd", "nzd", "krw",
+    "sek", "nok", "dkk", "pln", "mxn", "brl", "zar", "rub", "aed", "sar",
+];
+
 /// Coarse function names that convert text/numbers into binary floating
 /// point. Matched on the last call-path segment, lowercased.
 pub(super) static FLOAT_CONVERSIONS: &[&str] = &[
@@ -112,11 +121,29 @@ pub(super) static FLOAT_TYPES: &[&str] = &[
     "float", "double", "f32", "f64", "float32", "float64", "number", "real",
 ];
 
-/// Is `text` a monetary name? Splits camelCase and snake_case into words,
-/// matches each word against [`MONEY_WORDS`], and rejects explicit
-/// minor-unit names (`amountCents`, `price_minor`) which are the safe
-/// integer representation.
-pub(crate) fn is_money_name(text: &str) -> bool {
+/// Calls that round a value to an integer or decimal place. Rounded division
+/// of money loses the remainder when the parts are recombined.
+pub(super) static ROUNDING_CALLS: &[&str] = &[
+    "round", "floor", "ceil", "ceiling", "trunc", "truncate", "tofixed",
+];
+
+/// Calls that discard the fractional part of a monetary value. Includes
+/// integer casts written as calls (`int(x)`, `int64(x)`).
+pub(super) static TRUNCATING_CALLS: &[&str] = &[
+    "floor", "trunc", "truncate", "int", "int8", "int16", "int32", "int64", "long", "short",
+    "toint", "to_int", "to_i32", "to_i64",
+];
+
+/// Signed and unsigned integer type names used to distinguish integer
+/// division from floating-point division in typed languages.
+pub(super) static INTEGER_TYPES: &[&str] = &[
+    "int", "integer", "int8", "int16", "int32", "int64", "uint", "uint8", "uint16", "uint32",
+    "uint64", "i8", "i16", "i32", "i64", "i128", "u8", "u16", "u32", "u64", "u128", "isize",
+    "usize", "long", "short", "byte", "bigint",
+];
+
+/// Split a source name into lowercase words at case and punctuation changes.
+fn name_words(text: &str) -> Vec<String> {
     let mut word = String::new();
     let mut words = Vec::new();
     let mut prev_lower = false;
@@ -137,10 +164,45 @@ pub(crate) fn is_money_name(text: &str) -> bool {
     if !word.is_empty() {
         words.push(word);
     }
+    words
+}
+
+/// Is `text` a monetary name in floating-point contexts? Matches
+/// [`MONEY_WORDS`] and rejects explicit minor-unit names (`amountCents`,
+/// `price_minor`) which are the safe integer representation.
+pub(crate) fn is_money_name(text: &str) -> bool {
+    let words = name_words(text);
     if words.iter().any(|w| MINOR_UNIT_WORDS.contains(&w.as_str())) {
         return false;
     }
     words.iter().any(|w| MONEY_WORDS.contains(&w.as_str()))
+}
+
+/// Is `text` an explicit minor-unit name (`amountCents`, `price_minor`)?
+pub(super) fn is_minor_unit_name(text: &str) -> bool {
+    name_words(text)
+        .iter()
+        .any(|w| MINOR_UNIT_WORDS.contains(&w.as_str()))
+}
+
+/// Is `text` monetary in any representation? Includes minor-unit names
+/// (`amount_cents`, `totalCents`) for integer-division and currency checks
+/// where integer minor units are normal money.
+pub(super) fn is_monetary_name(text: &str) -> bool {
+    let words = name_words(text);
+    words
+        .iter()
+        .any(|w| MONEY_WORDS.contains(&w.as_str()) || MINOR_UNIT_WORDS.contains(&w.as_str()))
+}
+
+/// Currency code carried by a monetary name (`usdAmount` -> `usd`), if any.
+pub(super) fn currency_code(text: &str) -> Option<String> {
+    if !is_monetary_name(text) {
+        return None;
+    }
+    name_words(text)
+        .into_iter()
+        .find(|w| CURRENCY_CODES.contains(&w.as_str()))
 }
 
 /// Is `type_name` a binary floating-point type (not a decimal/money type)?
@@ -153,6 +215,14 @@ pub(crate) fn is_float_type(type_name: &str) -> bool {
         return false;
     }
     FLOAT_TYPES.contains(&normalized.as_str())
+}
+
+pub(super) fn is_integer_type(type_name: &str) -> bool {
+    let normalized = type_name
+        .trim()
+        .trim_start_matches([':', '&', '*', ' '])
+        .to_ascii_lowercase();
+    INTEGER_TYPES.contains(&normalized.as_str())
 }
 
 /// A TypeScript/JavaScript `number` annotation: a float for value-flow
@@ -169,17 +239,19 @@ pub(super) fn is_float_conversion(path: &str) -> bool {
     FLOAT_CONVERSIONS.contains(&last.as_str())
 }
 
-/// Value of a numeric literal operand written in source text. Integer
-/// literals are `Operand::IntLiteral`; non-integer numeric literals remain
-/// `StringLiteral` with their unquoted source text (including forms like
-/// `9.99_f64` or `1.5f`). Returns `Some` only for literals with a fractional
-/// part or exponent, so `100` stays an integer.
-pub(crate) fn float_literal(operand: &Operand) -> Option<f64> {
-    let Operand::StringLiteral(raw) = operand else {
-        return None;
-    };
+pub(super) fn is_rounding_call(path: &str) -> bool {
+    let last = last_segment(path).to_ascii_lowercase();
+    ROUNDING_CALLS.contains(&last.as_str())
+}
+
+pub(super) fn is_truncating_call(path: &str) -> bool {
+    let last = last_segment(path).to_ascii_lowercase();
+    TRUNCATING_CALLS.contains(&last.as_str())
+}
+
+fn numeric_literal_text(raw: &str) -> Option<String> {
     let trimmed = raw.trim();
-    if trimmed.starts_with(['"', '\'', '`']) {
+    if trimmed.is_empty() || trimmed.starts_with(['"', '\'', '`']) {
         return None;
     }
     // Strip a Rust/Go/C numeric type suffix (`_f64`, `f`, `L`, `f32`).
@@ -190,10 +262,48 @@ pub(crate) fn float_literal(operand: &Operand) -> Option<f64> {
             break;
         }
     }
-    if text.is_empty() || (!text.contains('.') && !text.contains('e') && !text.contains('E')) {
+    Some(text.replace('_', ""))
+}
+
+/// Value of a numeric literal operand written in source text. Integer
+/// literals are `Operand::IntLiteral`; non-integer numeric literals remain
+/// `StringLiteral` with their unquoted source text (including forms like
+/// `9.99_f64` or `1.5f`). Returns `Some` only for literals with a fractional
+/// part or exponent, so `100` stays an integer.
+pub(crate) fn float_literal(operand: &Operand) -> Option<f64> {
+    let Operand::StringLiteral(raw) = operand else {
+        return None;
+    };
+    let text = numeric_literal_text(raw)?;
+    if !text.contains('.') && !text.contains('e') && !text.contains('E') {
         return None;
     }
-    text.replace('_', "").parse::<f64>().ok()
+    text.parse::<f64>().ok()
+}
+
+fn numeric_literal_value(operand: &Operand) -> Option<f64> {
+    match operand {
+        Operand::IntLiteral(i) => Some(*i as f64),
+        Operand::StringLiteral(raw) => numeric_literal_text(raw)?.parse::<f64>().ok(),
+        _ => None,
+    }
+}
+
+/// Is this operand a unit-conversion scale literal (`1`, `10`, `100`,
+/// `1000`)? Dividing or multiplying money by these converts minor units and
+/// is not a rounded split.
+pub(super) fn is_unit_scale_literal(operand: &Operand) -> bool {
+    let Some(value) = numeric_literal_value(operand) else {
+        return false;
+    };
+    if !value.is_finite() {
+        return false;
+    }
+    let rounded = value.trunc();
+    if value.fract().abs() > 1e-9 {
+        return false;
+    }
+    matches!(rounded as i64, 1 | 10 | 100 | 1000)
 }
 
 pub(super) fn operand_name(ir: &FunctionIR, operand: &Operand) -> Option<String> {

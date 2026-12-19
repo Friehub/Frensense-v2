@@ -29,6 +29,19 @@ what this crate does.
   TypeScript, Python, Go, Rust and C, so the check has no language-specific
   branch.
 
+- **Monetary arithmetic checks for all supported languages.** Four more rules
+  on the `money_precision` checker catch LLM-frequent finance mistakes:
+  `money_currency_mixing` (CWE-682) flags arithmetic or comparison between
+  operands named for different ISO currencies (`usdAmount + eurAmount`),
+  `money_integer_division` (CWE-682) flags Python `//` and typed-integer `/`
+  on monetary values while excluding unit-scale literals (1/10/100/1000),
+  `money_rounding_drift` (CWE-682) flags rounding/flooring a monetary division
+  (`round(total / parts, 2)`, `Math.round(total / parts * 100) / 100`) without
+  remainder distribution, and `money_truncation` (CWE-681) flags
+  floor/trunc/int conversions of fractional monetary values. Money-ness and
+  currency propagate through copies, arithmetic and calls over the IR, and
+  probes cover TypeScript, Python, Go, Rust and C.
+
 - **Route authentication coverage for TypeScript handlers.** The new
   `route_auth` checker (`route_auth_missing`) reports a TypeScript route
   handler that performs a sensitive action without an effective authentication
