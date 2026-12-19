@@ -13,6 +13,15 @@ artifact compatibility.
 
 ## [0.12.1]
 
+### Changed
+
+- **The embedded default pack carries the expanded auth vocabulary.** The
+  asset was regenerated from `frensense-packgen` after its authentication and
+  credential-route hint lists grew, so consumer scans of the embedded pack see
+  the same route-auth vocabulary the generator ships. The asset moves
+  130955 -> 131805 bytes and `packgen --check` matches; the fact vocabulary
+  fingerprint is unchanged because no hint kind or wire variant moved.
+
 ### Fixed
 
 - **The replay gate now certifies IDOR (absence/guard) corpus families instead

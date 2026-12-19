@@ -33,6 +33,19 @@ There is no semver contract here (nothing is published, and
   `crypto/rand` share method names, so they need receiver-qualified matching
   before a bare entry is safe. Asset regenerated (130605 -> 130955 bytes).
 
+### Changed
+
+- **Expanded authentication and credential-route vocabulary.** The default
+  pack now recognises the auth/principal names common in TypeScript server
+  code (`requireAuth`, `getServerSession`, `getSession`, `req.user`,
+  `req.session`, `req.auth`, `currentUser`, `isAuthenticated`, `isLoggedIn`,
+  the NestJS guard names, and the rest of the shared list) and treats signup,
+  registration, forgot-password and reset-password routes as credential entry
+  points, so those intentionally public routes are exempt from route-auth
+  coverage. `BOOTSTRAP_AUTH_GUARD_HINTS` and
+  `BOOTSTRAP_CREDENTIAL_CONTEXT_HINTS` moved to `data/auth_hints.rs`; the
+  generated asset moves 130955 -> 131805 bytes and `--check` still matches.
+
 ## [0.8.3]
 
 ### Changed
