@@ -35,6 +35,15 @@ pub(super) fn observation(rule: &str, params: &[(&'static str, String)]) -> Opti
         "insecure_jwt_algorithm" if has("sel") => {
             "Insecure configuration: `{callee}` called with insecure selector '{sel}'"
         }
+        "money_float_storage" if has("value") => {
+            "Monetary value `{value}` is stored or computed in binary floating \
+             point via {mechanism} (use integer minor units or a decimal type)"
+        }
+        "money_float_equality" if has("left") => {
+            "Monetary values are compared for exact equality (`{left} {op} \
+             {right}`), where floating-point rounding makes equal totals differ \
+             (compare integer minor units or decimals)"
+        }
         "route_auth_missing" if has("route") => {
             "Sensitive route `{route}` performs {action} without an effective \
              authentication guard (add middleware/decorator auth or reject \

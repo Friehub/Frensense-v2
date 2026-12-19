@@ -39,6 +39,26 @@ pub(super) static CHECK: &[(&str, RuleCard)] = &[
         ),
     ),
     (
+        "money_float_storage",
+        card(
+            "check.money-float-storage",
+            "Money stored as binary floating point",
+            &["CWE-682"],
+            "A monetary value is parsed into or declared as a binary float, which cannot represent decimal amounts exactly.",
+            "Store money in integer minor units (cents) or a decimal type, not float/double/number.",
+        ),
+    ),
+    (
+        "money_float_equality",
+        card(
+            "check.money-float-equality",
+            "Exact comparison of monetary floats",
+            &["CWE-697"],
+            "Monetary values are compared for exact equality, where binary rounding makes equal totals differ.",
+            "Compare integer minor units or decimal values, or use an explicit tolerance for floats.",
+        ),
+    ),
+    (
         "route_auth_missing",
         card(
             "check.route-auth-missing",
