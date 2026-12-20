@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796889538662,
+  "lastUpdate": 1797785246971,
   "repoUrl": "https://github.com/Friehub/Frensense-v2",
   "entries": {
     "Benchmark": [
@@ -3917,6 +3917,55 @@ window.BENCHMARK_DATA = {
           {
             "name": "OWASP Benchmark True Positives (TP)",
             "value": 213,
+            "unit": "cases"
+          },
+          {
+            "name": "OWASP Benchmark False Positives (FP)",
+            "value": 18,
+            "unit": "cases"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "76975899+0xademola@users.noreply.github.com",
+            "name": "0xademola",
+            "username": "0xademola"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "869ce9996856038dd4f5f0d22f04f5c2161e5fd6",
+          "message": "Merge pull request #306 from Friehub/release/0.10.0\n\nrelease: 0.10.0",
+          "timestamp": "2026-12-20T17:38:00+01:00",
+          "tree_id": "fc0adb33a28194532681b9d9059d1409f3d6fbc8",
+          "url": "https://github.com/Friehub/Frensense-v2/commit/869ce9996856038dd4f5f0d22f04f5c2161e5fd6"
+        },
+        "date": 1797785244950,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "OWASP Benchmark Score (TPR - FPR)",
+            "value": 46.1,
+            "unit": "%"
+          },
+          {
+            "name": "OWASP Benchmark True Positive Rate (TPR)",
+            "value": 48.5,
+            "unit": "%"
+          },
+          {
+            "name": "OWASP Benchmark False Positive Rate (FPR)",
+            "value": 2.3,
+            "unit": "%"
+          },
+          {
+            "name": "OWASP Benchmark True Positives (TP)",
+            "value": 219,
             "unit": "cases"
           },
           {
