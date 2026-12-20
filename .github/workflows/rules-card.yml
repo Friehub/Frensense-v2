@@ -1,0 +1,68 @@
+name: Refresh Built-in Rules Card
+
+# Keeps `docs-site/.vitepress/data/builtin-rules.json` in step with what the
+# binary ships. The docs `BuiltInRules` card renders that file, so a new rule
+# or sink/source/sanitizer count lands on the docs site without a manual edit.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/**'
+      - 'frensense-engine/**'
+      - 'frensense-lang/**'
+      - 'frensense-bundler/**'
+      - 'frensense-packgen/**'
+      - 'docs-site/scripts/sync_rules_card.py'
+      - '.github/workflows/rules-card.yml'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rules-card
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync built-in rules card
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@e14015d583714f6e62063499dc959a02595150a1 # v2.16.1
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v4.3.0
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@02cb101ec7c40f2c49e1d9714d64511d8e1b74de
+        with:
+          toolchain: stable
+
+      - name: Setup Rust Cache
+        uses: Swatinem/rust-cache@49a0bdc70d2e1b713ca9e2869b211fcce03d3c1c # v2.8.1
+
+      - name: Build frensense
+        run: cargo build --bin frensense
+
+      - name: Refresh built-in rules card
+        run: python3 docs-site/scripts/sync_rules_card.py --binary ./target/debug/frensense
+
+      - name: Commit updated card
+        run: |
+          if git diff --quiet -- docs-site/.vitepress/data/builtin-rules.json; then
+            echo "Built-in rules card is already current."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs-site/.vitepress/data/builtin-rules.json
+          git commit -s -m "chore(docs-site): refresh the built-in rules card"
+          git push

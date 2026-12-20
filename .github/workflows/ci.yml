@@ -282,6 +282,9 @@ jobs:
       - name: Build Release Binary (CLI + MCP + LSP unified)
         run: cargo build --release --bin frensense
 
+      - name: Built-in rules card drift check
+        run: python3 docs-site/scripts/sync_rules_card.py --check --binary ./target/release/frensense
+
       - name: CLI Binary Smoke Test
         run: |
           binary="./target/release/frensense"

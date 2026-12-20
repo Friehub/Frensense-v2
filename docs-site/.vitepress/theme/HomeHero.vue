@@ -15,7 +15,7 @@ import { withBase } from 'vitepress'
 
         <p class="home-hero__lede">
           Frensense follows untrusted input through your code and reports the exact
-          path to a dangerous call — every file, every line, every step. Built for
+          path to a dangerous call: every file, every line, every step. Built for
           TypeScript, JavaScript, Python, Go, Rust and C. One binary, no network,
           no model.
         </p>
@@ -29,11 +29,6 @@ import { withBase } from 'vitepress'
           </a>
         </div>
 
-        <ul class="home-hero__meta">
-          <li>Open source · GPL-3.0</li>
-          <li>MCP + LSP built in</li>
-          <li>57 built-in rules</li>
-        </ul>
       </div>
 
       <div class="home-hero__panel">
@@ -163,35 +158,8 @@ import { withBase } from 'vitepress'
   color: var(--vp-c-brand-1);
 }
 
-.home-hero__meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 20px;
-  margin: 30px 0 0;
-  padding: 0;
-  list-style: none;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--vp-c-text-3);
-}
-
-.home-hero__meta li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-}
-
-.home-hero__meta li + li::before {
-  content: '';
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: var(--vp-c-divider);
-}
-
 /* A rendered finding, not a screenshot: it keeps the page text-crisp and
-   shows the product's central claim — the path is the evidence. */
+   shows the product's central claim: the path is the evidence. */
 .trace {
   overflow: hidden;
   border: 1px solid var(--vp-c-divider);
@@ -372,12 +340,6 @@ import { withBase } from 'vitepress'
   .home-hero__actions {
     flex-direction: column;
     align-items: stretch;
-  }
-  .home-hero__meta {
-    gap: 6px 16px;
-  }
-  .home-hero__meta li + li::before {
-    display: none;
   }
 }
 </style>

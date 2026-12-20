@@ -7,7 +7,7 @@
       <h2 class="home-section__title">Findings you can audit, not a verdict you have to trust.</h2>
       <p class="home-section__lede">
         A scanner should show the route, not just the destination. Every Frensense
-        finding is a readable path through your own code — with the source, the
+        finding is a readable path through your own code, with the source, the
         steps in between, and the dangerous call at the end.
       </p>
     </header>
@@ -35,8 +35,8 @@
         <h3>Teachable, not a rule pack</h3>
         <p>
           Add your framework's sources, sinks and sanitizers as a compiled bundle.
-          Facts are proven against positive and negative examples before they ship —
-          no YAML, and no new engine code.
+          Facts are proven against positive and negative examples before they ship,
+          with no YAML and no new engine code.
         </p>
       </article>
     </div>
