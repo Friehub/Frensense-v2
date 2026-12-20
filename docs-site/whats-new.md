@@ -7,6 +7,22 @@ description: A plain-language summary of what each Frensense version added.
 
 A quick look at what changed in each release, written for everyone (no compiler knowledge required).
 
+## 0.10.0 - Money, Logins, and the Mistakes AI Writes
+
+**Frensense now catches six ways money arithmetic goes wrong, and a TypeScript route that changes data without checking who is asking.**
+
+Finance code is where a one-cent error becomes a reconciliation bug and a missing login check becomes someone else's account. Both are patterns AI-written code hits often, and both are now reported from the code itself, not from a rule you have to write.
+
+- **Six money checks, in plain terms.** Money stored in a binary float; two amounts compared for exact equality; dollars added to euros; a total split with integer division; a division rounded so the parts no longer add up; and a fractional amount truncated to a whole number. Each finding names the rule, the language's own CWE, and the fix (integer cents, a decimal type, an explicit exchange rate, or a remainder-distribution policy).
+- **One checker for five languages.** TypeScript, Python, Go, Rust and C go through the same detections, so a cent bug is reported the same way in a Node service and a Go ledger. Values are followed through copies, arithmetic and calls, and names that already say "cents" or "minor units" are left alone.
+- **A route with no login check is reported.** A TypeScript handler that writes data, reads a record, reaches a dangerous sink or touches request fields now reports `check.route-auth-missing` (CWE-306 / CWE-862) unless something proves authentication first. That can be Express middleware, `router.use`, a NestJS `@UseGuards(AuthGuard)` decorator, Next.js auth middleware, or a branch that rejects the request and exits. Login, signup, password-reset and health routes stay quiet because they are supposed to be public.
+- **Predictable randomness in auth code is reported.** `Math.random()` in JavaScript/TypeScript and Python's `random` module are flagged as `weak_random` when the surrounding function or parameter names a credential, so a reset token built from a PRNG is reported while a UI animation is not.
+- **A bundle can now prove an IDOR guard.** When you teach Frensense about an object-level authorization bug, the bundle gate checks that the "fixed" twin really adds an ownership guard, that the guard is checked against the logged-in user, and that the family is not riding on a finding the engine already knew. A guard that only looks convincing is rejected.
+- **A learned rule stays in its language.** Weak-hash and other weak-crypto facts learned from a Python corpus no longer fire on a TypeScript call that happens to share a name. A rule now remembers the language it was taught in; older bundles keep their previous behavior.
+- **The report no longer prints a magic slot number.** `--explain-json` writes `arg_slot: null` for a method's receiver and the argument position otherwise, and `--explain` says `(receiver)` in words.
+
+This release ships `frensense-engine` 0.18.2, `frensense-lang` 0.10.2 and `frensense-bundler` 0.12.1 alongside the binary. The engine and language changelogs list the implementation and rule-card detail.
+
 ## 0.9.5 - A Scan That Says What It Could Not Decide
 
 **A finished scan now names the places it could not judge, and three reported misses are fixed.**

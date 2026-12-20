@@ -33,5 +33,5 @@
   "src/engine/files.rs": 735,
   "src/engine/project/runner.rs": 1212,
   "src/mcp/diff.rs": 578,
-  "src/reporter.rs": 995
+  "src/reporter.rs": 994
 }

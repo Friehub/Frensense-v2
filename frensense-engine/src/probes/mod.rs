@@ -91,6 +91,8 @@ mod financial_enterprise_tests;
 mod framework_ioc_tests;
 mod http_boundary_tests;
 mod module_scope_tests;
+mod money_arithmetic_tests;
+mod money_precision_tests;
 mod multi_lang_tests;
 mod path_sensitivity_tests;
 mod receiver_qualification_tests;

@@ -24,6 +24,7 @@ pub(crate) mod int_overflow;
 pub(crate) mod leak;
 pub(crate) mod learned;
 pub mod memory_summary;
+pub(crate) mod money;
 pub(crate) mod noreturn;
 pub(crate) mod oob;
 pub mod policy;

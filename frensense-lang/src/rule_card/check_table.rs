@@ -39,6 +39,66 @@ pub(super) static CHECK: &[(&str, RuleCard)] = &[
         ),
     ),
     (
+        "money_float_storage",
+        card(
+            "check.money-float-storage",
+            "Money stored as binary floating point",
+            &["CWE-682"],
+            "A monetary value is parsed into or declared as a binary float, which cannot represent decimal amounts exactly.",
+            "Store money in integer minor units (cents) or a decimal type, not float/double/number.",
+        ),
+    ),
+    (
+        "money_float_equality",
+        card(
+            "check.money-float-equality",
+            "Exact comparison of monetary floats",
+            &["CWE-697"],
+            "Monetary values are compared for exact equality, where binary rounding makes equal totals differ.",
+            "Compare integer minor units or decimal values, or use an explicit tolerance for floats.",
+        ),
+    ),
+    (
+        "money_currency_mixing",
+        card(
+            "check.money-currency-mixing",
+            "Monetary values of different currencies combined",
+            &["CWE-682"],
+            "Arithmetic or a comparison combines amounts denominated in different currencies without conversion.",
+            "Convert both operands to one currency with an explicit exchange rate before combining or comparing them.",
+        ),
+    ),
+    (
+        "money_integer_division",
+        card(
+            "check.money-integer-division",
+            "Integer division of a monetary amount",
+            &["CWE-682"],
+            "Dividing a monetary value with integer division discards the fractional remainder, so parts do not sum back to the total.",
+            "Divide in a decimal/high-precision representation or distribute the remainder (largest-remainder allocation) across the parts.",
+        ),
+    ),
+    (
+        "money_rounding_drift",
+        card(
+            "check.money-rounding-drift",
+            "Rounded monetary division loses the remainder",
+            &["CWE-682"],
+            "A monetary total is divided and the per-part amount rounded without distributing the remainder, so the parts do not add up to the total.",
+            "Allocate in minor units and distribute the remaining cents (for example the first N parts get one extra cent).",
+        ),
+    ),
+    (
+        "money_truncation",
+        card(
+            "check.money-truncation",
+            "Monetary value truncated to an integer",
+            &["CWE-681"],
+            "Converting a monetary value with floor/trunc/int drops its fractional units instead of rounding or preserving them.",
+            "Keep the amount in integer minor units (cents) or round explicitly with a documented policy.",
+        ),
+    ),
+    (
         "route_auth_missing",
         card(
             "check.route-auth-missing",

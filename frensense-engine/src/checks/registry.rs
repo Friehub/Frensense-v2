@@ -185,6 +185,20 @@ impl NonDataflowCheck for AuthzObjects {
     }
 }
 
+/// Monetary precision: float storage/conversion and exact float equality.
+struct MoneyPrecision;
+impl NonDataflowCheck for MoneyPrecision {
+    fn id(&self) -> &'static str {
+        "money_precision"
+    }
+    fn scope(&self) -> CheckScope {
+        CheckScope::Function
+    }
+    fn run(&self, ctx: &CheckContext<'_>) -> Vec<CheckerFinding> {
+        super::money::check(ctx.ir())
+    }
+}
+
 /// Route authentication coverage for TypeScript HTTP handlers.
 struct RouteAuth;
 impl NonDataflowCheck for RouteAuth {
@@ -382,6 +396,7 @@ pub(crate) fn default_registry() -> CheckRegistry {
         &GuardBypass,
         &AuthzObjects,
         &RouteAuth,
+        &MoneyPrecision,
         &CredentialLeak,
         &SchemaPolicy,
         &UseAfterFree,
