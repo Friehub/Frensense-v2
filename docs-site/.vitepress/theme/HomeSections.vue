@@ -14,7 +14,6 @@
 
     <div class="home-grid">
       <article class="home-card">
-        <span class="home-card__num">01</span>
         <h3>Deterministic by design</h3>
         <p>
           The same input produces the same output. No model, no sampling, no network
@@ -24,7 +23,6 @@
       </article>
 
       <article class="home-card">
-        <span class="home-card__num">02</span>
         <h3>Paths, not guesses</h3>
         <p>
           The engine builds a program graph and asks one question per dangerous call:
@@ -34,7 +32,6 @@
       </article>
 
       <article class="home-card">
-        <span class="home-card__num">03</span>
         <h3>Teachable, not a rule pack</h3>
         <p>
           Add your framework's sources, sinks and sanitizers as a compiled bundle.
@@ -124,15 +121,8 @@
   box-shadow: 0 10px 30px rgba(16, 40, 24, 0.05);
 }
 
-.home-card__num {
-  font-family: var(--vp-font-family-mono);
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--vp-c-brand-1);
-}
-
 .home-card h3 {
-  margin: 14px 0 8px;
+  margin: 0 0 8px;
   font-family: var(--fs-font-display);
   font-size: 1.12rem;
   font-weight: 700;
