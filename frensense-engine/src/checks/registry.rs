@@ -185,6 +185,20 @@ impl NonDataflowCheck for AuthzObjects {
     }
 }
 
+/// Route authentication coverage for TypeScript HTTP handlers.
+struct RouteAuth;
+impl NonDataflowCheck for RouteAuth {
+    fn id(&self) -> &'static str {
+        "route_auth"
+    }
+    fn scope(&self) -> CheckScope {
+        CheckScope::Function
+    }
+    fn run(&self, ctx: &CheckContext<'_>) -> Vec<CheckerFinding> {
+        super::route_auth::check(ctx.ir(), ctx.facts)
+    }
+}
+
 /// Allowlist containment calls (URL/host predicates).
 struct GuardBypass;
 impl NonDataflowCheck for GuardBypass {
@@ -367,6 +381,7 @@ pub(crate) fn default_registry() -> CheckRegistry {
         &WeakHash,
         &GuardBypass,
         &AuthzObjects,
+        &RouteAuth,
         &CredentialLeak,
         &SchemaPolicy,
         &UseAfterFree,

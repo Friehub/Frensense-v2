@@ -18,7 +18,11 @@ use crate::ir::lowering::positional_fn_name;
 use crate::ir::ssa::SSABuilder;
 use frensense_lang::NodeRole;
 
+mod routes;
 mod type_path;
+
+#[cfg(test)]
+use routes::{nextjs_route_params, path_param_names};
 
 use type_path::normalize_type_path;
 
@@ -247,7 +251,7 @@ pub(crate) fn lower_source_detailed(
     ) {
         insert_ir(&mut irs, ir, tree.root_node().start_byte());
     }
-    attach_route_params(&mut irs, &tree, path, source, spec, facts);
+    routes::attach_route_params(&mut irs, &tree, path, source, spec, facts);
     Ok((irs, tree.root_node().has_error()))
 }
 
@@ -415,319 +419,6 @@ pub(crate) fn is_route_registration(
             pats.iter()
                 .any(|p| callee_text.ends_with(p.trim_start_matches('@').trim_end_matches('(')))
         })
-}
-
-/// Converter keywords Flask, Starlette and Django accept in front of (or
-/// after) a path parameter's name.
-fn is_path_converter(part: &str) -> bool {
-    matches!(
-        part.trim().trim_start_matches('*'),
-        "int"
-            | "str"
-            | "float"
-            | "path"
-            | "uuid"
-            | "any"
-            | "slug"
-            | "string"
-            | "boolean"
-            | "decimal"
-    )
-}
-
-/// Path parameter names a route pattern declares: Express/Fastify `:id`,
-/// Flask/Django `<int:user_id>` / `<user_id>`, FastAPI/Starlette `{user_id}`.
-/// Regex-constrained parameters (`<re("[0-9]+"):id>`, `{id:[0-9]+}`) keep the
-/// name, and everything else is ignored: a pattern with no parameter declares
-/// no source.
-fn path_param_names(pattern: &str) -> Vec<String> {
-    let mut names: Vec<String> = Vec::new();
-    let bytes = pattern.as_bytes();
-    let mut i = 0;
-    while i < bytes.len() {
-        match bytes[i] {
-            b':' => {
-                let start = i + 1;
-                let mut end = start;
-                while end < bytes.len()
-                    && (bytes[end].is_ascii_alphanumeric() || bytes[end] == b'_')
-                {
-                    end += 1;
-                }
-                if end > start {
-                    names.push(pattern[start..end].to_string());
-                }
-                i = end;
-            }
-            b'<' | b'{' => {
-                let close = if bytes[i] == b'<' { b'>' } else { b'}' };
-                let Some(rel) = bytes[i + 1..].iter().position(|c| *c == close) else {
-                    break;
-                };
-                let inner = &pattern[i + 1..i + 1 + rel];
-                // Flask puts the converter first (`<int:user_id>`) and
-                // Starlette puts it last (`{id:int}`), so the name is the
-                // part that is not a converter keyword. Regex parameters
-                // (`<re("[0-9]+"):id>`) fall out the same way.
-                let parts: Vec<&str> = inner.split(':').collect();
-                let name = parts
-                    .iter()
-                    .rev()
-                    .find(|p| !is_path_converter(p))
-                    .or_else(|| parts.first())
-                    .copied()
-                    .unwrap_or(inner)
-                    .trim_start_matches('*');
-                let name = name.trim();
-                if !name.is_empty()
-                    && name
-                        .chars()
-                        .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
-                {
-                    names.push(name.to_string());
-                }
-                i += rel + 2;
-            }
-            _ => i += 1,
-        }
-    }
-    names.dedup();
-    names
-}
-
-/// The quoted route pattern an argument carries, if it is one.
-fn route_literal(node: tree_sitter::Node<'_>, source: &str) -> Option<String> {
-    let text = source.get(node.start_byte()..node.end_byte())?.trim();
-    let bytes = text.as_bytes();
-    let quote = *bytes.first()?;
-    if !matches!(quote, b'"' | b'\'' | b'`') {
-        return None;
-    }
-    let inner = text.get(1..text.len().checked_sub(1)?)?;
-    let path_shaped = inner.is_empty()
-        || inner.starts_with('/')
-        || inner.starts_with(':')
-        || inner.starts_with('*')
-        || inner.contains(['/', ':', '{', '<', '[']);
-    path_shaped.then(|| inner.to_string())
-}
-
-/// Attach each route registration's path parameters to the handler it
-/// registers.
-///
-/// Three registration shapes reach a handler, and all three end here:
-/// an inline function value (`app.get("/u/:id", (req, res) => ...)`), a
-/// reference to a named handler (`app.get("/u/:id", listUsers)`), and a
-/// decorator (`@app.route("/u/<int:user_id>")` above `def user(user_id)`).
-/// The handler's IR carries the names; `is_source` reads them, so the
-/// parameter is tainted from the URL even when it is not called `req`.
-/// The URL a Next.js route file serves, from its directory shape:
-/// `app/api/users/[id]/route.ts` -> `/api/users/:id`, `pages/api/[id].ts` ->
-/// `/api/:id`.
-fn nextjs_route_path(path: &str) -> Option<String> {
-    let normalised = path.replace('\\', "/");
-    let file = normalised.rsplit('/').next()?;
-    let is_app_route = (normalised.starts_with("app/") || normalised.contains("/app/"))
-        && matches!(
-            file,
-            "route.ts" | "route.js" | "route.tsx" | "route.jsx" | "route.mjs"
-        );
-    let is_pages_api = normalised.contains("/pages/api/");
-    if !is_app_route && !is_pages_api {
-        return None;
-    }
-    let start = if is_app_route {
-        normalised.find("/app/").map(|i| i + 5).or(Some(5))?
-    } else {
-        normalised.find("/pages").map(|i| i + 6)?
-    };
-    let mut segments: Vec<String> = Vec::new();
-    for segment in normalised[start..].split('/') {
-        if segment.is_empty() || segment == file {
-            continue;
-        }
-        if let Some(open) = segment.find('[') {
-            let rest = &segment[open + 1..];
-            if let Some(close) = rest.find(']') {
-                let name = rest[..close]
-                    .trim_start_matches('[')
-                    .trim_start_matches("...");
-                if !name.is_empty() {
-                    segments.push(format!(":{name}"));
-                }
-                continue;
-            }
-        }
-        segments.push(segment.to_string());
-    }
-    Some(format!("/{}", segments.join("/")))
-}
-
-/// Path parameters a Next.js route file declares. The framework routes by
-/// directory shape, not by a registration call: `app/api/users/[id]/route.ts`
-/// serves `/api/users/:id`, `[...slug]` is a catch-all and `[[id]]` an
-/// optional segment. Only files that are route handlers (`route.{ts,js,tsx,jsx}`
-/// under an `app` directory, or `pages/api/**`) are considered.
-fn nextjs_route_params(path: &str) -> Vec<String> {
-    let normalised = path.replace('\\', "/");
-    let file = normalised.rsplit('/').next().unwrap_or("");
-    let is_app_route = (normalised.starts_with("app/") || normalised.contains("/app/"))
-        && matches!(
-            file,
-            "route.ts" | "route.js" | "route.tsx" | "route.jsx" | "route.mjs"
-        );
-    let is_pages_api = normalised.contains("/pages/api/") && !is_app_route;
-    if !is_app_route && !is_pages_api {
-        return Vec::new();
-    }
-    let mut params = Vec::new();
-    for segment in normalised.split('/') {
-        // `[id]`, `[...path]`, `[[id]]` in App Router folders; `[id].ts` in
-        // `pages/api`. The name is whatever sits between the first `[` and
-        // the next `]`, minus optional-segment and catch-all markers.
-        let Some(open) = segment.find('[') else {
-            continue;
-        };
-        let rest = &segment[open + 1..];
-        let Some(close) = rest.find(']') else {
-            continue;
-        };
-        let name = rest[..close]
-            .trim_start_matches('[')
-            .trim_start_matches("...");
-        if !name.is_empty() {
-            params.push(name.to_string());
-        }
-    }
-    params
-}
-
-/// HTTP method a registration call names, `ANY` for catch-alls.
-fn route_method_of(callee: &str) -> &'static str {
-    let lower = callee.trim_start_matches('@').to_ascii_lowercase();
-    if lower.ends_with("get") {
-        "GET"
-    } else if lower.ends_with("post") {
-        "POST"
-    } else if lower.ends_with("put") {
-        "PUT"
-    } else if lower.ends_with("patch") {
-        "PATCH"
-    } else if lower.ends_with("delete") || lower.ends_with("del") {
-        "DELETE"
-    } else {
-        "ANY"
-    }
-}
-
-fn attach_route_params(
-    irs: &mut FxHashMap<String, FunctionIR>,
-    tree: &tree_sitter::Tree,
-    path: &str,
-    source: &str,
-    spec: &'static dyn frensense_lang::spec::LanguageSpec,
-    facts: Option<&FactTable>,
-) {
-    let mut targets: Vec<(String, Vec<String>)> = Vec::new();
-    let mut paths: Vec<(String, String)> = Vec::new();
-    let mut stack = vec![tree.root_node()];
-    while let Some(node) = stack.pop() {
-        if let NodeRole::Call {
-            callee_field,
-            args_field,
-        } = spec.classify(node.kind())
-            && let (Some(callee), Some(args)) = (
-                node.child_by_field_name(callee_field.as_ref()),
-                node.child_by_field_name(args_field.as_ref()),
-            )
-        {
-            let callee_text = &source[callee.start_byte()..callee.end_byte()];
-            if is_route_registration(callee_text, path, spec, facts) {
-                let mut ac = args.walk();
-                let arg_nodes: Vec<_> = args.named_children(&mut ac).collect();
-                // The pattern is recorded whether or not it carries path
-                // parameters: the route join needs every served route, while
-                // taint only needs the parameterized ones.
-                if let Some(pattern) = arg_nodes.iter().find_map(|a| route_literal(*a, source)) {
-                    let params = path_param_names(&pattern);
-                    let method = route_method_of(callee_text);
-                    for a in &arg_nodes {
-                        if spec.is_function_value(a.kind()) {
-                            let name = format!("<{path}:handler@{}>", a.start_byte());
-                            paths.push((name.clone(), format!("{method} {pattern}")));
-                            targets.push((name, params.clone()));
-                        } else if !a.kind().contains("string") {
-                            let text = source[a.start_byte()..a.end_byte()].trim();
-                            if !text.is_empty() {
-                                paths.push((text.to_string(), format!("{method} {pattern}")));
-                                targets.push((text.to_string(), params.clone()));
-                            }
-                        }
-                    }
-                    // Decorator shape: the registered handler is the
-                    // decorated definition wrapping this call. The call sits
-                    // inside a wrapper node (`decorator` in Python), so the
-                    // decorated function is an ancestor's child, not this
-                    // node's sibling.
-                    let mut ancestor = node.parent();
-                    for _ in 0..3 {
-                        let Some(a) = ancestor else { break };
-                        let mut found = false;
-                        let mut pc = a.walk();
-                        for child in a.named_children(&mut pc) {
-                            if (spec.is_function_value(child.kind())
-                                || spec.is_function_node(child.kind()))
-                                && let Some(name) = function_name_of(child, source, spec)
-                            {
-                                paths.push((name.clone(), format!("{method} {pattern}")));
-                                targets.push((name, params.clone()));
-                                found = true;
-                            }
-                        }
-                        if found {
-                            break;
-                        }
-                        ancestor = a.parent();
-                    }
-                }
-            }
-        }
-        let mut c = node.walk();
-        let kids: Vec<_> = node.named_children(&mut c).collect();
-        for k in kids {
-            stack.push(k);
-        }
-    }
-    // Next.js: the file is the registration.
-    let file_params = nextjs_route_params(path);
-    if !file_params.is_empty() {
-        let file_route = nextjs_route_path(path).unwrap_or_default();
-        for name in irs.keys() {
-            if matches!(
-                name.as_str(),
-                "GET" | "POST" | "PUT" | "DELETE" | "PATCH" | "HEAD" | "OPTIONS"
-            ) {
-                paths.push((name.clone(), format!("{name} {file_route}")));
-                targets.push((name.clone(), file_params.clone()));
-            }
-        }
-    }
-    for (name, params) in targets {
-        if let Some(ir) = irs.get_mut(&name) {
-            for p in params {
-                if !ir.route_params.contains(&p) {
-                    ir.route_params.push(p);
-                }
-            }
-        }
-    }
-    for (name, route) in paths {
-        if let Some(ir) = irs.get_mut(&name)
-            && !ir.route_paths.contains(&route)
-        {
-            ir.route_paths.push(route);
-        }
-    }
 }
 
 fn lower_one(
@@ -940,5 +631,7 @@ mod nextjs_route_tests {
 
 #[cfg(test)]
 mod route_param_name_tests;
+#[cfg(test)]
+mod routes_tests;
 #[cfg(test)]
 mod tests;

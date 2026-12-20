@@ -64,6 +64,8 @@ use crate::graph::callgraph::{CallGraph, CallGraphBuilder};
 use crate::graph::svfg::{NodeKey, NodeKind, Svfg, SvfgBuilder};
 use crate::ir::function::*;
 
+/// Shared authentication-guard condition and principal recognition.
+pub(crate) mod auth_guard;
 /// Call-site bindings: which callees a call reaches and how arguments map to formals.
 pub(crate) mod bindings;
 /// Interprocedural value-flow edges between call sites and callees.

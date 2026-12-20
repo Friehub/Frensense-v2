@@ -194,11 +194,7 @@ impl<'a> FnIndex<'a> {
         let Some(path) = self.dotted.get(&var) else {
             return false;
         };
-        let path = path.to_ascii_lowercase();
-        facts
-            .auth_guard_hints
-            .iter()
-            .any(|hint| !hint.is_empty() && path.contains(hint.as_str()))
+        facts.auth_guard_path_matches(path)
     }
 
     /// Is this value derived from a formal parameter of the function?

@@ -17,6 +17,9 @@ use frensense_engine::analysis::taint::facts::{
     MemoryFuncSpec, WeakPrimitiveRule,
 };
 
+mod auth_hints;
+pub(crate) use auth_hints::{BOOTSTRAP_AUTH_GUARD_HINTS, BOOTSTRAP_CREDENTIAL_CONTEXT_HINTS};
+
 /// Containment-test callees (last segment): `includes` is the canonical JS
 /// shape; `indexOf`/`contains` count when the result feeds a boolean guard.
 pub(crate) static BOOTSTRAP_CONTAINMENT_CALLEES: &[&str] = &["includes", "indexOf", "contains"];
@@ -107,29 +110,6 @@ pub(crate) static BOOTSTRAP_URL_LITERAL_HINTS: &[&str] = &["http", "://"];
 /// (used by the opaque hash-wrapper heuristic).
 pub(crate) static BOOTSTRAP_SECURITY_CONTEXT_HINTS: &[&str] = &["insecure", "security"];
 
-/// Substring hints marking a call as an *authentication check* whose result
-/// gates an early-return branch (`security.authenticatedUsers.from(req)` →
-/// `if (!user) return`). Matched against the dotted call path
-/// (`receiver chain + method` or static callee), lowercased substring.
-pub(crate) static BOOTSTRAP_AUTH_GUARD_HINTS: &[&str] = &[
-    "authenticate",
-    "isauthorized",
-    "isaccounting",
-    "req.user",
-    // The same principal in the other ecosystems' spelling: Flask/Django
-    // read it off the request or the app context, and the dotted-path match
-    // keeps `request.user.id` and `g.user.id` in one vocabulary.
-    "request.user",
-    "g.user",
-    "currentuser",
-    "current_user",
-    "loggedinuser",
-    "requireauth",
-    "checkauth",
-    "ensureloggedin",
-    "session.user",
-];
-
 /// Substring hints marking a callee whose *algorithm choice* is security-
 /// sensitive (`jwt.verify(t, s, 'none')`, `jwtSign(p, s, alg)`): the
 /// `insecure_jwt_algorithm` rule fires only on these operations - harness
@@ -137,25 +117,6 @@ pub(crate) static BOOTSTRAP_AUTH_GUARD_HINTS: &[&str] = &[
 /// algorithm decisions. Matched against the full call path.
 pub(crate) static BOOTSTRAP_JWT_ALGORITHM_HINTS: &[&str] =
     &["verify", "decode", "validate", "check", "parse", "sign"];
-
-/// Substring hints marking an *enclosing function or parameter* as
-/// credential context: a weak digest there is a password-KDF shape
-/// (`hashPassword(clearTextPassword)`), while the same primitive in a
-/// generic utility (`const digest = (data) => ...`) is not.
-pub(crate) static BOOTSTRAP_CREDENTIAL_CONTEXT_HINTS: &[&str] = &[
-    "password",
-    "passwd",
-    "pwd",
-    "secret",
-    "credential",
-    "token",
-    "login",
-    "signin",
-    "passphrase",
-    "privatekey",
-    "kdf",
-    "apikey",
-];
 
 // The weak-hash, insecure-config and key-size rules deliberately carry no
 // `message`: the observation body for a spec rule renders from the
