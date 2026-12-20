@@ -1,0 +1,775 @@
+{
+  "engine_version": "0.10.0",
+  "default_pack": {
+    "blake3": "c454ff94028329e066ae33a66b79a1692865a3a428e2fbd6e82996ed72a0f4a4",
+    "checks": 0,
+    "facts": 2153,
+    "memory_contracts": 26,
+    "other": 365,
+    "policies": 2,
+    "propagators": 262,
+    "sanitizers": 146,
+    "sinks": 985,
+    "sources": 367
+  },
+  "languages": [
+    {
+      "id": "typescript",
+      "sinks": 229,
+      "sources": 142,
+      "sanitizers": 46,
+      "taint_rule_count": 27
+    },
+    {
+      "id": "javascript",
+      "sinks": 229,
+      "sources": 142,
+      "sanitizers": 46,
+      "taint_rule_count": 27
+    },
+    {
+      "id": "python",
+      "sinks": 97,
+      "sources": 33,
+      "sanitizers": 27,
+      "taint_rule_count": 26
+    },
+    {
+      "id": "go",
+      "sinks": 29,
+      "sources": 27,
+      "sanitizers": 10,
+      "taint_rule_count": 26
+    },
+    {
+      "id": "rust",
+      "sinks": 87,
+      "sources": 19,
+      "sanitizers": 6,
+      "taint_rule_count": 27
+    },
+    {
+      "id": "c",
+      "sinks": 25,
+      "sources": 4,
+      "sanitizers": 11,
+      "taint_rule_count": 25
+    }
+  ],
+  "taint_rules": [
+    {
+      "id": "taint.sql-injection",
+      "title": "SQL injection",
+      "cwe": [
+        "CWE-89"
+      ],
+      "role": "execution",
+      "sinks_by_language": {
+        "c": 15,
+        "go": 12,
+        "javascript": 124,
+        "python": 71,
+        "rust": 27,
+        "typescript": 124
+      }
+    },
+    {
+      "id": "taint.nosql-injection",
+      "title": "NoSQL injection",
+      "cwe": [
+        "CWE-943"
+      ],
+      "role": "execution",
+      "sinks_by_language": {
+        "c": 15,
+        "go": 12,
+        "javascript": 124,
+        "python": 71,
+        "rust": 27,
+        "typescript": 124
+      }
+    },
+    {
+      "id": "taint.command-injection",
+      "title": "OS command injection",
+      "cwe": [
+        "CWE-78"
+      ],
+      "role": "execution",
+      "sinks_by_language": {
+        "c": 15,
+        "go": 12,
+        "javascript": 124,
+        "python": 71,
+        "rust": 27,
+        "typescript": 124
+      }
+    },
+    {
+      "id": "taint.code-injection",
+      "title": "Code injection",
+      "cwe": [
+        "CWE-94"
+      ],
+      "role": "execution",
+      "sinks_by_language": {
+        "c": 15,
+        "go": 12,
+        "javascript": 124,
+        "python": 71,
+        "rust": 27,
+        "typescript": 124
+      }
+    },
+    {
+      "id": "taint.template-injection",
+      "title": "Template injection",
+      "cwe": [
+        "CWE-1336",
+        "CWE-94"
+      ],
+      "role": "execution",
+      "sinks_by_language": {
+        "c": 15,
+        "go": 12,
+        "javascript": 124,
+        "python": 71,
+        "rust": 27,
+        "typescript": 124
+      }
+    },
+    {
+      "id": "taint.path-traversal",
+      "title": "Path traversal",
+      "cwe": [
+        "CWE-22"
+      ],
+      "role": "resource",
+      "sinks_by_language": {
+        "c": 7,
+        "go": 13,
+        "javascript": 65,
+        "python": 22,
+        "rust": 51,
+        "typescript": 65
+      }
+    },
+    {
+      "id": "taint.ssrf",
+      "title": "Server-side request forgery",
+      "cwe": [
+        "CWE-918"
+      ],
+      "role": "execution",
+      "sinks_by_language": {
+        "c": 15,
+        "go": 12,
+        "javascript": 124,
+        "python": 71,
+        "rust": 27,
+        "typescript": 124
+      }
+    },
+    {
+      "id": "taint.open-redirect",
+      "title": "Open redirect",
+      "cwe": [
+        "CWE-601"
+      ],
+      "role": "execution",
+      "sinks_by_language": {
+        "c": 15,
+        "go": 12,
+        "javascript": 124,
+        "python": 71,
+        "rust": 27,
+        "typescript": 124
+      }
+    },
+    {
+      "id": "taint.xss",
+      "title": "Cross-site scripting",
+      "cwe": [
+        "CWE-79"
+      ],
+      "role": "xss",
+      "sinks_by_language": {
+        "c": 0,
+        "go": 0,
+        "javascript": 26,
+        "python": 0,
+        "rust": 1,
+        "typescript": 26
+      }
+    },
+    {
+      "id": "taint.unsafe-deserialization",
+      "title": "Unsafe deserialization",
+      "cwe": [
+        "CWE-502"
+      ],
+      "role": "execution",
+      "sinks_by_language": {
+        "c": 15,
+        "go": 12,
+        "javascript": 124,
+        "python": 71,
+        "rust": 27,
+        "typescript": 124
+      }
+    },
+    {
+      "id": "taint.ldap-injection",
+      "title": "LDAP injection",
+      "cwe": [
+        "CWE-90"
+      ],
+      "role": "execution",
+      "sinks_by_language": {
+        "c": 15,
+        "go": 12,
+        "javascript": 124,
+        "python": 71,
+        "rust": 27,
+        "typescript": 124
+      }
+    },
+    {
+      "id": "taint.xpath-injection",
+      "title": "XPath injection",
+      "cwe": [
+        "CWE-643"
+      ],
+      "role": "execution",
+      "sinks_by_language": {
+        "c": 15,
+        "go": 12,
+        "javascript": 124,
+        "python": 71,
+        "rust": 27,
+        "typescript": 124
+      }
+    },
+    {
+      "id": "taint.graphql-injection",
+      "title": "GraphQL injection",
+      "cwe": [
+        "CWE-943"
+      ],
+      "role": "execution",
+      "sinks_by_language": {
+        "c": 15,
+        "go": 12,
+        "javascript": 124,
+        "python": 71,
+        "rust": 27,
+        "typescript": 124
+      }
+    },
+    {
+      "id": "taint.xxe",
+      "title": "XML external entity",
+      "cwe": [
+        "CWE-611"
+      ],
+      "role": "execution",
+      "sinks_by_language": {
+        "c": 15,
+        "go": 12,
+        "javascript": 124,
+        "python": 71,
+        "rust": 27,
+        "typescript": 124
+      }
+    },
+    {
+      "id": "taint.prototype-pollution",
+      "title": "Prototype pollution",
+      "cwe": [
+        "CWE-1321"
+      ],
+      "role": "execution",
+      "sinks_by_language": {
+        "c": 15,
+        "go": 12,
+        "javascript": 124,
+        "python": 71,
+        "rust": 27,
+        "typescript": 124
+      }
+    },
+    {
+      "id": "taint.regex-dos",
+      "title": "Regular-expression denial of service",
+      "cwe": [
+        "CWE-1333"
+      ],
+      "role": "execution",
+      "sinks_by_language": {
+        "c": 15,
+        "go": 12,
+        "javascript": 124,
+        "python": 71,
+        "rust": 27,
+        "typescript": 124
+      }
+    },
+    {
+      "id": "taint.header-injection",
+      "title": "HTTP header injection",
+      "cwe": [
+        "CWE-113"
+      ],
+      "role": "execution",
+      "sinks_by_language": {
+        "c": 15,
+        "go": 12,
+        "javascript": 124,
+        "python": 71,
+        "rust": 27,
+        "typescript": 124
+      }
+    },
+    {
+      "id": "taint.cookie-poisoning",
+      "title": "Cookie built from user input",
+      "cwe": [
+        "CWE-565"
+      ],
+      "role": "execution",
+      "sinks_by_language": {
+        "c": 15,
+        "go": 12,
+        "javascript": 124,
+        "python": 71,
+        "rust": 27,
+        "typescript": 124
+      }
+    },
+    {
+      "id": "taint.content-type-injection",
+      "title": "Content-Type injection",
+      "cwe": [
+        "CWE-436"
+      ],
+      "role": "execution",
+      "sinks_by_language": {
+        "c": 15,
+        "go": 12,
+        "javascript": 124,
+        "python": 71,
+        "rust": 27,
+        "typescript": 124
+      }
+    },
+    {
+      "id": "taint.untrusted-storage-write",
+      "title": "Untrusted data written to storage",
+      "cwe": [
+        "CWE-20"
+      ],
+      "role": null,
+      "sinks_by_language": {}
+    },
+    {
+      "id": "taint.sensitive-data-in-log",
+      "title": "Sensitive data in log",
+      "cwe": [
+        "CWE-532"
+      ],
+      "role": "execution",
+      "sinks_by_language": {
+        "c": 15,
+        "go": 12,
+        "javascript": 124,
+        "python": 71,
+        "rust": 27,
+        "typescript": 124
+      }
+    },
+    {
+      "id": "taint.sensitive-data-in-response",
+      "title": "Sensitive data in response",
+      "cwe": [
+        "CWE-200"
+      ],
+      "role": "response",
+      "sinks_by_language": {
+        "c": 0,
+        "go": 4,
+        "javascript": 6,
+        "python": 4,
+        "rust": 4,
+        "typescript": 6
+      }
+    },
+    {
+      "id": "taint.credential-exposure",
+      "title": "Credential exposure",
+      "cwe": [
+        "CWE-522"
+      ],
+      "role": "execution",
+      "sinks_by_language": {
+        "c": 15,
+        "go": 12,
+        "javascript": 124,
+        "python": 71,
+        "rust": 27,
+        "typescript": 124
+      }
+    },
+    {
+      "id": "taint.toctou",
+      "title": "Time-of-check to time-of-use race",
+      "cwe": [
+        "CWE-367"
+      ],
+      "role": "execution",
+      "sinks_by_language": {
+        "c": 15,
+        "go": 12,
+        "javascript": 124,
+        "python": 71,
+        "rust": 27,
+        "typescript": 124
+      }
+    },
+    {
+      "id": "taint.jwt-misuse",
+      "title": "JWT verification weakness",
+      "cwe": [
+        "CWE-347"
+      ],
+      "role": "execution",
+      "sinks_by_language": {
+        "c": 15,
+        "go": 12,
+        "javascript": 124,
+        "python": 71,
+        "rust": 27,
+        "typescript": 124
+      }
+    },
+    {
+      "id": "taint.buffer-overflow",
+      "title": "Buffer overflow",
+      "cwe": [
+        "CWE-120",
+        "CWE-787"
+      ],
+      "role": "execution",
+      "sinks_by_language": {
+        "c": 15,
+        "go": 12,
+        "javascript": 124,
+        "python": 71,
+        "rust": 27,
+        "typescript": 124
+      }
+    },
+    {
+      "id": "taint.format-string",
+      "title": "Format string",
+      "cwe": [
+        "CWE-134"
+      ],
+      "role": "execution",
+      "sinks_by_language": {
+        "c": 15,
+        "go": 12,
+        "javascript": 124,
+        "python": 71,
+        "rust": 27,
+        "typescript": 124
+      }
+    },
+    {
+      "id": "taint.insecure-direct-object-reference",
+      "title": "Insecure direct object reference",
+      "cwe": [
+        "CWE-639"
+      ],
+      "role": "execution",
+      "sinks_by_language": {
+        "c": 15,
+        "go": 12,
+        "javascript": 124,
+        "python": 71,
+        "rust": 27,
+        "typescript": 124
+      }
+    }
+  ],
+  "check_rules": [
+    {
+      "id": "check.http-boundary-unmatched-route",
+      "title": "Client request with no matching route",
+      "cwe": [
+        "CWE-436"
+      ]
+    },
+    {
+      "id": "check.authz-object-access",
+      "title": "Broken object-level authorization",
+      "cwe": [
+        "CWE-639",
+        "CWE-862"
+      ]
+    },
+    {
+      "id": "check.authz-object-access-contradicted",
+      "title": "Authorization check compares request data",
+      "cwe": [
+        "CWE-863"
+      ]
+    },
+    {
+      "id": "check.money-float-storage",
+      "title": "Money stored as binary floating point",
+      "cwe": [
+        "CWE-682"
+      ]
+    },
+    {
+      "id": "check.money-float-equality",
+      "title": "Exact comparison of monetary floats",
+      "cwe": [
+        "CWE-697"
+      ]
+    },
+    {
+      "id": "check.money-currency-mixing",
+      "title": "Monetary values of different currencies combined",
+      "cwe": [
+        "CWE-682"
+      ]
+    },
+    {
+      "id": "check.money-integer-division",
+      "title": "Integer division of a monetary amount",
+      "cwe": [
+        "CWE-682"
+      ]
+    },
+    {
+      "id": "check.money-rounding-drift",
+      "title": "Rounded monetary division loses the remainder",
+      "cwe": [
+        "CWE-682"
+      ]
+    },
+    {
+      "id": "check.money-truncation",
+      "title": "Monetary value truncated to an integer",
+      "cwe": [
+        "CWE-681"
+      ]
+    },
+    {
+      "id": "check.route-auth-missing",
+      "title": "Sensitive route without authentication",
+      "cwe": [
+        "CWE-306",
+        "CWE-862"
+      ]
+    },
+    {
+      "id": "check.weak-hash",
+      "title": "Weak hash function",
+      "cwe": [
+        "CWE-328"
+      ]
+    },
+    {
+      "id": "check.weak-random",
+      "title": "Predictable randomness",
+      "cwe": [
+        "CWE-330"
+      ]
+    },
+    {
+      "id": "check.weak-hash-wrapper",
+      "title": "Password hashed through a wrapper",
+      "cwe": [
+        "CWE-328"
+      ]
+    },
+    {
+      "id": "check.weak-hash-function",
+      "title": "Weak hash function",
+      "cwe": [
+        "CWE-328"
+      ]
+    },
+    {
+      "id": "check.weak-rsa-key-size",
+      "title": "RSA key too short",
+      "cwe": [
+        "CWE-326"
+      ]
+    },
+    {
+      "id": "check.weak-cipher",
+      "title": "Weak cipher",
+      "cwe": [
+        "CWE-327"
+      ]
+    },
+    {
+      "id": "check.insecure-jwt-algorithm",
+      "title": "Insecure JWT algorithm",
+      "cwe": [
+        "CWE-347"
+      ]
+    },
+    {
+      "id": "check.password-kdf",
+      "title": "Password not hashed with a password KDF",
+      "cwe": [
+        "CWE-916"
+      ]
+    },
+    {
+      "id": "check.use-after-free",
+      "title": "Use after free",
+      "cwe": [
+        "CWE-416"
+      ]
+    },
+    {
+      "id": "check.double-free",
+      "title": "Double free",
+      "cwe": [
+        "CWE-415"
+      ]
+    },
+    {
+      "id": "check.uninitialized-free",
+      "title": "Free of uninitialized pointer",
+      "cwe": [
+        "CWE-908"
+      ]
+    },
+    {
+      "id": "check.buffer-overflow",
+      "title": "Buffer overflow",
+      "cwe": [
+        "CWE-120"
+      ]
+    },
+    {
+      "id": "check.out-of-bounds-read",
+      "title": "Out-of-bounds read",
+      "cwe": [
+        "CWE-125"
+      ]
+    },
+    {
+      "id": "check.out-of-bounds-write",
+      "title": "Out-of-bounds write",
+      "cwe": [
+        "CWE-787"
+      ]
+    },
+    {
+      "id": "check.integer-overflow-allocation",
+      "title": "Integer overflow in allocation size",
+      "cwe": [
+        "CWE-190"
+      ]
+    },
+    {
+      "id": "check.memory-leak",
+      "title": "Memory leak",
+      "cwe": [
+        "CWE-401"
+      ]
+    },
+    {
+      "id": "check.substring-allowlist",
+      "title": "Allowlist checked by substring",
+      "cwe": [
+        "CWE-20"
+      ]
+    },
+    {
+      "id": "check.guard-bypass",
+      "title": "Bypassable validation guard",
+      "cwe": [
+        "CWE-20"
+      ]
+    },
+    {
+      "id": "check.permissive-allowlist",
+      "title": "Permissive allowlist",
+      "cwe": [
+        "CWE-183"
+      ]
+    },
+    {
+      "id": "check.unbounded-number",
+      "title": "Numeric input without bounds",
+      "cwe": [
+        "CWE-1284"
+      ]
+    },
+    {
+      "id": "check.schema-validation",
+      "title": "Input schema too permissive",
+      "cwe": [
+        "CWE-20"
+      ]
+    },
+    {
+      "id": "check.cookie-secure-missing",
+      "title": "Cookie without Secure flag",
+      "cwe": [
+        "CWE-614"
+      ]
+    },
+    {
+      "id": "check.cookie-httponly-missing",
+      "title": "Cookie without HttpOnly flag",
+      "cwe": [
+        "CWE-1004"
+      ]
+    },
+    {
+      "id": "check.open-redirect-policy",
+      "title": "Unvalidated redirect target",
+      "cwe": [
+        "CWE-601"
+      ]
+    },
+    {
+      "id": "check.insecure-transport",
+      "title": "Insecure transport",
+      "cwe": [
+        "CWE-319"
+      ]
+    },
+    {
+      "id": "check.insecure-algorithm",
+      "title": "Insecure algorithm selected",
+      "cwe": [
+        "CWE-327"
+      ]
+    },
+    {
+      "id": "check.regex-dos",
+      "title": "Regular-expression denial of service",
+      "cwe": [
+        "CWE-1333"
+      ]
+    },
+    {
+      "id": "check.function-complexity",
+      "title": "Function too complex",
+      "cwe": [
+        "CWE-1121"
+      ]
+    }
+  ],
+  "total_rules": 66
+}

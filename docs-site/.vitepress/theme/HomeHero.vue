@@ -1,22 +1,13 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- Copyright (c) 2024-2026 Friehub -->
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useData, withBase } from 'vitepress'
-
-const { theme } = useData()
-const version = computed(() => (theme.value as { version?: string }).version ?? '')
+import { withBase } from 'vitepress'
 </script>
 
 <template>
   <section class="home-hero">
     <div class="home-hero__inner">
       <div class="home-hero__copy">
-        <p class="home-hero__eyebrow">
-          <span class="home-hero__dot" aria-hidden="true" />
-          Deterministic static analysis<span v-if="version"> · v{{ version }}</span>
-        </p>
-
         <h1 class="home-hero__title">
           Code scanning that
           <span class="home-hero__accent">shows its work.</span>
@@ -24,7 +15,7 @@ const version = computed(() => (theme.value as { version?: string }).version ?? 
 
         <p class="home-hero__lede">
           Frensense follows untrusted input through your code and reports the exact
-          path to a dangerous call — every file, every line, every step. Built for
+          path to a dangerous call: every file, every line, every step. Built for
           TypeScript, JavaScript, Python, Go, Rust and C. One binary, no network,
           no model.
         </p>
@@ -38,11 +29,6 @@ const version = computed(() => (theme.value as { version?: string }).version ?? 
           </a>
         </div>
 
-        <ul class="home-hero__meta">
-          <li>Open source · GPL-3.0</li>
-          <li>MCP + LSP built in</li>
-          <li>57 built-in rules</li>
-        </ul>
       </div>
 
       <div class="home-hero__panel">
@@ -106,25 +92,6 @@ const version = computed(() => (theme.value as { version?: string }).version ?? 
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
   align-items: center;
   gap: 64px;
-}
-
-.home-hero__eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 20px;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--vp-c-text-2);
-}
-
-.home-hero__dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--vp-c-brand-1);
-  box-shadow: 0 0 0 3px var(--vp-c-brand-soft);
 }
 
 .home-hero__title {
@@ -191,35 +158,8 @@ const version = computed(() => (theme.value as { version?: string }).version ?? 
   color: var(--vp-c-brand-1);
 }
 
-.home-hero__meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 20px;
-  margin: 30px 0 0;
-  padding: 0;
-  list-style: none;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--vp-c-text-3);
-}
-
-.home-hero__meta li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-}
-
-.home-hero__meta li + li::before {
-  content: '';
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: var(--vp-c-divider);
-}
-
 /* A rendered finding, not a screenshot: it keeps the page text-crisp and
-   shows the product's central claim — the path is the evidence. */
+   shows the product's central claim: the path is the evidence. */
 .trace {
   overflow: hidden;
   border: 1px solid var(--vp-c-divider);
@@ -400,12 +340,6 @@ const version = computed(() => (theme.value as { version?: string }).version ?? 
   .home-hero__actions {
     flex-direction: column;
     align-items: stretch;
-  }
-  .home-hero__meta {
-    gap: 6px 16px;
-  }
-  .home-hero__meta li + li::before {
-    display: none;
   }
 }
 </style>

@@ -5,6 +5,7 @@ import BlogIndex from './BlogIndex.vue'
 import DownloadStrip from './DownloadStrip.vue'
 import HomeHero from './HomeHero.vue'
 import HomeSections from './HomeSections.vue'
+import BuiltInRules from './BuiltInRules.vue'
 import BenchmarkScorecard from './BenchmarkScorecard.vue'
 import RepoBenchmarks from './RepoBenchmarks.vue'
 import './custom.css'
@@ -20,6 +21,7 @@ export default {
     app.component('DownloadStrip', DownloadStrip)
     app.component('HomeHero', HomeHero)
     app.component('HomeSections', HomeSections)
+    app.component('BuiltInRules', BuiltInRules)
     app.component('BenchmarkScorecard', BenchmarkScorecard)
     app.component('RepoBenchmarks', RepoBenchmarks)
 
