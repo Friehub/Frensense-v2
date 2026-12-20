@@ -2,22 +2,22 @@
  "meta": {
   "match": "conservative",
   "tag_cwe_entries": 2,
-  "version": "frensense 0.9.5",
-  "commit": "728bab1",
-  "generated_at": "2026-12-10T07:52:52+00:00",
+  "version": "frensense 0.10.0",
+  "commit": "869ce99",
+  "generated_at": "2026-12-20T16:39:38+00:00",
   "elapsed_s": 1.9,
   "workers": 8,
   "bundle": "none (bare engine; `FRENSENSE_CORPUS_BUNDLE` cleared)\n"
  },
  "total": {
-  "TP": 213,
+  "TP": 219,
   "FP": 18,
-  "FN": 239,
+  "FN": 233,
   "TN": 760,
   "ERR": 0,
-  "tpr": 0.471,
+  "tpr": 0.485,
   "fpr": 0.023,
-  "score": 0.448
+  "score": 0.461
  },
  "by_cwe": {
   "CWE-22": {
@@ -101,14 +101,14 @@
    "score": 0.0
   },
   "CWE-643": {
-   "TP": 37,
+   "TP": 43,
    "FP": 0,
-   "FN": 14,
+   "FN": 8,
    "TN": 135,
    "ERR": 0,
-   "tpr": 0.725,
+   "tpr": 0.843,
    "fpr": 0.0,
-   "score": 0.725
+   "score": 0.843
   },
   "CWE-78": {
    "TP": 11,
@@ -163,14 +163,14 @@
  },
  "legacy_any": {
   "total": {
-   "TP": 214,
+   "TP": 220,
    "FP": 19,
-   "FN": 238,
+   "FN": 232,
    "TN": 759,
    "ERR": 0,
-   "tpr": 0.473,
+   "tpr": 0.487,
    "fpr": 0.024,
-   "score": 0.449
+   "score": 0.462
   },
   "by_cwe": {
    "CWE-22": {
@@ -254,14 +254,14 @@
     "score": 0.0
    },
    "CWE-643": {
-    "TP": 37,
+    "TP": 43,
     "FP": 0,
-    "FN": 14,
+    "FN": 8,
     "TN": 135,
     "ERR": 0,
-    "tpr": 0.725,
+    "tpr": 0.843,
     "fpr": 0.0,
-    "score": 0.725
+    "score": 0.843
    },
    "CWE-78": {
     "TP": 11,
@@ -316,7 +316,7 @@
   }
  },
  "attribution": {
-  "advisories": 235,
+  "advisories": 241,
   "unattributed": 0,
   "unattributed_tags": {}
  }

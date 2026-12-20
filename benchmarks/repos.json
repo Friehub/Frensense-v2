@@ -1,15 +1,15 @@
 {
  "meta": {
   "suite": "real-repos",
-  "generated_at": "2026-12-10T07:58:56+00:00",
-  "frensense_commit": "728bab1c4f3f",
+  "generated_at": "2026-12-20T16:47:23+00:00",
+  "frensense_commit": "869ce9996856",
   "repos_toml": "frensense-bench/repos.toml"
  },
  "totals": {
   "repos": 12,
   "files": 4629,
-  "findings": 383,
-  "wall_s": 350.5,
+  "findings": 626,
+  "wall_s": 446.8,
   "timeouts": 0
  },
  "repos": [
@@ -18,8 +18,8 @@
    "lang": "python",
    "commit": "d086db856be187255b8ec61ef409357393020f32",
    "files": 24,
-   "wall_s": 0.19,
-   "peak_rss_mb": 27.9,
+   "wall_s": 0.16,
+   "peak_rss_mb": 30.5,
    "advisories": 1,
    "by_rule": {
     "check.weak-hash": 1
@@ -31,16 +31,18 @@
    "lang": "python",
    "commit": "c14b756185c88f7f2eb745ff061f3c221fea9de7",
    "files": 905,
-   "wall_s": 29.48,
-   "peak_rss_mb": 494.1,
-   "advisories": 113,
+   "wall_s": 31.16,
+   "peak_rss_mb": 619.2,
+   "advisories": 112,
    "by_rule": {
-    "check.authz-object-access": 54,
-    "taint.path-traversal": 37,
-    "taint.sql-injection": 10,
+    "check.authz-object-access": 46,
+    "taint.path-traversal": 39,
+    "taint.sql-injection": 13,
     "check.weak-hash": 7,
     "taint.code-injection": 3,
+    "check.money-integer-division": 1,
     "taint.untrusted-storage-write": 1,
+    "taint.insecure-direct-object-reference": 1,
     "taint.command-injection": 1
    },
    "status": "exit 0"
@@ -51,7 +53,7 @@
    "commit": "1c6f1b0fe4000977b9a7b4f34097e4d527dd9824",
    "files": 6,
    "wall_s": 0.06,
-   "peak_rss_mb": 22.5,
+   "peak_rss_mb": 22.8,
    "advisories": 0,
    "by_rule": {},
    "status": "exit 0"
@@ -61,11 +63,12 @@
    "lang": "c",
    "commit": "890812a28da480f84f3b0198d31ac611c864ed98",
    "files": 105,
-   "wall_s": 3.22,
-   "peak_rss_mb": 297.9,
-   "advisories": 22,
+   "wall_s": 3.37,
+   "peak_rss_mb": 334.2,
+   "advisories": 23,
    "by_rule": {
     "check.memory-leak": 21,
+    "check.money-truncation": 1,
     "check.uninitialized-free": 1
    },
    "status": "exit 0"
@@ -75,8 +78,8 @@
    "lang": "c",
    "commit": "51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf",
    "files": 69,
-   "wall_s": 1.09,
-   "peak_rss_mb": 98.2,
+   "wall_s": 1.14,
+   "peak_rss_mb": 112.5,
    "advisories": 0,
    "by_rule": {},
    "status": "exit 0"
@@ -86,8 +89,8 @@
    "lang": "c",
    "commit": "8c908d2d0a6d32abdedda2c52e90bd56ec76c24d",
    "files": 442,
-   "wall_s": 5.41,
-   "peak_rss_mb": 475.3,
+   "wall_s": 5.44,
+   "peak_rss_mb": 538.0,
    "advisories": 0,
    "by_rule": {},
    "status": "exit 0"
@@ -97,8 +100,8 @@
    "lang": "c",
    "commit": "bab5911b2e3114b98b6ae1533c1a15a57ba539a8",
    "files": 215,
-   "wall_s": 23.65,
-   "peak_rss_mb": 869.0,
+   "wall_s": 31.63,
+   "peak_rss_mb": 1081.4,
    "advisories": 4,
    "by_rule": {
     "check.uninitialized-free": 3,
@@ -111,8 +114,8 @@
    "lang": "rust",
    "commit": "86aa6153e47b7862737acdcfe3a0eb3a162b939a",
    "files": 307,
-   "wall_s": 1.35,
-   "peak_rss_mb": 99.1,
+   "wall_s": 1.32,
+   "peak_rss_mb": 107.6,
    "advisories": 3,
    "by_rule": {
     "check.authz-object-access": 1,
@@ -126,8 +129,8 @@
    "lang": "rust",
    "commit": "e3b89bbefa7564e2eba2fb9f849ef7bf87d60fad",
    "files": 372,
-   "wall_s": 3.52,
-   "peak_rss_mb": 141.6,
+   "wall_s": 2.72,
+   "peak_rss_mb": 152.9,
    "advisories": 0,
    "by_rule": {},
    "status": "exit 0"
@@ -137,8 +140,8 @@
    "lang": "rust",
    "commit": "4649aa9700619f94cf9c66876e9549d83420e16c",
    "files": 87,
-   "wall_s": 1.68,
-   "peak_rss_mb": 122.9,
+   "wall_s": 1.53,
+   "peak_rss_mb": 134.7,
    "advisories": 2,
    "by_rule": {
     "check.authz-object-access": 2
@@ -150,8 +153,8 @@
    "lang": "go",
    "commit": "b5af7796535d97d9c7af42539af01d787fcb3b4d",
    "files": 92,
-   "wall_s": 0.7,
-   "peak_rss_mb": 69.6,
+   "wall_s": 0.66,
+   "peak_rss_mb": 79.3,
    "advisories": 3,
    "by_rule": {
     "taint.path-traversal": 2,
@@ -164,19 +167,23 @@
    "lang": "typescript",
    "commit": "c5de33e93ccccaf3bee60cf50603e2152f9886e1",
    "files": 2005,
-   "wall_s": 280.11,
-   "peak_rss_mb": 3150.7,
-   "advisories": 235,
+   "wall_s": 367.63,
+   "peak_rss_mb": 3640.6,
+   "advisories": 478,
    "by_rule": {
-    "taint.command-injection": 80,
-    "taint.prototype-pollution": 66,
-    "taint.xss": 39,
-    "taint.path-traversal": 15,
-    "taint.regex-dos": 12,
-    "taint.ssrf": 9,
+    "taint.path-traversal": 136,
+    "taint.command-injection": 87,
+    "taint.prototype-pollution": 81,
+    "taint.xss": 63,
+    "taint.regex-dos": 39,
+    "taint.toctou": 31,
+    "taint.ssrf": 18,
     "check.authz-object-access": 8,
+    "taint.code-injection": 6,
     "taint.sql-injection": 4,
-    "taint.toctou": 1,
+    "check.money-rounding-drift": 2,
+    "check.money-float-storage": 1,
+    "check.money-truncation": 1,
     "taint.open-redirect": 1
    },
    "status": "exit 0"
