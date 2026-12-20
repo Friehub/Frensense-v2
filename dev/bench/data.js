@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797788801527,
+  "lastUpdate": 1797791560947,
   "repoUrl": "https://github.com/Friehub/Frensense-v2",
   "entries": {
     "Benchmark": [
@@ -4044,6 +4044,55 @@ window.BENCHMARK_DATA = {
           "url": "https://github.com/Friehub/Frensense-v2/commit/071ebfcc68b54de41fabb3fd712f0f42dad4572d"
         },
         "date": 1797788798718,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "OWASP Benchmark Score (TPR - FPR)",
+            "value": 46.1,
+            "unit": "%"
+          },
+          {
+            "name": "OWASP Benchmark True Positive Rate (TPR)",
+            "value": 48.5,
+            "unit": "%"
+          },
+          {
+            "name": "OWASP Benchmark False Positive Rate (FPR)",
+            "value": 2.3,
+            "unit": "%"
+          },
+          {
+            "name": "OWASP Benchmark True Positives (TP)",
+            "value": 219,
+            "unit": "cases"
+          },
+          {
+            "name": "OWASP Benchmark False Positives (FP)",
+            "value": 18,
+            "unit": "cases"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "76975899+0xademola@users.noreply.github.com",
+            "name": "0xademola",
+            "username": "0xademola"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "4b257a3bdde863aeaf06e57ff9248bb92c332f7d",
+          "message": "feat(docs-site): refresh home hero and add built-in rules card (#309)\n\n* fix(docs-site): remove hero eyebrow and glowing dot\n\nSigned-off-by: 0xademola <76975899+0xademola@users.noreply.github.com>\n\n* fix(docs-site): drop numbering from the why-frensense cards\n\nSigned-off-by: 0xademola <76975899+0xademola@users.noreply.github.com>\n\n* feat(docs-site): add generated built-in rules card\n\nSigned-off-by: 0xademola <76975899+0xademola@users.noreply.github.com>\n\n---------\n\nSigned-off-by: 0xademola <76975899+0xademola@users.noreply.github.com>",
+          "timestamp": "2026-12-20T19:22:31+01:00",
+          "tree_id": "c5033a46222e19485df3b8b196f2694f68647366",
+          "url": "https://github.com/Friehub/Frensense-v2/commit/4b257a3bdde863aeaf06e57ff9248bb92c332f7d"
+        },
+        "date": 1797791558937,
         "tool": "customBiggerIsBetter",
         "benches": [
           {
