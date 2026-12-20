@@ -1092,7 +1092,7 @@
 <a href=#1092 id=1092 data-nosnippet>1092</a>        <span class="kw">let </span>finding = SinkFinding::builder()
 <a href=#1093 id=1093 data-nosnippet>1093</a>            .function(<span class="string">"handler"</span>)
 <a href=#1094 id=1094 data-nosnippet>1094</a>            .sink(<span class="string">"exec"</span>)
-<a href=#1095 id=1095 data-nosnippet>1095</a>            .arg_slot(<span class="number">0</span>)
+<a href=#1095 id=1095 data-nosnippet>1095</a>            .arg_slot(frensense_engine::graph::svfg::ArgSlot::Arg(<span class="number">0</span>))
 <a href=#1096 id=1096 data-nosnippet>1096</a>            .alert(<span class="prelude-val">Some</span>(SinkAlert {
 <a href=#1097 id=1097 data-nosnippet>1097</a>                sink: <span class="string">"exec"</span>.to_string(),
 <a href=#1098 id=1098 data-nosnippet>1098</a>                slot: <span class="number">0</span>,

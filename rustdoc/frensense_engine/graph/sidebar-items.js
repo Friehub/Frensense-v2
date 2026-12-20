@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"mod":["svfg"]};
+window.SIDEBAR_ITEMS = {"mod":["program","store","svfg"]};

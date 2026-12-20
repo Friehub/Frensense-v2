@@ -76,29 +76,52 @@
 <a href=#76 id=76 data-nosnippet>76</a>    facts
 <a href=#77 id=77 data-nosnippet>77</a>}
 <a href=#78 id=78 data-nosnippet>78</a>
-<a href=#79 id=79 data-nosnippet>79</a><span class="doccomment">/// Which formal parameters each function CALLS as a function pointer:
-<a href=#80 id=80 data-nosnippet>80</a>/// `(fn_name, param_slot)`, the two-step higher-order treatment.
-<a href=#81 id=81 data-nosnippet>81</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>called_parameters(
-<a href=#82 id=82 data-nosnippet>82</a>    irs: <span class="kw-2">&amp;</span>FxHashMap&lt;String, <span class="kw-2">&amp;</span>FunctionIR&gt;,
-<a href=#83 id=83 data-nosnippet>83</a>) -&gt; FxHashSet&lt;(String, usize)&gt; {
-<a href=#84 id=84 data-nosnippet>84</a>    <span class="kw">let </span><span class="kw-2">mut </span>called_params: FxHashSet&lt;(String, usize)&gt; = FxHashSet::default();
-<a href=#85 id=85 data-nosnippet>85</a>    <span class="kw">for </span>(fname, ir) <span class="kw">in </span>irs {
-<a href=#86 id=86 data-nosnippet>86</a>        <span class="kw">for </span>block <span class="kw">in </span>ir.blocks.values() {
-<a href=#87 id=87 data-nosnippet>87</a>            <span class="kw">for </span>instr <span class="kw">in </span><span class="kw-2">&amp;</span>block.instructions {
-<a href=#88 id=88 data-nosnippet>88</a>                <span class="kw">let </span>func_ptr: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>Operand&gt; = <span class="kw">match </span>instr {
-<a href=#89 id=89 data-nosnippet>89</a>                    Instruction::CallPointer { func_ptr, .. } =&gt; <span class="prelude-val">Some</span>(func_ptr),
-<a href=#90 id=90 data-nosnippet>90</a>                    <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
-<a href=#91 id=91 data-nosnippet>91</a>                };
-<a href=#92 id=92 data-nosnippet>92</a>                <span class="kw">if let </span><span class="prelude-val">Some</span>(Operand::Var(v)) = func_ptr {
-<a href=#93 id=93 data-nosnippet>93</a>                    <span class="kw">for </span>(slot, <span class="kw-2">&amp;</span>pv) <span class="kw">in </span>ir.parameters.iter().enumerate() {
-<a href=#94 id=94 data-nosnippet>94</a>                        <span class="kw">if </span>pv == <span class="kw-2">*</span>v {
-<a href=#95 id=95 data-nosnippet>95</a>                            called_params.insert(((<span class="kw-2">*</span>fname).clone(), slot));
-<a href=#96 id=96 data-nosnippet>96</a>                        }
-<a href=#97 id=97 data-nosnippet>97</a>                    }
-<a href=#98 id=98 data-nosnippet>98</a>                }
-<a href=#99 id=99 data-nosnippet>99</a>            }
-<a href=#100 id=100 data-nosnippet>100</a>        }
-<a href=#101 id=101 data-nosnippet>101</a>    }
-<a href=#102 id=102 data-nosnippet>102</a>    called_params
-<a href=#103 id=103 data-nosnippet>103</a>}
+<a href=#79 id=79 data-nosnippet>79</a><span class="doccomment">/// The formal slot `name` binds in `ir`, when the function has a parameter
+<a href=#80 id=80 data-nosnippet>80</a>/// spelled that way.
+<a href=#81 id=81 data-nosnippet>81</a>///
+<a href=#82 id=82 data-nosnippet>82</a>/// A call to a parameter is a call through a function value even when the
+<a href=#83 id=83 data-nosnippet>83</a>/// source spells it as a plain name: `function runWith(cb, val) { cb(val); }`
+<a href=#84 id=84 data-nosnippet>84</a>/// lowers to `CallStatic { func: "cb" }`, so the call graph used to record `cb`
+<a href=#85 id=85 data-nosnippet>85</a>/// as an external callee and never link the callback its callers pass in.
+<a href=#86 id=86 data-nosnippet>86</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>param_slot_by_name(ir: <span class="kw-2">&amp;</span>FunctionIR, name: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Option</span>&lt;usize&gt; {
+<a href=#87 id=87 data-nosnippet>87</a>    ir.parameters.iter().position(|v| {
+<a href=#88 id=88 data-nosnippet>88</a>        ir.var_metadata
+<a href=#89 id=89 data-nosnippet>89</a>            .get(v)
+<a href=#90 id=90 data-nosnippet>90</a>            .and_then(|m| m.source_name.as_deref())
+<a href=#91 id=91 data-nosnippet>91</a>            == <span class="prelude-val">Some</span>(name)
+<a href=#92 id=92 data-nosnippet>92</a>    })
+<a href=#93 id=93 data-nosnippet>93</a>}
+<a href=#94 id=94 data-nosnippet>94</a>
+<a href=#95 id=95 data-nosnippet>95</a><span class="doccomment">/// Which formal parameters each function CALLS as a function pointer:
+<a href=#96 id=96 data-nosnippet>96</a>/// `(fn_name, param_slot)`, the two-step higher-order treatment.
+<a href=#97 id=97 data-nosnippet>97</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>called_parameters(
+<a href=#98 id=98 data-nosnippet>98</a>    irs: <span class="kw-2">&amp;</span>FxHashMap&lt;String, <span class="kw-2">&amp;</span>FunctionIR&gt;,
+<a href=#99 id=99 data-nosnippet>99</a>) -&gt; FxHashSet&lt;(String, usize)&gt; {
+<a href=#100 id=100 data-nosnippet>100</a>    <span class="kw">let </span><span class="kw-2">mut </span>called_params: FxHashSet&lt;(String, usize)&gt; = FxHashSet::default();
+<a href=#101 id=101 data-nosnippet>101</a>    <span class="kw">for </span>(fname, ir) <span class="kw">in </span>irs {
+<a href=#102 id=102 data-nosnippet>102</a>        <span class="kw">for </span>block <span class="kw">in </span>ir.blocks.values() {
+<a href=#103 id=103 data-nosnippet>103</a>            <span class="kw">for </span>instr <span class="kw">in </span><span class="kw-2">&amp;</span>block.instructions {
+<a href=#104 id=104 data-nosnippet>104</a>                <span class="comment">// A named call to a parameter (`cb(val)`) is the same event as
+<a href=#105 id=105 data-nosnippet>105</a>                // a pointer call on it.
+<a href=#106 id=106 data-nosnippet>106</a>                </span><span class="kw">if let </span>Instruction::CallStatic { func, .. } = instr
+<a href=#107 id=107 data-nosnippet>107</a>                    &amp;&amp; <span class="kw">let </span><span class="prelude-val">Some</span>(slot) = param_slot_by_name(ir, func)
+<a href=#108 id=108 data-nosnippet>108</a>                {
+<a href=#109 id=109 data-nosnippet>109</a>                    called_params.insert(((<span class="kw-2">*</span>fname).clone(), slot));
+<a href=#110 id=110 data-nosnippet>110</a>                }
+<a href=#111 id=111 data-nosnippet>111</a>                <span class="kw">let </span>func_ptr: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>Operand&gt; = <span class="kw">match </span>instr {
+<a href=#112 id=112 data-nosnippet>112</a>                    Instruction::CallPointer { func_ptr, .. } =&gt; <span class="prelude-val">Some</span>(func_ptr),
+<a href=#113 id=113 data-nosnippet>113</a>                    <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
+<a href=#114 id=114 data-nosnippet>114</a>                };
+<a href=#115 id=115 data-nosnippet>115</a>                <span class="kw">if let </span><span class="prelude-val">Some</span>(Operand::Var(v)) = func_ptr {
+<a href=#116 id=116 data-nosnippet>116</a>                    <span class="kw">for </span>(slot, <span class="kw-2">&amp;</span>pv) <span class="kw">in </span>ir.parameters.iter().enumerate() {
+<a href=#117 id=117 data-nosnippet>117</a>                        <span class="kw">if </span>pv == <span class="kw-2">*</span>v {
+<a href=#118 id=118 data-nosnippet>118</a>                            called_params.insert(((<span class="kw-2">*</span>fname).clone(), slot));
+<a href=#119 id=119 data-nosnippet>119</a>                        }
+<a href=#120 id=120 data-nosnippet>120</a>                    }
+<a href=#121 id=121 data-nosnippet>121</a>                }
+<a href=#122 id=122 data-nosnippet>122</a>            }
+<a href=#123 id=123 data-nosnippet>123</a>        }
+<a href=#124 id=124 data-nosnippet>124</a>    }
+<a href=#125 id=125 data-nosnippet>125</a>    called_params
+<a href=#126 id=126 data-nosnippet>126</a>}
 </code></pre></div></section></main></body></html>

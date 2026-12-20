@@ -147,9 +147,20 @@
 <a href=#147 id=147 data-nosnippet>147</a>    }
 <a href=#148 id=148 data-nosnippet>148</a>}
 <a href=#149 id=149 data-nosnippet>149</a>
-<a href=#150 id=150 data-nosnippet>150</a><span class="attr">#[cfg(test)]
-<a href=#151 id=151 data-nosnippet>151</a></span><span class="kw">mod </span>kind_migration_tests;
-<a href=#152 id=152 data-nosnippet>152</a>
-<a href=#153 id=153 data-nosnippet>153</a><span class="attr">#[cfg(test)]
-<a href=#154 id=154 data-nosnippet>154</a></span><span class="kw">mod </span>tests;
+<a href=#150 id=150 data-nosnippet>150</a><span class="doccomment">/// Program name of a function value extracted at `start_byte`, when no
+<a href=#151 id=151 data-nosnippet>151</a>/// binding or route name owns it.
+<a href=#152 id=152 data-nosnippet>152</a>///
+<a href=#153 id=153 data-nosnippet>153</a>/// One rule, used by both the extractor in `harness` and the call-argument
+<a href=#154 id=154 data-nosnippet>154</a>/// lowering: a call site that passes an inline function value names it by
+<a href=#155 id=155 data-nosnippet>155</a>/// the same `&lt;fn@byte&gt;` string the extractor used, so the callback keeps its
+<a href=#156 id=156 data-nosnippet>156</a>/// argument slot and the call graph can resolve it.
+<a href=#157 id=157 data-nosnippet>157</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>positional_fn_name(start_byte: usize) -&gt; String {
+<a href=#158 id=158 data-nosnippet>158</a>    <span class="macro">format!</span>(<span class="string">"&lt;fn@{start_byte}&gt;"</span>)
+<a href=#159 id=159 data-nosnippet>159</a>}
+<a href=#160 id=160 data-nosnippet>160</a>
+<a href=#161 id=161 data-nosnippet>161</a><span class="attr">#[cfg(test)]
+<a href=#162 id=162 data-nosnippet>162</a></span><span class="kw">mod </span>kind_migration_tests;
+<a href=#163 id=163 data-nosnippet>163</a>
+<a href=#164 id=164 data-nosnippet>164</a><span class="attr">#[cfg(test)]
+<a href=#165 id=165 data-nosnippet>165</a></span><span class="kw">mod </span>tests;
 </code></pre></div></section></main></body></html>

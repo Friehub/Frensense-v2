@@ -102,26 +102,30 @@
 <a href=#102 id=102 data-nosnippet>102</a>}
 <a href=#103 id=103 data-nosnippet>103</a>
 <a href=#104 id=104 data-nosnippet>104</a><span class="kw">mod </span>builder;
-<a href=#105 id=105 data-nosnippet>105</a><span class="kw">mod </span>facts;
-<a href=#106 id=106 data-nosnippet>106</a><span class="kw">mod </span>namespace;
-<a href=#107 id=107 data-nosnippet>107</a><span class="kw">mod </span>query;
-<a href=#108 id=108 data-nosnippet>108</a><span class="kw">mod </span>receiver;
-<a href=#109 id=109 data-nosnippet>109</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">use </span>builder::CallGraphBuilder;
-<a href=#110 id=110 data-nosnippet>110</a>
-<a href=#111 id=111 data-nosnippet>111</a><span class="attr">#[cfg(test)]
-<a href=#112 id=112 data-nosnippet>112</a></span><span class="doccomment">/// Assertions lifted from the doc examples of items that are now
-<a href=#113 id=113 data-nosnippet>113</a>/// crate-private; a doctest cannot see them.
-<a href=#114 id=114 data-nosnippet>114</a></span><span class="kw">mod </span>doc_examples {
-<a href=#115 id=115 data-nosnippet>115</a>    <span class="attr">#[test]
-<a href=#116 id=116 data-nosnippet>116</a>    </span><span class="kw">fn </span>doc_example_method_key() {
-<a href=#117 id=117 data-nosnippet>117</a>        <span class="kw">use </span><span class="kw">crate</span>::graph::callgraph::{CallTarget, method_key};
-<a href=#118 id=118 data-nosnippet>118</a>
-<a href=#119 id=119 data-nosnippet>119</a>        <span class="macro">assert_eq!</span>(method_key(<span class="string">"User"</span>, <span class="string">"save"</span>), <span class="string">"User.save"</span>);
-<a href=#120 id=120 data-nosnippet>120</a>        <span class="kw">let </span>t = CallTarget::Method {
-<a href=#121 id=121 data-nosnippet>121</a>            class: <span class="string">"User"</span>.into(),
-<a href=#122 id=122 data-nosnippet>122</a>            method: <span class="string">"save"</span>.into(),
-<a href=#123 id=123 data-nosnippet>123</a>        };
-<a href=#124 id=124 data-nosnippet>124</a>        <span class="macro">assert_eq!</span>(t.internal_key().as_deref(), <span class="prelude-val">Some</span>(<span class="string">"User.save"</span>));
-<a href=#125 id=125 data-nosnippet>125</a>    }
-<a href=#126 id=126 data-nosnippet>126</a>}
+<a href=#105 id=105 data-nosnippet>105</a><span class="kw">mod </span>callback_edges;
+<a href=#106 id=106 data-nosnippet>106</a><span class="kw">mod </span>element_calls;
+<a href=#107 id=107 data-nosnippet>107</a><span class="kw">mod </span>events;
+<a href=#108 id=108 data-nosnippet>108</a><span class="kw">mod </span>facts;
+<a href=#109 id=109 data-nosnippet>109</a><span class="kw">mod </span>namespace;
+<a href=#110 id=110 data-nosnippet>110</a><span class="kw">mod </span>query;
+<a href=#111 id=111 data-nosnippet>111</a><span class="kw">mod </span>receiver;
+<a href=#112 id=112 data-nosnippet>112</a><span class="kw">mod </span>receiver_chain;
+<a href=#113 id=113 data-nosnippet>113</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">use </span>builder::CallGraphBuilder;
+<a href=#114 id=114 data-nosnippet>114</a>
+<a href=#115 id=115 data-nosnippet>115</a><span class="attr">#[cfg(test)]
+<a href=#116 id=116 data-nosnippet>116</a></span><span class="doccomment">/// Assertions lifted from the doc examples of items that are now
+<a href=#117 id=117 data-nosnippet>117</a>/// crate-private; a doctest cannot see them.
+<a href=#118 id=118 data-nosnippet>118</a></span><span class="kw">mod </span>doc_examples {
+<a href=#119 id=119 data-nosnippet>119</a>    <span class="attr">#[test]
+<a href=#120 id=120 data-nosnippet>120</a>    </span><span class="kw">fn </span>doc_example_method_key() {
+<a href=#121 id=121 data-nosnippet>121</a>        <span class="kw">use </span><span class="kw">crate</span>::graph::callgraph::{CallTarget, method_key};
+<a href=#122 id=122 data-nosnippet>122</a>
+<a href=#123 id=123 data-nosnippet>123</a>        <span class="macro">assert_eq!</span>(method_key(<span class="string">"User"</span>, <span class="string">"save"</span>), <span class="string">"User.save"</span>);
+<a href=#124 id=124 data-nosnippet>124</a>        <span class="kw">let </span>t = CallTarget::Method {
+<a href=#125 id=125 data-nosnippet>125</a>            class: <span class="string">"User"</span>.into(),
+<a href=#126 id=126 data-nosnippet>126</a>            method: <span class="string">"save"</span>.into(),
+<a href=#127 id=127 data-nosnippet>127</a>        };
+<a href=#128 id=128 data-nosnippet>128</a>        <span class="macro">assert_eq!</span>(t.internal_key().as_deref(), <span class="prelude-val">Some</span>(<span class="string">"User.save"</span>));
+<a href=#129 id=129 data-nosnippet>129</a>    }
+<a href=#130 id=130 data-nosnippet>130</a>}
 </code></pre></div></section></main></body></html>

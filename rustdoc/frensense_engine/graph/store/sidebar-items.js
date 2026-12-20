@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["DEFAULT_MAX_AGE","DEFAULT_MAX_BYTES","STORE_MAGIC","STORE_SCHEMA_VERSION"],"struct":["GraphStore","StoreKey","StoreStats"]};

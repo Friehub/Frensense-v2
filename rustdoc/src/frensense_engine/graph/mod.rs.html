@@ -14,18 +14,28 @@
 <a href=#14 id=14 data-nosnippet>14</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">mod </span>callgraph;
 <a href=#15 id=15 data-nosnippet>15</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">mod </span>heap;
 <a href=#16 id=16 data-nosnippet>16</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">mod </span>module;
-<a href=#17 id=17 data-nosnippet>17</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">mod </span>steensgaard;
-<a href=#18 id=18 data-nosnippet>18</a><span class="kw">pub mod </span>svfg;
-<a href=#19 id=19 data-nosnippet>19</a>
+<a href=#17 id=17 data-nosnippet>17</a><span class="doccomment">/// Whole-program value-flow artifact (`svfg/v1` envelope, #260).
+<a href=#18 id=18 data-nosnippet>18</a></span><span class="attr">#[path = <span class="string">"svfg/program.rs"</span>]
+<a href=#19 id=19 data-nosnippet>19</a></span><span class="kw">pub mod </span>program;
 <a href=#20 id=20 data-nosnippet>20</a><span class="attr">#[cfg(test)]
-<a href=#21 id=21 data-nosnippet>21</a></span><span class="kw">mod </span>callgraph_query_tests;
-<a href=#22 id=22 data-nosnippet>22</a><span class="kw">mod </span>callgraph_tests;
-<a href=#23 id=23 data-nosnippet>23</a><span class="attr">#[cfg(test)]
-<a href=#24 id=24 data-nosnippet>24</a></span><span class="kw">mod </span>callgraph_this_class_tests;
-<a href=#25 id=25 data-nosnippet>25</a><span class="attr">#[cfg(test)]
-<a href=#26 id=26 data-nosnippet>26</a></span><span class="kw">mod </span>heap_tests;
-<a href=#27 id=27 data-nosnippet>27</a><span class="attr">#[cfg(test)]
-<a href=#28 id=28 data-nosnippet>28</a></span><span class="kw">mod </span>steensgaard_tests;
-<a href=#29 id=29 data-nosnippet>29</a><span class="attr">#[cfg(test)]
-<a href=#30 id=30 data-nosnippet>30</a></span><span class="kw">mod </span>two_phase_tests;
+<a href=#21 id=21 data-nosnippet>21</a>#[path = <span class="string">"svfg/program_artifact_tests.rs"</span>]
+<a href=#22 id=22 data-nosnippet>22</a></span><span class="kw">mod </span>program_artifact_tests;
+<a href=#23 id=23 data-nosnippet>23</a><span class="attr">#[path = <span class="string">"svfg/program_codec.rs"</span>]
+<a href=#24 id=24 data-nosnippet>24</a></span><span class="kw">mod </span>program_codec;
+<a href=#25 id=25 data-nosnippet>25</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">mod </span>steensgaard;
+<a href=#26 id=26 data-nosnippet>26</a><span class="doccomment">/// Content-addressed graph store (`#262`, task 4.5).
+<a href=#27 id=27 data-nosnippet>27</a></span><span class="kw">pub mod </span>store;
+<a href=#28 id=28 data-nosnippet>28</a><span class="kw">pub mod </span>svfg;
+<a href=#29 id=29 data-nosnippet>29</a>
+<a href=#30 id=30 data-nosnippet>30</a><span class="attr">#[cfg(test)]
+<a href=#31 id=31 data-nosnippet>31</a></span><span class="kw">mod </span>callgraph_query_tests;
+<a href=#32 id=32 data-nosnippet>32</a><span class="kw">mod </span>callgraph_tests;
+<a href=#33 id=33 data-nosnippet>33</a><span class="attr">#[cfg(test)]
+<a href=#34 id=34 data-nosnippet>34</a></span><span class="kw">mod </span>callgraph_this_class_tests;
+<a href=#35 id=35 data-nosnippet>35</a><span class="attr">#[cfg(test)]
+<a href=#36 id=36 data-nosnippet>36</a></span><span class="kw">mod </span>heap_tests;
+<a href=#37 id=37 data-nosnippet>37</a><span class="attr">#[cfg(test)]
+<a href=#38 id=38 data-nosnippet>38</a></span><span class="kw">mod </span>steensgaard_tests;
+<a href=#39 id=39 data-nosnippet>39</a><span class="attr">#[cfg(test)]
+<a href=#40 id=40 data-nosnippet>40</a></span><span class="kw">mod </span>two_phase_tests;
 </code></pre></div></section></main></body></html>

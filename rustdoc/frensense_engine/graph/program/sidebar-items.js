@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["PROGRAM_MAGIC","PROGRAM_SCHEMA_VERSION"],"enum":["ProgramEdgeClass"],"struct":["ProgramArtifact","ProgramArtifactSize","ProgramCallSite","ProgramEdge","ProgramFunction","ProgramNode","ProgramSummary"]};

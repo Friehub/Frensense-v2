@@ -14,7 +14,7 @@
 <a href=#14 id=14 data-nosnippet>14</a></span><span class="kw">use </span>rustc_hash::FxHashMap;
 <a href=#15 id=15 data-nosnippet>15</a>
 <a href=#16 id=16 data-nosnippet>16</a><span class="kw">use </span><span class="kw">super</span>::engine::BackwardTaintEngine;
-<a href=#17 id=17 data-nosnippet>17</a><span class="kw">use </span><span class="kw">crate</span>::graph::svfg::{NodeKey, NodeKind};
+<a href=#17 id=17 data-nosnippet>17</a><span class="kw">use </span><span class="kw">crate</span>::graph::svfg::{ArgSlot, NodeKey, NodeKind};
 <a href=#18 id=18 data-nosnippet>18</a><span class="kw">use </span><span class="kw">crate</span>::ir::function::{FunctionIR, Instruction};
 <a href=#19 id=19 data-nosnippet>19</a>
 <a href=#20 id=20 data-nosnippet>20</a><span class="comment">// ---------------------------------------------------------------------------
@@ -64,7 +64,7 @@
 <a href=#64 id=64 data-nosnippet>64</a>        <span class="doccomment">/// Name of the called function.
 <a href=#65 id=65 data-nosnippet>65</a>        </span>callee: String,
 <a href=#66 id=66 data-nosnippet>66</a>        <span class="doccomment">/// Argument slot the value is passed in.
-<a href=#67 id=67 data-nosnippet>67</a>        </span>slot: usize,
+<a href=#67 id=67 data-nosnippet>67</a>        </span>slot: ArgSlot,
 <a href=#68 id=68 data-nosnippet>68</a>    },
 <a href=#69 id=69 data-nosnippet>69</a>    <span class="doccomment">/// A value bound to a callee's formal parameter (callee side of the hop).
 <a href=#70 id=70 data-nosnippet>70</a>    </span>FormalParam {
@@ -234,7 +234,7 @@
 <a href=#234 id=234 data-nosnippet>234</a>                    function,
 <a href=#235 id=235 data-nosnippet>235</a>                    callee,
 <a href=#236 id=236 data-nosnippet>236</a>                    slot,
-<a href=#237 id=237 data-nosnippet>237</a>                } =&gt; <span class="macro">format!</span>(<span class="string">"arg:{function}&gt;{callee}#{slot}"</span>).hash(<span class="kw-2">&amp;mut </span>h),
+<a href=#237 id=237 data-nosnippet>237</a>                } =&gt; <span class="macro">format!</span>(<span class="string">"arg:{function}&gt;{callee}#{slot:?}"</span>).hash(<span class="kw-2">&amp;mut </span>h),
 <a href=#238 id=238 data-nosnippet>238</a>                PathStep::FormalParam { function, .. } =&gt; <span class="macro">format!</span>(<span class="string">"par:{function}"</span>).hash(<span class="kw-2">&amp;mut </span>h),
 <a href=#239 id=239 data-nosnippet>239</a>                PathStep::ReturnToCaller { caller } =&gt; <span class="macro">format!</span>(<span class="string">"back:{caller}"</span>).hash(<span class="kw-2">&amp;mut </span>h),
 <a href=#240 id=240 data-nosnippet>240</a>                PathStep::Assignment { .. } =&gt; <span class="string">"asn"</span>.hash(<span class="kw-2">&amp;mut </span>h),

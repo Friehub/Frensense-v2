@@ -169,13 +169,13 @@
 <a href=#169 id=169 data-nosnippet>169</a>                    <span class="kw">let </span>NodeKind::ActualArg { arg_index, .. } = sn.kind <span class="kw">else </span>{
 <a href=#170 id=170 data-nosnippet>170</a>                        <span class="kw">continue</span>;
 <a href=#171 id=171 data-nosnippet>171</a>                    };
-<a href=#172 id=172 data-nosnippet>172</a>                    <span class="kw">if </span>arg_index == usize::MAX {
+<a href=#172 id=172 data-nosnippet>172</a>                    <span class="kw">let </span><span class="kw">crate</span>::graph::svfg::ArgSlot::Arg(slot) = arg_index <span class="kw">else </span>{
 <a href=#173 id=173 data-nosnippet>173</a>                        <span class="kw">continue</span>;
-<a href=#174 id=174 data-nosnippet>174</a>                    }
+<a href=#174 id=174 data-nosnippet>174</a>                    };
 <a href=#175 id=175 data-nosnippet>175</a>                    <span class="kw">let </span><span class="prelude-val">Some</span>(callee_fi) = <span class="self">self</span>.single_callee(fi, <span class="kw-2">&amp;</span>s) <span class="kw">else </span>{
 <a href=#176 id=176 data-nosnippet>176</a>                        <span class="kw">continue</span>;
 <a href=#177 id=177 data-nosnippet>177</a>                    };
-<a href=#178 id=178 data-nosnippet>178</a>                    <span class="kw">let </span><span class="prelude-val">Some</span>(blocks) = <span class="self">self</span>.scan_callee_frees(callee_fi, arg_index) <span class="kw">else </span>{
+<a href=#178 id=178 data-nosnippet>178</a>                    <span class="kw">let </span><span class="prelude-val">Some</span>(blocks) = <span class="self">self</span>.scan_callee_frees(callee_fi, slot <span class="kw">as </span>usize) <span class="kw">else </span>{
 <a href=#179 id=179 data-nosnippet>179</a>                        <span class="kw">continue</span>;
 <a href=#180 id=180 data-nosnippet>180</a>                    };
 <a href=#181 id=181 data-nosnippet>181</a>                    <span class="kw">if </span>blocks.is_empty() {
@@ -340,7 +340,7 @@
 <a href=#340 id=340 data-nosnippet>340</a>        <span class="kw">let </span>fe = <span class="kw-2">&amp;</span>prog.functions[callee_fi];
 <a href=#341 id=341 data-nosnippet>341</a>        <span class="kw">let </span>ir = fe.ir;
 <a href=#342 id=342 data-nosnippet>342</a>        <span class="kw">let </span>param_var = <span class="kw-2">*</span>ir.parameters.get(param_idx)<span class="question-mark">?</span>;
-<a href=#343 id=343 data-nosnippet>343</a>        <span class="kw">let </span>start = NodeKey::instr(ir.entry_block, usize::MAX - <span class="number">2 </span>- param_idx, param_var);
+<a href=#343 id=343 data-nosnippet>343</a>        <span class="kw">let </span>start = NodeKey::param(ir.entry_block, param_idx, param_var);
 <a href=#344 id=344 data-nosnippet>344</a>        <span class="kw">let </span>svfg = <span class="kw-2">&amp;</span>fe.svfg;
 <a href=#345 id=345 data-nosnippet>345</a>        svfg.node(<span class="kw-2">&amp;</span>start)<span class="question-mark">?</span>;
 <a href=#346 id=346 data-nosnippet>346</a>        <span class="kw">let </span><span class="kw-2">mut </span>seen: FxHashSet&lt;NodeKey&gt; = FxHashSet::default();

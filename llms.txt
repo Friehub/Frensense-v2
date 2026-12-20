@@ -55,7 +55,13 @@ npm install -g @friehub/frensense    # prebuilt binary, no Rust needed
 - [CI and agent gating](https://frensense.friehub.cloud/guide/github-actions.md): Fail pull requests on new findings, annotate them, and gate AI agents.
 - [AI agents (MCP)](https://frensense.friehub.cloud/guide/mcp.md): Run Frensense as an MCP server so AI coding agents can check their own changes.
 - [Editors (LSP)](https://frensense.friehub.cloud/guide/lsp.md): Run Frensense as a language server so findings appear as editor diagnostics.
+
+### Rust API
+
 - [Language crate](https://frensense.friehub.cloud/guide/library.md): Use frensense-lang on its own — parse with the right grammar and classify nodes without the engine.
+- [Language crate](https://frensense.friehub.cloud/guide/lang-crate-library.md): Use frensense-lang on its own - parse with the right grammar, classify nodes, resolve framework file kinds and read rule cards without the engine.
+- [Bundler crate](https://frensense.friehub.cloud/guide/bundler-crate.md): Build, load, verify and apply .frc fact bundles from Rust - the knowledge the Frensense engine scans with.
+- [Engine crate](https://frensense.friehub.cloud/guide/engine-crate.md): Embed the Frensense analysis engine in your own Rust program - scan source, read verdicts, and tell a clean result from an incomplete one.
 
 ### Teach the engine
 
@@ -83,7 +89,13 @@ npm install -g @friehub/frensense    # prebuilt binary, no Rust needed
 - [CI and agent gating](https://frensense.friehub.cloud/guide/github-actions.md): Fail pull requests on new findings, annotate them, and gate AI agents.
 - [AI agents (MCP)](https://frensense.friehub.cloud/guide/mcp.md): Run Frensense as an MCP server so AI coding agents can check their own changes.
 - [Editors (LSP)](https://frensense.friehub.cloud/guide/lsp.md): Run Frensense as a language server so findings appear as editor diagnostics.
+
+### Rust API
+
 - [Language crate](https://frensense.friehub.cloud/guide/library.md): Use frensense-lang on its own — parse with the right grammar and classify nodes without the engine.
+- [Language crate](https://frensense.friehub.cloud/guide/lang-crate-library.md): Use frensense-lang on its own - parse with the right grammar, classify nodes, resolve framework file kinds and read rule cards without the engine.
+- [Bundler crate](https://frensense.friehub.cloud/guide/bundler-crate.md): Build, load, verify and apply .frc fact bundles from Rust - the knowledge the Frensense engine scans with.
+- [Engine crate](https://frensense.friehub.cloud/guide/engine-crate.md): Embed the Frensense analysis engine in your own Rust program - scan source, read verdicts, and tell a clean result from an incomplete one.
 
 ### Teach the engine
 
@@ -111,7 +123,13 @@ npm install -g @friehub/frensense    # prebuilt binary, no Rust needed
 - [CI and agent gating](https://frensense.friehub.cloud/guide/github-actions.md): Fail pull requests on new findings, annotate them, and gate AI agents.
 - [AI agents (MCP)](https://frensense.friehub.cloud/guide/mcp.md): Run Frensense as an MCP server so AI coding agents can check their own changes.
 - [Editors (LSP)](https://frensense.friehub.cloud/guide/lsp.md): Run Frensense as a language server so findings appear as editor diagnostics.
+
+### Rust API
+
 - [Language crate](https://frensense.friehub.cloud/guide/library.md): Use frensense-lang on its own — parse with the right grammar and classify nodes without the engine.
+- [Language crate](https://frensense.friehub.cloud/guide/lang-crate-library.md): Use frensense-lang on its own - parse with the right grammar, classify nodes, resolve framework file kinds and read rule cards without the engine.
+- [Bundler crate](https://frensense.friehub.cloud/guide/bundler-crate.md): Build, load, verify and apply .frc fact bundles from Rust - the knowledge the Frensense engine scans with.
+- [Engine crate](https://frensense.friehub.cloud/guide/engine-crate.md): Embed the Frensense analysis engine in your own Rust program - scan source, read verdicts, and tell a clean result from an incomplete one.
 
 ### Teach the engine
 
@@ -139,7 +157,13 @@ npm install -g @friehub/frensense    # prebuilt binary, no Rust needed
 - [CI and agent gating](https://frensense.friehub.cloud/guide/github-actions.md): Fail pull requests on new findings, annotate them, and gate AI agents.
 - [AI agents (MCP)](https://frensense.friehub.cloud/guide/mcp.md): Run Frensense as an MCP server so AI coding agents can check their own changes.
 - [Editors (LSP)](https://frensense.friehub.cloud/guide/lsp.md): Run Frensense as a language server so findings appear as editor diagnostics.
+
+### Rust API
+
 - [Language crate](https://frensense.friehub.cloud/guide/library.md): Use frensense-lang on its own — parse with the right grammar and classify nodes without the engine.
+- [Language crate](https://frensense.friehub.cloud/guide/lang-crate-library.md): Use frensense-lang on its own - parse with the right grammar, classify nodes, resolve framework file kinds and read rule cards without the engine.
+- [Bundler crate](https://frensense.friehub.cloud/guide/bundler-crate.md): Build, load, verify and apply .frc fact bundles from Rust - the knowledge the Frensense engine scans with.
+- [Engine crate](https://frensense.friehub.cloud/guide/engine-crate.md): Embed the Frensense analysis engine in your own Rust program - scan source, read verdicts, and tell a clean result from an incomplete one.
 
 ### Teach the engine
 
@@ -167,7 +191,13 @@ npm install -g @friehub/frensense    # prebuilt binary, no Rust needed
 - [CI and agent gating](https://frensense.friehub.cloud/guide/github-actions.md): Fail pull requests on new findings, annotate them, and gate AI agents.
 - [AI agents (MCP)](https://frensense.friehub.cloud/guide/mcp.md): Run Frensense as an MCP server so AI coding agents can check their own changes.
 - [Editors (LSP)](https://frensense.friehub.cloud/guide/lsp.md): Run Frensense as a language server so findings appear as editor diagnostics.
+
+### Rust API
+
 - [Language crate](https://frensense.friehub.cloud/guide/library.md): Use frensense-lang on its own — parse with the right grammar and classify nodes without the engine.
+- [Language crate](https://frensense.friehub.cloud/guide/lang-crate-library.md): Use frensense-lang on its own - parse with the right grammar, classify nodes, resolve framework file kinds and read rule cards without the engine.
+- [Bundler crate](https://frensense.friehub.cloud/guide/bundler-crate.md): Build, load, verify and apply .frc fact bundles from Rust - the knowledge the Frensense engine scans with.
+- [Engine crate](https://frensense.friehub.cloud/guide/engine-crate.md): Embed the Frensense analysis engine in your own Rust program - scan source, read verdicts, and tell a clean result from an incomplete one.
 
 ### Teach the engine
 
@@ -195,7 +225,13 @@ npm install -g @friehub/frensense    # prebuilt binary, no Rust needed
 - [CI and agent gating](https://frensense.friehub.cloud/guide/github-actions.md): Fail pull requests on new findings, annotate them, and gate AI agents.
 - [AI agents (MCP)](https://frensense.friehub.cloud/guide/mcp.md): Run Frensense as an MCP server so AI coding agents can check their own changes.
 - [Editors (LSP)](https://frensense.friehub.cloud/guide/lsp.md): Run Frensense as a language server so findings appear as editor diagnostics.
+
+### Rust API
+
 - [Language crate](https://frensense.friehub.cloud/guide/library.md): Use frensense-lang on its own — parse with the right grammar and classify nodes without the engine.
+- [Language crate](https://frensense.friehub.cloud/guide/lang-crate-library.md): Use frensense-lang on its own - parse with the right grammar, classify nodes, resolve framework file kinds and read rule cards without the engine.
+- [Bundler crate](https://frensense.friehub.cloud/guide/bundler-crate.md): Build, load, verify and apply .frc fact bundles from Rust - the knowledge the Frensense engine scans with.
+- [Engine crate](https://frensense.friehub.cloud/guide/engine-crate.md): Embed the Frensense analysis engine in your own Rust program - scan source, read verdicts, and tell a clean result from an incomplete one.
 
 ### Teach the engine
 

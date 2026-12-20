@@ -1409,6 +1409,720 @@ release is recorded in the crate's changelog.
 ---
 
 ---
+url: https://frensense.friehub.cloud/guide/lang-crate-library.md
+description: >-
+  Use frensense-lang on its own - parse with the right grammar, classify nodes,
+  resolve framework file kinds and read rule cards without the engine.
+---
+
+# Use the language crate
+
+`frensense-lang` holds what Frensense knows about each language: which
+tree-sitter grammar a file uses, which node is a function, a call or a member
+access, how imports are extracted, which packages belong to which sink
+category, and the severity and rule vocabulary every producer speaks. It holds
+no analysis logic and does not depend on the engine, so your own Rust project
+can use that knowledge directly.
+
+The scanner reads these languages: `angular`, `astro`, `c`, `go`, `javascript`, `python`, `rust`, `svelte`, `typescript`, `vue`. (`--language` filters on exactly this list.)
+
+```bash
+cargo add frensense-lang
+
+# Or only the grammars you need:
+cargo add frensense-lang --no-default-features --features typescript,python
+```
+
+| Feature | Enables |
+| --- | --- |
+| `default` | `typescript`, `javascript`, `go`, `python`, `rust-grammar`, `c-grammar` |
+| `typescript` | `dep:tree-sitter-typescript` |
+| `javascript` | `dep:tree-sitter-javascript` |
+| `go` | `dep:tree-sitter-go` |
+| `python` | `dep:tree-sitter-python` |
+| `rust-grammar` | `dep:tree-sitter-rust` |
+| `c-grammar` | `dep:tree-sitter-c` |
+
+A language is registered only when its feature is on, so `spec_for_ext("go")`
+is `None` in a build that left `go` out. Every example below assumes the
+default features.
+
+## Parse a file
+
+`parse` applies the spec's grammar and its preprocessing (a Vue component's
+markup is blanked so the TypeScript parser sees only the script block, at the
+same byte offsets), then returns the tree together with the text its byte
+ranges index.
+
+```rust
+use frensense_lang::{parse, spec_for_ext, NodeRole};
+
+let spec = spec_for_ext("ts").expect("TypeScript is registered");
+let parsed = parse(spec, "const id = req.query.id;\n").expect("the grammar loads");
+
+assert!(!parsed.has_errors());
+assert_eq!(parsed.text(), "const id = req.query.id;\n");
+
+let mut calls = 0;
+let mut stack = vec![parsed.root_node()];
+while let Some(node) = stack.pop() {
+    if let NodeRole::Call { .. } = spec.classify(node.kind()) {
+        calls += 1;
+    }
+    let mut cursor = node.walk();
+    stack.extend(node.children(&mut cursor));
+}
+assert_eq!(calls, 0); // a property access, not a call
+```
+
+`NodeRole::Call` carries the grammar's field names (`callee_field`,
+`args_field`), so one match arm reads JavaScript, Go, Rust and Python calls.
+Code that matches on raw node-kind strings has to be written once per grammar.
+
+tree-sitter does not fail on a syntax error: it returns a tree containing
+`ERROR` or missing nodes. `has_errors()` is what tells a caller to report the
+file as partially analyzed rather than clean.
+
+## Look up a language
+
+`spec_for_ext("py")` and `spec_for_path(path)` answer from the global registry,
+which contains every language the enabled Cargo features compile in, and
+`all_specs()` iterates them. An extension has no leading dot.
+
+```rust
+use std::path::Path;
+
+use frensense_lang::{all_specs, spec_for_ext, spec_for_path};
+
+let by_path = spec_for_path(Path::new("src/app.py")).expect("python is registered");
+let by_ext = spec_for_ext("py").expect("python is registered");
+assert_eq!(by_path.name(), by_ext.name());
+assert!(by_ext.extensions().contains(&"py"));
+
+let mut names: Vec<&str> = all_specs().map(|s| s.name()).collect();
+names.sort();
+assert!(names.contains(&"python"));
+```
+
+Several extensions can share a spec, and one language can have more than one
+spec: the JavaScript family has dialect specs for Vue, Svelte, Angular and Astro
+components, selected by extension. Treat `name()` as an identifier for the spec,
+not as a display string.
+
+## What is this file? Framework models
+
+A language spec answers "how do I read this syntax". A framework model answers
+"what am I looking at": the same TypeScript file means different things in
+different trees. `framework::resolve_file(path, language)` is the one entry
+point. It is data plus a deterministic resolver: the first matching model wins,
+so the answer does not depend on directory iteration order. `language` is the
+fact language (`typescript`), not the extension.
+
+```rust
+use frensense_lang::framework::{is_route_file, resolve_file, FileKind};
+
+let page = resolve_file("src/components/Button.vue", "typescript");
+assert_eq!(page.kind, FileKind::Sfc);
+assert_eq!(page.framework, Some("vue"));
+
+let plain = resolve_file("src/lib/format.ts", "typescript");
+assert_eq!(plain.kind, FileKind::Library);
+assert_eq!(plain.framework, None);
+
+assert!(is_route_file("pages/api/hello.ts", "typescript"));
+```
+
+`FileKind::is_route()` and `ROUTE_KINDS` are what route detection reads, so a
+`.get` or `.post` call in a library file is not mistaken for an HTTP entry
+point. Supporting another framework is data: add a `Framework` entry to
+`FRAMEWORKS` with its packages and ordered file rules, and no engine code
+changes.
+
+## Rule cards, roles and severities
+
+The vocabulary a finding is reported in is public, so a project can share it for
+its own findings even when it parses with something else.
+
+```rust
+use frensense_lang::rule_card::{all_cards, card_by_id, cwe_url};
+use frensense_lang::SinkRole;
+
+let card = all_cards().next().expect("at least one rule card ships");
+assert_eq!(card_by_id(card.id).map(|c| c.id), Some(card.id));
+assert!(!card.title.is_empty() && !card.fix.is_empty());
+for cwe in card.cwe {
+    assert!(cwe_url(cwe).starts_with("https://"));
+}
+
+let role = SinkRole::from_tag("xss").expect("xss is a sink role");
+assert_eq!(role.tag(), "xss");
+```
+
+A card has a stable `id` (`taint.<class>` for taint findings, `check.<name>` for
+structural checks), a `title`, a `why`, a `fix` and the CWE ids it maps to.
+`SinkRole` carries the severity signal (`default_level()`), and `SanitizerKind`
+says which class of injection a sanitizer defeats; the engine branches on that
+kind, not on a sanitizer's name.
+
+## Register your own language
+
+A language is an implementation of the `LanguageSpec` trait. Nine methods are
+required (`name`, `extensions`, `tree_sitter_language`, `classify`,
+`wrap_region`, `import_node_kinds`, `extract_imports`, `package_category`,
+`classify_param_taint`); the rest have defaults you override where your grammar
+differs. Put the spec in a registry you own; the global registry is immutable.
+
+```rust
+use std::sync::Arc;
+
+use frensense_lang::providers::python::PythonSpec;
+use frensense_lang::LanguageRegistry;
+
+let mut registry = LanguageRegistry::new();
+assert!(registry.for_extension("py").is_none());
+
+// Here a built-in spec; yours implements `LanguageSpec` the same way.
+registry.register(Arc::new(PythonSpec));
+let spec = registry.for_extension("py").expect("just registered");
+let parsed = frensense_lang::parse(spec, "x = 1\n").expect("the grammar loads");
+assert!(!parsed.has_errors());
+
+// Or start from the feature-gated built-ins and add on top.
+let registry = LanguageRegistry::with_default_specs();
+assert!(registry.for_extension("py").is_some());
+```
+
+The engine takes its specs from the global registry, so a spec you put in your
+own registry is yours to parse and classify with; the scanner does not pick it up
+on its own.
+
+## Where things are
+
+The generated map below is built from the crate's public API snapshot and the
+first line of each module's `//!` documentation, so it cannot go stale.
+
+| Module | What is public | Summary |
+| --- | --- | --- |
+| `framework` | 3 structs, 2 enums, 3 fns, 1 const | Declarative framework models: which file is what, and which packages make a file that framework's. |
+| `intrinsics` | 1 fn | Method names the languages' own builtin types carry. |
+| `providers` | 5 mods, 10 structs, 1 enum, 1 trait | Built-in [`LanguageSpec`](crate::spec::LanguageSpec) providers. |
+| `registry` | 1 struct, 3 fns | A thread-safe registry that maps file extensions and language names to \[`LanguageSpec`] implementations. |
+| `rule_card` | 1 struct, 10 fns | Rule cards: the one place a finding's identity, title, CWE and advice live. |
+| `rules` | 13 consts | Stable rule identifiers emitted by engine checkers. |
+| `severity` | 2 structs, 6 enums, 10 fns, 1 const | Severity declarations, the tier ladder, and advisory registries. |
+| `spec` | 3 structs, 8 enums, 1 trait, 3 fns, 1 type | The \[`LanguageSpec`] trait is the single contract every language must satisfy. |
+
+## Stability
+
+Semantic versioning with the Cargo `0.x` rule. The public API is snapshotted in
+[`api/frensense-lang.txt`](https://github.com/Friehub/Frensense-v2/blob/main/api/frensense-lang.txt)
+and CI fails when code and snapshot disagree. Enums that grow (`NodeRole`,
+`FileKind`, `SinkRole`) are `#[non_exhaustive]`: match with a wildcard arm. The
+generated reference for every item is at
+[`/rustdoc/frensense_lang/`](/rustdoc/frensense_lang/).
+
+---
+
+---
+url: https://frensense.friehub.cloud/guide/bundler-crate.md
+description: >-
+  Build, load, verify and apply .frc fact bundles from Rust - the knowledge the
+  Frensense engine scans with.
+---
+
+# Use the bundler crate
+
+The engine does not hard-code which calls are dangerous. That knowledge is data
+in a `.frc` bundle: sinks, sources, sanitizers and policy facts, each with the
+evidence that produced it. `frensense-bundler` is the crate that builds those
+bundles from a corpus of vulnerable/safe code pairs, reads them back, and checks
+them. Use it to load a bundle into your own embedding of the engine, to build
+bundles in a pipeline, or to gate a corpus in CI.
+
+```bash
+cargo add frensense-bundler
+```
+
+The same code backs the `frensense bundle` commands. Authoring a corpus is
+covered in [Corpus authoring](/corpus/authoring); this page is about the Rust
+API.
+
+## What a bundle is
+
+A bundle is a small header followed by a payload. The header says what the file
+is and what may read it: the format `version`, the `trust` tier, the
+`requires_engine` range, a `checksum` and a `vocabulary` fingerprint. The payload
+is the facts (`learned_facts`) and the scopes that narrow them (which package
+or receiver a sanitizer applies to, which class it defeats), plus the policy
+pack and per-rule metadata.
+
+The default knowledge ships inside the binary, and you can read it without any
+file:
+
+```rust
+use frensense_bundler::format::{check_engine_compatibility, default_pack, BUNDLE_VERSION};
+
+let pack = default_pack();
+assert_eq!(pack.header.version, BUNDLE_VERSION);
+assert!(!pack.learned_facts.is_empty());
+
+// A bundle declares the engines it works with; a mismatch is an error you can show.
+assert!(check_engine_compatibility(&pack.header).is_ok());
+```
+
+`load_bundle(bytes)` parses any bundle and rejects a wrong magic number, an
+unsupported version and a failed checksum with an explanatory `Err(String)`.
+`read_bundle_parts` returns only the header and the raw payload when you want
+to inspect a file without decoding it.
+
+### Trust tiers decide what a bundle may do
+
+`BundleTrust` has three tiers. A `Certified` bundle may ship everything. A
+`Community` bundle may ship a sanitizer only when it is scoped both to a class
+and to a package or receiver. A `Custom` bundle is additive only: sinks, sources
+and policies, never sanitizers, because a sanitizer is the one fact that
+silences findings.
+
+Always read facts through `LoadedBundle::effective_learned_facts()`. It applies
+the tier filter once, for every consumer. Reading the `learned_facts` field
+directly bypasses that filter and lets an untrusted bundle suppress findings.
+`withheld_sanitizers()` counts what the tier removed, and
+`withheld_sanitizers_notice()` is the text to show the user.
+
+## Give a scan the bundle's knowledge
+
+`tables_from_exts_with_pack` builds the `TaintConfig` and `FactTable` for the
+languages you are about to scan from a set of entries. It is the same assembly
+order the scanner uses, so what you get cannot drift from the binary:
+
+```rust
+use frensense_bundler::format::default_pack;
+use frensense_engine::analysis::taint::engine::BackwardVerdict;
+use frensense_engine::analysis::taint::facts::tables_from_exts_with_pack;
+use frensense_engine::scan::scan;
+
+let entries = default_pack().effective_learned_facts();
+let (config, facts) = tables_from_exts_with_pack(["ts"], &entries);
+
+let files = vec![(
+    "app.ts".to_string(),
+    "import express from 'express'\nconst app = express()\napp.get('/x', (req, res) => {\n  eval(req.query.code)\n})\n".to_string(),
+    "ts".to_string(),
+)];
+let result = scan(&files, &config, &facts);
+assert!(result
+    .located
+    .iter()
+    .any(|l| l.finding.verdict == BackwardVerdict::Vulnerable));
+```
+
+To layer your own bundle on the shipped knowledge, load it, take its
+`effective_learned_facts()`, and merge a table built from them with
+`fact_table_from_entries` into the table above. Facts from a later layer win
+over the earlier ones. Bundle scopes (the package a sanitizer is limited to, the
+class it defeats) are part of the payload and are applied by the binary in
+addition to the entries; if you rely on scoped sanitizers, apply
+`effective_sanitizer_scopes()` as well.
+
+## Build a bundle from a corpus
+
+A corpus is a directory of pairs: `<name>_positive.<ext>` is code with a real
+flaw and `<name>_negative.<ext>` is the safe version of the same code. An
+optional `// [frensense]` header names the bug class or CWE, and an optional
+`bug_classes.json` is the registry those names are checked against: a typo in a
+class fails the build rather than shipping facts nothing can classify.
+
+`build_facts_bundle` replays every pair through the engine. A fact is published
+only if the engine finds the flaw in the positive file with the fact and stops
+finding it in the negative one. It returns the bundle bytes and a summary of the
+published facts for reporting (the bundle itself holds the entries the engine
+reads, which can be more than the summary lists):
+
+```rust
+use frensense_bundler::builder::build_facts_bundle;
+use frensense_bundler::format::{load_bundle, BUNDLE_VERSION};
+
+let dir = tempfile::tempdir().expect("temp dir");
+std::fs::write(
+    dir.path().join("q_positive.js"),
+    "// [frensense]\n// cwe: CWE-89\nfunction h(req, db) {\n  const q = 'SELECT 1 WHERE a=' + req.query.a;\n  return db.runQuery(q);\n}\n",
+)
+.expect("write positive");
+std::fs::write(
+    dir.path().join("q_negative.js"),
+    "function h(req, db) {\n  return db.runQuery('SELECT 1 WHERE a=?', [req.query.a]);\n}\n",
+)
+.expect("write negative");
+
+let (bytes, published) = build_facts_bundle(dir.path()).expect("the corpus builds");
+let loaded = load_bundle(&bytes).expect("the bytes we just wrote load");
+assert_eq!(loaded.header.version, BUNDLE_VERSION);
+assert!(!published.is_empty(), "the pair teaches at least one fact");
+assert!(!loaded.learned_facts.is_empty());
+```
+
+`run_facts_pipeline(corpus_dir, out_path)` does the same and writes the `.frc`
+file. The `_with_trust` variants build a bundle at a chosen `BundleTrust`; the
+default tier is the most restrictive that fits, so a build never claims more
+trust than it was asked for.
+
+Two properties are worth designing around. Publishing is capped (a few facts per
+cell and per class and language), so a very large corpus does not mean a
+proportionally large bundle. And build time grows faster than linearly in the
+number of pairs that vote for the same family, which is why large corpora are
+split into per-language or per-framework bundles.
+
+## Check a corpus and a bundle
+
+Two checks keep a corpus honest, and both are usable from code and from the CLI:
+
+* `lint::cli` and `lint::Report` check the corpus itself: unknown header keys,
+  undeclared classes, pairs where the negative does not differ from the positive.
+  `Report::errors()` and `Report::warnings()` give the counts a CI gate needs, and
+  `coverage_table` renders which classes and languages the corpus covers.
+* `verify::verify(corpus, bundle, &Options)` replays a corpus against a built
+  bundle and returns a `Report`. `Report::ok()` is the gate and `failures()`
+  says which cases regressed. Run it against a held-out corpus the bundle was not
+  built from; a bundle that verifies only against its own source proves it
+  memorized, not that it generalizes.
+
+`mine` is the discovery side: `mine::mine(leads)` takes candidate findings
+(`parse_leads` reads them, `leads_from_bundle` derives them from a bundle) and
+sorts them into accepted, provisional and rejected, and
+`accepted_facts_txt` renders the accepted ones as `facts.txt` lines you review
+and commit. It proposes; a person decides.
+
+## Where things are
+
+The generated map below is built from the crate's public API snapshot and the
+first line of each module's `//!` documentation, so it cannot go stale.
+
+| Module | What is public | Summary |
+| --- | --- | --- |
+| `builder` | 2 fns | Bundle construction: corpus pairs → replay-verified facts → `.frc` bytes. |
+| `extract` | 7 mods, 11 structs, 4 enums, 41 fns | Fact extraction from positive/negative corpus pairs (§9). |
+| `fact_extract` | 7 mods, 11 structs, 4 enums, 41 fns | Backwards-compatible facade for fact extraction. |
+| `format` | 16 structs, 1 enum, 11 fns, 1 type, 3 consts | The `.frc` bundle: format envelope + payload types. |
+| `lint` | 6 structs, 1 enum, 5 fns, 2 consts | Corpus lint: refuses families that would teach the engine the wrong thing. |
+| `mine` | 3 structs, 2 enums, 5 fns | Mined candidates: library calls and fix-commit twins turned into corpus pairs a machine writes, and then into facts only when the replay gate accepts them. |
+| `pipeline` | 2 fns | Corpus directory in, `.frc` file out: build the bundle, write it, and report what it teaches. |
+| `verify` | 4 structs, 1 enum, 2 fns | Post-build verification: `frensense bundle verify <corpus> <out.frc>`. |
+
+## Stability
+
+Semantic versioning with the Cargo `0.x` rule. The bundle format has its own
+version (`BUNDLE_VERSION`), and `MIN_SUPPORTED_VERSION` is the oldest a reader
+still accepts, so a new engine keeps reading older bundles for a stated window.
+The public API is snapshotted in
+[`api/frensense-bundler.txt`](https://github.com/Friehub/Frensense-v2/blob/main/api/frensense-bundler.txt)
+and CI fails when code and snapshot disagree. The generated reference for every
+item is at [`/rustdoc/frensense_bundler/`](/rustdoc/frensense_bundler/).
+
+---
+
+---
+url: https://frensense.friehub.cloud/guide/engine-crate.md
+description: >-
+  Embed the Frensense analysis engine in your own Rust program - scan source,
+  read verdicts, and tell a clean result from an incomplete one.
+---
+
+# Use the engine crate
+
+`frensense-engine` is the analysis core behind the `frensense` binary. It lowers
+source files to a typed IR, builds the value-flow and call graphs, and runs the
+interprocedural taint walk and the structural checks. It is a library: it does
+not walk directories, read bundles or print reports. Those belong to the
+binary. Use the crate when you want findings as Rust values inside your own
+tool: an editor integration, a CI gate with custom policy, a review bot, a test
+harness.
+
+```bash
+cargo add frensense-engine
+```
+
+| Feature | Enables |
+| --- | --- |
+| `default` | `rust`, `typescript`, `full-analysis` |
+| `rust` | `dep:tree-sitter-rust` |
+| `typescript` | `dep:tree-sitter-typescript`, `dep:tree-sitter-javascript` |
+| `python` | `dep:tree-sitter-python` |
+| `html` | nothing else |
+| `serialize` | `dep:serde` |
+| `full-analysis` | nothing else |
+
+The language front ends (which grammar parses a `.ts` file, which node is a
+call) live in [`frensense-lang`](/guide/library); the engine depends on it. The
+knowledge about which calls are sinks, sources and sanitizers is data: you pass
+it in, or load it from a [`.frc` bundle](/guide/bundler-crate).
+
+## Scan some files
+
+A scan takes three things: the files, a `TaintConfig` naming your sources,
+sinks and sanitizers, and a `FactTable` the calls resolve against. Each file is
+a `(path, source, extension)` triple of `String`s; the extension has no dot and
+picks the language (`ts`, `py`, `go`, ...).
+
+```rust
+use frensense_engine::analysis::taint::config::TaintConfig;
+use frensense_engine::analysis::taint::engine::BackwardVerdict;
+use frensense_engine::analysis::taint::facts::FactTable;
+use frensense_engine::scan::scan;
+
+let config = TaintConfig {
+    sources: ["req.body".to_string()].into_iter().collect(),
+    sinks: ["query".to_string()].into_iter().collect(),
+    sanitizers: ["escape".to_string()].into_iter().collect(),
+};
+let facts = FactTable::from_config(&config);
+
+let files = vec![
+    (
+        "lib.ts".to_string(),
+        "declare const db: any\nexport function run(q: string) { db.query('SELECT ' + q) }\n".to_string(),
+        "ts".to_string(),
+    ),
+    (
+        "app.ts".to_string(),
+        "import { run } from './lib'\nexport function h(req: any) { run(req.body.id) }\n".to_string(),
+        "ts".to_string(),
+    ),
+];
+
+let result = scan(&files, &config, &facts);
+
+// The source is in app.ts and the sink in lib.ts; the finding sits at the sink.
+let hit = result
+    .located
+    .iter()
+    .find(|l| l.finding.verdict == BackwardVerdict::Vulnerable)
+    .expect("cross-file flow is found");
+assert_eq!(hit.file, "lib.ts");
+assert_eq!(hit.finding.function, "run");
+assert_eq!(hit.line, 2);
+```
+
+`scan` lowers every file once and analyzes them as one program, which is why a
+flow can cross files. `scan_file` analyzes a single buffer and can only find
+flows whose source and sink are both inside it; that is the right call for an
+editor that has one open document.
+
+## Read the result
+
+`ScanResult` has the findings in two shapes. `findings` is the bare list;
+`located` is the same list with the file, line and column of the sink, and is
+what a reporter uses. Take `located`.
+
+Each `SinkFinding` carries a `verdict`:
+
+| Verdict | Meaning | Treat it as |
+| --- | --- | --- |
+| `Vulnerable` | A configured source reaches this sink argument. | an alert |
+| `Sanitized` | Every backward path is cut by a sanitizer. | safe |
+| `Unknown` | The walk reached a definition it cannot resolve inside the analysed program (an unlinked parameter of an external callee, a global with no local definition). | needs review or a wider config |
+| `Clean` | No definition feeds the argument: a literal or constant. | safe |
+
+Only `Vulnerable` is an alert. Reporting `Unknown` as a finding turns an honest
+"I cannot tell" into noise, and dropping it silently hides the cases the
+analysis could not decide; surface it separately if you surface it at all.
+
+The rest of a finding explains itself: `sink` and `function` name the call and
+the function containing it, `arg_slot` the dangerous argument, `source_desc`
+the source that reached it, `role` the kind of sink, and `path` the steps the
+value took, so a verdict can be audited rather than trusted. When a walk ends
+without a verdict, `cut_reasons` says why it stopped (for example
+`"unresolvable"`), and `cut_sites` names the concrete places: a call with no
+analysed callee (its `detail` is the callee), a parameter no call site feeds, a
+global, a pointer dereference, an indirect call. For an `Unknown` verdict that
+is the actionable answer to "what would make this decidable": teach the engine
+the callee as a source, sink or sanitizer. `suppressions` lists the bundle
+sanitizer facts that silenced an argument.
+
+Structural checks (memory lifecycle, guard bypass, schema policy, weak crypto)
+do not follow taint. Their results are in `checker` and `located_checker`, each
+a `CheckerFinding` with a `rule`, a `message` and a `severity` string.
+
+```rust
+use frensense_engine::analysis::taint::config::TaintConfig;
+use frensense_engine::analysis::taint::engine::BackwardVerdict;
+use frensense_engine::analysis::taint::facts::FactTable;
+use frensense_engine::scan::scan_file;
+
+let config = TaintConfig {
+    sources: ["req.body".to_string()].into_iter().collect(),
+    sinks: ["query".to_string()].into_iter().collect(),
+    sanitizers: Default::default(),
+};
+let facts = FactTable::from_config(&config);
+let source = "declare const db: any\nexport function h(req: any) {\n  db.query(req.body.id)\n}\n";
+
+let result = scan_file("a.ts", source, "ts", &config, &facts);
+for l in &result.located {
+    if l.finding.verdict == BackwardVerdict::Vulnerable {
+        println!("{}:{}:{} {} reaches {}", l.file, l.line, l.column, l.finding.source_desc.as_deref().unwrap_or("a source"), l.finding.sink);
+    }
+}
+assert_eq!(result.located.iter().filter(|l| l.finding.verdict == BackwardVerdict::Vulnerable).count(), 1);
+```
+
+## A quiet result is not a clean result
+
+The analysis is bounded so that it always terminates. A bound that truncates
+analysis is recorded, not hidden, and files the engine could not read are
+counted. Before you tell a user "no findings", look at the telemetry:
+
+```rust
+use frensense_engine::analysis::taint::config::TaintConfig;
+use frensense_engine::analysis::taint::facts::FactTable;
+use frensense_engine::scan::scan_file;
+
+let config = TaintConfig::default();
+let facts = FactTable::from_config(&config);
+
+// A file whose extension no language registers is counted as failed, not skipped silently.
+let result = scan_file("notes.zzz", "anything", "zzz", &config, &facts);
+assert_eq!(result.telemetry.input.failed, 1);
+assert!(!result.telemetry.is_complete());
+
+// A file with a syntax error is analysed from the recovered tree and flagged partial.
+let result = scan_file("a.ts", "export function f( { return 1 ", "ts", &config, &facts);
+assert_eq!(result.telemetry.input.parse_partial, 1);
+assert!(!result.telemetry.is_complete());
+```
+
+`telemetry.is_complete()` is `true` only when no safety valve fired
+(`telemetry.caps`: each `CapHit` names the bound, how often it fired and what
+it does to the result), no file failed to read, parse or lower, no file
+parsed only partially, and no error was recorded. (`input.unsupported` is for a
+frontend that discovers input: the engine's `scan` leaves it at 0.) `analysis_incomplete` on the result lists
+functions whose analysis was cut short. A CI gate should fail, or at least warn,
+on an incomplete scan; a dashboard should show the caps next to the count.
+
+Telemetry also has per-phase timings and the slowest files and functions. Those
+are the only part of a result that varies between runs; findings are
+deterministic (see below).
+
+## Lower once, scan many times
+
+`scan` lowers on every call. When you scan the same program under different
+configurations, lower it once with `prepare` and call `scan_prepared`:
+
+```rust
+use frensense_engine::analysis::taint::config::TaintConfig;
+use frensense_engine::analysis::taint::engine::BackwardVerdict;
+use frensense_engine::analysis::taint::facts::FactTable;
+use frensense_engine::scan::{prepare, scan_prepared};
+
+let files = vec![(
+    "a.ts".to_string(),
+    "declare const db: any\nexport function h(req: any) {\n  db.query(req.body.id)\n}\n".to_string(),
+    "ts".to_string(),
+)];
+let program = prepare(&files).expect("lowering failures are recorded, not returned");
+
+let strict = TaintConfig {
+    sources: ["req.body".to_string()].into_iter().collect(),
+    sinks: ["query".to_string()].into_iter().collect(),
+    sanitizers: Default::default(),
+};
+let lax = TaintConfig::default();
+
+let with_sink = scan_prepared(&program, &strict, &FactTable::from_config(&strict));
+let without = scan_prepared(&program, &lax, &FactTable::from_config(&lax));
+assert!(with_sink.located.iter().any(|l| l.finding.verdict == BackwardVerdict::Vulnerable));
+assert!(without.located.iter().all(|l| l.finding.verdict != BackwardVerdict::Vulnerable));
+```
+
+`ProgramBuilder` is the incremental form of `prepare`: `add_file` lowers one
+file and returns a `FileReport` (functions found, whether the parse was
+partial, an error if lowering failed, the time taken), which is what a progress
+bar or a read-error report needs. `finish` yields the `PreparedProgram`.
+
+```rust
+use frensense_engine::scan::ProgramBuilder;
+
+let source = "export function f(a: number) { return a + 1 }\n";
+let mut builder = ProgramBuilder::new();
+let report = builder.add_file("a.ts", source, "ts", None);
+assert!(report.error.is_none());
+assert_eq!(report.functions, 1);
+let program = builder.finish();
+assert_eq!(program.files(), vec!["a.ts"]);
+```
+
+## Run scans on a big stack
+
+The IR lowering and the walks recurse over syntax trees and call chains. The
+`frensense` binary runs each scan on a thread with a 32 MiB stack. A library
+caller on a default 2 MiB spawned thread, or the main thread (typically 8 MiB), has less
+headroom, so give the scan its own thread:
+
+```rust
+use std::thread;
+
+use frensense_engine::analysis::taint::config::TaintConfig;
+use frensense_engine::analysis::taint::facts::FactTable;
+use frensense_engine::scan::scan_file;
+
+let handle = thread::Builder::new()
+    .name("frensense-scan".into())
+    .stack_size(32 * 1024 * 1024)
+    .spawn(|| {
+        let config = TaintConfig::default();
+        let facts = FactTable::from_config(&config);
+        scan_file("a.ts", "export const x = 1\n", "ts", &config, &facts).telemetry.is_complete()
+    })
+    .expect("spawn scan thread");
+assert!(handle.join().expect("scan thread did not panic"));
+```
+
+Pathologically deep input (hundreds of thousands of nested expressions) can
+still exhaust a stack; bound the size of what you feed the engine, and treat a
+file above your limit as failed rather than as clean.
+
+## Determinism
+
+The same files, config and facts produce the same findings in the same order,
+at any thread count. The crate enforces this by construction: no wall-clock,
+environment or hash-order input reaches a finding, and parallel work is
+merged and sorted before output. If you build on top, keep it that way: sort
+what you collect from your own threads, and keep timings out of anything you
+compare or cache. Telemetry timings are the exception and are not stable.
+
+## Where things are
+
+The generated map below is built from the crate's public API snapshot and the
+first line of each module's `//!` documentation, so it cannot go stale.
+
+| Module | What is public | Summary |
+| --- | --- | --- |
+| `analysis` | 8 mods, 27 structs, 13 enums, 11 fns, 3 consts | Analysis engines: the consumers of the IR and program graph. |
+| `checks` | 2 mods, 3 structs, 2 enums, 2 fns | Non-dataflow checks: policy assertions over the lowered IR that need no taint analysis. |
+| `debug_flags` | 1 struct, 1 fn | Debug-tracing flags, installed once per process by the binary. |
+| `graph` | 1 mod, 3 structs, 1 enum, 1 const | Program-graph construction: def-use made explicit and interprocedural. |
+| `harness` | 2 fns | Shared analysis harness: the ONE implementation of "source text → lowered, SSA'd, interprocedurally-linked program graph" used by the scanner, the e2e drivers, and the bundler's fact extractor. |
+| `ir` | 4 mods, 9 structs, 4 enums, 2 consts | The IR layer: pure data and the compiler frontend. |
+| `scan` | 8 structs, 5 fns | The stable scan API (`8.10`): source text + facts → findings. |
+| `telemetry` | 11 structs, 1 enum, 2 consts | Everything a scan measured and used to throw away. |
+
+Teaching the engine new sinks, sources and sanitizers is done with facts, not
+code. See [Teach Frensense](/guide/teachability) for the model and
+[the bundler crate](/guide/bundler-crate) for compiling and loading them.
+
+## Stability
+
+The crate follows semantic versioning with the Cargo `0.x` rule (a minor bump
+may break). The public API is snapshotted in
+[`api/frensense-engine.txt`](https://github.com/Friehub/Frensense-v2/blob/main/api/frensense-engine.txt)
+and CI fails when the code and the snapshot disagree. Result types that may
+grow carry `#[non_exhaustive]`; match with a wildcard arm, and construct them
+through their builders where one exists. Each release is recorded in the crate's
+changelog, and the generated reference for every item is at
+[`/rustdoc/frensense_engine/`](/rustdoc/frensense_engine/).
+
+---
+
+---
 url: https://frensense.friehub.cloud/bundles.md
 description: >-
   What a Frensense bundle is, how to download and use one, and how to judge
@@ -1435,7 +2149,7 @@ A `.frc` file is a versioned, checksummed archive of two things:
 A bundle is data, not code. It cannot run anything. It can change what the
 engine reports, in both directions (see "Check that a bundle helps").
 
-Current `.frc` envelope version: **13** (`BUNDLE_VERSION`). The reader checks
+Current `.frc` envelope version: **14** (`BUNDLE_VERSION`). The reader checks
 this wire-format version before decoding a bundle payload.
 
 ## Use a bundle
@@ -2535,8 +3249,10 @@ level of call-site context.
 
 Worth knowing when you read a scan that reported nothing:
 
-* **Top-level code** that is not inside a function (a script's own body, for
-  instance) is not analysed.
+* **Module-level code** is now lowered into a module-scope function and
+  analysed; it used to be skipped. Some paths that run only through
+  module-level bindings are still open
+  ([#125](https://github.com/Friehub/Frensense-v2/issues/125)).
 * **Types are not resolved.** The engine matches calls by name and by the
   package a value was imported from. It does not yet know that a variable holds
   a particular class, so it cannot follow an interface to its implementation.
@@ -2562,7 +3278,8 @@ url: https://frensense.friehub.cloud/architecture/program-graph.md
 ---
 # The program graph
 
-The program graph is the union of several analyses over one IR:
+Every file is lowered to a small IR, and all analysis runs on the program graph
+built from that IR. The graph is the union of several analyses over one IR:
 
 * **Def-use chains** resolve where every value is produced and consumed.
 * **Call graph** drives interprocedural reachability and summaries.
@@ -2570,8 +3287,88 @@ The program graph is the union of several analyses over one IR:
   second phase adds call-site-sensitive flow for sharper alias answers.
 * **Heap model + memory SSA** model stores and loads so field-sensitive and
   index-sensitive flows (e.g. `$row[$col]`) participate in analysis.
-* **SVFG** (Sparse Value-Flow Graph) connects value definitions to their
-  uses across procedures, the substrate taint queries walk.
+* **SVFG** (Sparse Value-Flow Graph) connects value definitions to their uses
+  across procedures. This is what the backward taint walk follows.
+
+The graph is sparse on purpose. A taint query starts at one sink argument and
+walks backward, so the engine never has to solve the whole program at once.
+
+## The graph a scan walks
+
+One graph has two edge sets:
+
+* **Local edges** stay inside one function. They follow SSA definitions,
+  memory state, field accesses and C buffer builtins.
+* **Cross edges** join two functions. They are the call argument edge, the
+  return edge, the method receiver edge, the field store-to-load edge across a
+  call boundary, and the captured variable edge of a closure.
+
+The backward walk skips one more kind. When a callee summary is complete, the
+pass-through edge it replaced is removed from the walk. That edge stays in the
+graph, marked, so a reader can see what the summary stood in for.
+
+## The exported graph
+
+The engine can write the graph to a file. Two artifacts share one header
+format:
+
+| artifact | scope | magic | schema |
+|---|---|---|---|
+| `SvfgArtifact` | one function | `FSVFG\0` | `svfg/v1` |
+| `ProgramArtifact` | whole program | `FPGMG\0` | `svfg/v1` |
+
+Both carry `SVFG_SCHEMA_VERSION` and `IR_FINGERPRINT`. A decoder rejects the
+wrong magic, a newer schema, or a graph built from a different IR, by name.
+
+`ProgramArtifact` holds:
+
+* `functions[]`: name, source file, a signature hash, the node range, the taint
+  summary (`param_taints_return`, `partial`), and every call site with its
+  callee list and whether it resolved.
+* `nodes[]`: function index, block, instruction, variable, node kind and source
+  span.
+* `edges[]`: `from`, `to` and a typed class.
+* `suppressed_edges_excluded`: says the walker skips `Suppressed` edges.
+
+Edge classes:
+
+| class | joins |
+|---|---|
+| `DefUse` | SSA definition to use, in one function |
+| `IntraInstr` | operand to definition, in one instruction |
+| `Mem` | memory state before to after |
+| `Heap` | field store to field load, in one function |
+| `BufferBuiltin` | C buffer builtin that mutates its argument |
+| `ParamIn` | call argument to formal parameter |
+| `ParamOut` | formal return to the call destination |
+| `Receiver` | method receiver to receiver parameter |
+| `HeapCross` | field store to field load, across a call boundary |
+| `Closure` | captured free variable to its defining scope |
+| `Suppressed` | pass-through edge a complete summary replaced |
+
+The export is deterministic: functions sorted by name, nodes by
+`(block, instruction, variable)`, edges by `(from, to, class)`. Two runs on the
+same input give the same bytes.
+
+The engine exposes the export as a library call
+(`ProgramSvfg::to_program_artifact`). The CLI does not write an artifact yet.
+
+## What it costs
+
+Measured on a release build, Linux x86-64, one directory per row:
+
+| source | functions | nodes | edges | export | artifact | scan |
+|---|---|---|---|---|---|---|
+| `frensense-engine/src/graph/svfg` | 130 | 7 606 | 9 391 | 9-13 ms | 377 KB | — |
+| `src` | 944 | 43 582 | — | 118 ms | 2.15 MiB | 1.2-1.9 s |
+| `frensense-engine/src` | 2 883 | 132 511 | 167 211 | 134-279 ms | 6.58 MiB | 4.9-5.1 s |
+
+Encoding costs 13-21 ms and decoding 25-29 ms at the largest size. Export is
+linear in nodes plus edges, at about 22 bytes per record in memory.
+
+The whole-program graph is not free. On a 130 000-node program the file is
+6.6 MiB and the export is about 5% of the scan. Budget for it before you write
+one artifact per scan in CI.
 
 ## Branch sharpening
 
@@ -2579,6 +3376,62 @@ Guards are not just cut-edges. Inside `if x < 10 { ... }` the value lattice
 knows `x ∈ [.., 9]`; inside the else-branch it knows the negation. This makes
 range guards (`if i < arr.len()`) *provably* dominate sinks instead of being
 matched textually.
+
+## What the graph does not model yet
+
+These are open issues, not plans. Each one is a construct where tainted data
+reaches a sink and the engine stays silent:
+
+* **Element taint through `map` and `filter`.** The call returns a new array,
+  and the heap model does not copy element contents from the receiver
+  ([#107](https://github.com/Friehub/Frensense-v2/issues/107)).
+* **Inline callback arguments.** The argument slot is kept now, so an arrow or
+  function expression reaches the callback. A callback forwarded through a
+  project's own parameter (`each(xs, cb)`) is still missed
+  ([#94](https://github.com/Friehub/Frensense-v2/issues/94),
+  [#118](https://github.com/Friehub/Frensense-v2/issues/118)).
+* **Callbacks a library invokes.** `Promise.then`, `Promise.all`,
+  `Thread(target=...)` ([#111](https://github.com/Friehub/Frensense-v2/issues/111),
+  [#202](https://github.com/Friehub/Frensense-v2/issues/202)).
+* **Field writes across method calls** ([#199](https://github.com/Friehub/Frensense-v2/issues/199)).
+* **Module-level variables** are not linked across functions
+  ([#198](https://github.com/Friehub/Frensense-v2/issues/198)).
+* **Generators** lose the value at `yield`
+  ([#200](https://github.com/Friehub/Frensense-v2/issues/200)).
+* **Raised exceptions** lose the data they carry
+  ([#201](https://github.com/Friehub/Frensense-v2/issues/201)).
+* **Event channels**: `emit` to a listener, a Go channel send to receive
+  ([#128](https://github.com/Friehub/Frensense-v2/issues/128),
+  [#129](https://github.com/Friehub/Frensense-v2/issues/129)).
+
+The artifact itself has open work too:
+
+* **No graph cache.** Every scan rebuilds the graph
+  ([#262](https://github.com/Friehub/Frensense-v2/issues/262)).
+* **No graph diff.** There is no way to compare two artifacts and classify the
+  finding delta ([#261](https://github.com/Friehub/Frensense-v2/issues/261)).
+* **Mixed wire widths.** The IR serializes `usize` IDs where the `svfg/v1`
+  schema declares `u32`
+  ([#283](https://github.com/Friehub/Frensense-v2/issues/283)).
+* **Umbrella:** [versioned program-graph artifacts](https://github.com/Friehub/Frensense-v2/issues/258)
+  and [known program-graph gaps](https://github.com/Friehub/Frensense-v2/issues/204).
+
+## Reading the graph
+
+```rust
+use frensense_engine::graph::svfg::Svfg;
+
+// Walk one function's nodes and their typed successors.
+for node in svfg.nodes() {
+    for succ in svfg.successors(&node.key) {
+        let class = svfg.edge_class(&node.key, &succ);
+        // ...
+    }
+}
+```
+
+`ProgramSvfg::cross_edges` is the interprocedural edge list, and
+`ProgramSvfg::to_program_artifact` writes both edge sets in one file.
 
 ---
 
@@ -2948,6 +3801,121 @@ Sections below `0.8.0` predate that split and are the combined release
 narrative of the tagged binaries. `frensense-devtools` is an unpublished
 harness and keeps no changelog.
 
+## \[0.10.0]
+
+This release ships `frensense-engine` 0.18.2, `frensense-lang` 0.10.2,
+`frensense-bundler` 0.12.1 and `frensense-packgen` 0.8.4. The detectors below
+are new in those crates; the engine changelog carries the implementation
+detail and the language changelog carries the rule cards.
+
+### Added
+
+#### Money and finance
+
+* **Six monetary-precision checks across TypeScript, Python, Go, Rust and C.**
+  The new `money_precision` checker targets the arithmetic mistakes that
+  AI-written finance code repeats. `money_float_storage`
+  (`check.money-float-storage`, CWE-682) reports money declared or parsed as a
+  binary float; `money_float_equality` (`check.money-float-equality`,
+  CWE-697) reports exact equality between monetary values;
+  `money_currency_mixing` (`check.money-currency-mixing`, CWE-682) reports
+  arithmetic or comparison between different ISO currencies
+  (`usdAmount + eurAmount`); `money_integer_division`
+  (`check.money-integer-division`, CWE-682) reports integer division of a
+  monetary amount while leaving unit-scale divisors (`1`, `10`, `100`,
+  `1000`) alone; `money_rounding_drift` (`check.money-rounding-drift`,
+  CWE-682) reports a rounded monetary division whose parts no longer sum to
+  the total (`round(total / parts, 2)`); and `money_truncation`
+  (`check.money-truncation`, CWE-681) reports floor/trunc/int conversion of a
+  fractional amount. Money-ness and currency propagate through copies,
+  arithmetic and calls, and explicit minor-unit names (`amountCents`,
+  `price_minor`) and integer comparisons stay silent. No rule branches on the
+  language; one lowering plus one checker covers all five (`frensense-engine`
+  0.18.2, `frensense-lang` 0.10.2).
+
+#### Route authentication
+
+* **A TypeScript route handler with no effective login check is reported.**
+  `route_auth_missing` (`check.route-auth-missing`, CWE-306 / CWE-862)
+  reports a handler that performs a sensitive action without an
+  authentication guard. Sensitivity is structural — a mutating HTTP method, a
+  DB/ORM finder, a sink signature, a privileged route name, or request-field
+  access — and a guard counts when it is an entry middleware (`router.use`,
+  the Express middleware argument), a NestJS decorator such as
+  `@UseGuards(AuthGuard)`, a Next.js/Express auth middleware, or an
+  auth-conditioned branch that rejects and exits before the action. Login,
+  signup, password-reset and health routes stay silent because they are
+  intentionally public. The check reads the default pack's
+  `auth_guard_hints` / `credential_context_hints` through the shared
+  `FactTable` matcher (`frensense-engine` 0.18.2, `frensense-lang` 0.10.2,
+  `frensense-packgen` 0.8.4).
+
+#### AI-mistake pack
+
+* **Predictable randomness in authentication code is reported.** `Math.random()`
+  in JS/TS and the Python `random` module are now `weak_random` (CWE-330,
+  `high`) when the enclosing function or parameter names a credential, so a
+  reset token or session id built from a PRNG is flagged and a UI jitter is
+  not (`frensense-packgen` 0.8.4, `frensense-lang` 0.10.2,
+  `frensense-engine` 0.18.1).
+* **IDOR corpus families can now be taught and replay-certified.** The bundle
+  gate rejects passenger voters, non-attributable twin rewrites and guards
+  that are not proved against the authenticated principal, and proposes
+  language-scoped IDOR finder facts for `authz.*` corpus families
+  (`frensense-bundler` 0.12.1). A guarded negative no longer carries a
+  duplicate `Idor` taint finding (`frensense-engine` 0.18.2).
+
+### Changed
+
+* **Bundle format 14.** A learned weak-crypto fact now carries the language it
+  was taught in, so a bundle built by this release needs this release or newer;
+  an older binary refuses it by the envelope version rather than misreading the
+  payload. Existing bundles keep loading, and unscoped facts keep their
+  previous behavior (`frensense-bundler` 0.12.1).
+* **A finding says which call operand it came from, without a magic number.**
+  `--explain-json` wrote `arg_slot: 18446744073709551615` for a method's
+  receiver, a value that is not an argument position and does not exist on a
+  32-bit host (#282). The field is now `null` for a receiver and the argument
+  position otherwise, and `--explain` prints `(receiver)` next to the operand.
+  `frensense-engine` 0.17.0 carries the type change (`ArgSlot`).
+
+#### Repository & Release Tooling
+
+* **The workspace is formatted with the rustfmt CI actually runs.**
+  `cargo fmt --all -- --check` had been failing on the `0.8`-series feature
+  branches: 28 files had drifted from current stable rustfmt (glob-import
+  ordering, single-line `assert!` arguments, blank lines, and mis-indented
+  imports inside `#[cfg(test)]` modules). The sweep is formatting-only; the
+  file-size baseline is re-locked at the smaller counts it produced
+  (`src/reporter.rs` 996 -> 995, which also keeps it under its cap), and no
+  baseline number was raised.
+
+* **Route-auth extraction lowered two oversize files.** Moving route
+  metadata out of `frensense-engine/src/harness.rs` and decorator extraction
+  out of `frensense-lang/src/spec.rs` into their own modules shrinks the
+  file-size baseline entries from 944 to 637 lines and from 1233 to 1217
+  lines, with no new file over the 500-line cap.
+
+* **AI-code and agent-skill failure modes are mapped to default-pack
+  candidates.** `docs/AI_CODE_BUG_CLASS_REPORT.md` collects the measured
+  evidence (real-world vibe-coded app audits, model benchmarks, package
+  hallucination, and agent-skill/harness studies), separates what the current
+  default pack already covers from the gaps, and ranks the next detector
+  classes — route auth coverage, insecure security defaults, mass assignment,
+  client-side DB/RLS, LLM output to sink, and Zip Slip — plus the separate
+  agent-artifact track that needs a Markdown/YAML/shell frontend.
+
+### Fixed
+
+* **Learned weak-crypto rules no longer fire across languages.** A fact
+  learned from a Python corpus family (`fast_hash`, `app.run`) no longer
+  reports on a TypeScript call with the same name; the rule carries the
+  learning language (`frensense-engine` 0.18.0, `frensense-bundler` 0.12.0).
+  Older bundles that carry no language keep their previous unscoped behavior.
+* **A policy rule name can no longer collapse to its last segment.** A pack
+  entry for `Math.random` no longer fires on an unrelated `rng.random()`
+  (`frensense-engine` 0.18.1).
+
 ## \[0.9.5]
 
 ### Added
@@ -2965,6 +3933,23 @@ harness and keeps no changelog.
   uses for its busiest unmatched callees, and `--explain` prints every
   entry of both; the callee data is `ScanResult::knowledge_gaps`
   (`frensense-engine` 0.16.0).
+* **Object-level authorization checks (`check.authz-object-access`,
+  `check.authz-object-access-contradicted`).** Flags request-keyed object
+  finder loads lacking an ownership check or owner-scoped query (CWE-639 /
+  CWE-862), and ownership checks that compare the record's owner against
+  another caller-controlled request field (CWE-863), across Python, Rust, Go,
+  and JS/TS (`frensense-engine` 0.12.0 / 0.14.0, `frensense-lang` 0.10.1).
+* **Cross-runtime HTTP route boundary check
+  (`check.http-boundary-unmatched-route`, `Hygiene` tier).** Merges served
+  routes, router mount prefixes, and client HTTP requests across every
+  language in a project scan and reports client requests (literal paths,
+  constructed/interpolated URLs, and `{ url }` options objects) that match no
+  served handler (CWE-436; `frensense-engine` 0.12.0 / 0.13.0, `frensense-lang`
+  0.10.1).
+* **Route-declared path parameters are taint sources.** Path parameters on
+  Express, NestJS, Next.js, Flask/FastAPI, and Go (`gin`/`echo`/`chi`/`fiber`)
+  route handlers now seed taint for their handler bodies (`frensense-engine`
+  0.12.0).
 
 ### Fixed
 
@@ -2990,6 +3975,15 @@ Three false negatives reported with exact reproducers are closed
   goes through the one label the other surfaces already use: `(receiver)` or
   `(arg 3)`. The JSON `arg_slot` is unchanged, and `arg` beside it is the
   label.
+
+* **Short-circuit control flow, slot scoping, and C/Go false-positive fixes.**
+  Short-circuit `&&` / `||` operands with side effects lower as conditional
+  branches (removing false leak and double-free reports such as in zlib),
+  `argv` is no longer a C taint source, `http.Redirect` / `ExecuteTemplate` /
+  `setPrototypeOf` narrow to their attacker-controlled slots, framework
+  plumbing reads (`req.app`, `req.next`) stop carrying request taint, and
+  mutually recursive call-graph cycles retain conservative pass-through edges
+  (`frensense-engine` 0.14.0–0.16.0).
 
 On the CVE corpus the release reports 157 findings over 152 cases (was 160):
 two `check.authz-object-access` findings on non-query comprehension lines
@@ -4647,7 +5641,21 @@ description: A plain-language summary of what each Frensense version added.
 
 A quick look at what changed in each release, written for everyone (no compiler knowledge required).
 
-***
+## 0.10.0 - Money, Logins, and the Mistakes AI Writes
+
+**Frensense now catches six ways money arithmetic goes wrong, and a TypeScript route that changes data without checking who is asking.**
+
+Finance code is where a one-cent error becomes a reconciliation bug and a missing login check becomes someone else's account. Both are patterns AI-written code hits often, and both are now reported from the code itself, not from a rule you have to write.
+
+* **Six money checks, in plain terms.** Money stored in a binary float; two amounts compared for exact equality; dollars added to euros; a total split with integer division; a division rounded so the parts no longer add up; and a fractional amount truncated to a whole number. Each finding names the rule, the language's own CWE, and the fix (integer cents, a decimal type, an explicit exchange rate, or a remainder-distribution policy).
+* **One checker for five languages.** TypeScript, Python, Go, Rust and C go through the same detections, so a cent bug is reported the same way in a Node service and a Go ledger. Values are followed through copies, arithmetic and calls, and names that already say "cents" or "minor units" are left alone.
+* **A route with no login check is reported.** A TypeScript handler that writes data, reads a record, reaches a dangerous sink or touches request fields now reports `check.route-auth-missing` (CWE-306 / CWE-862) unless something proves authentication first. That can be Express middleware, `router.use`, a NestJS `@UseGuards(AuthGuard)` decorator, Next.js auth middleware, or a branch that rejects the request and exits. Login, signup, password-reset and health routes stay quiet because they are supposed to be public.
+* **Predictable randomness in auth code is reported.** `Math.random()` in JavaScript/TypeScript and Python's `random` module are flagged as `weak_random` when the surrounding function or parameter names a credential, so a reset token built from a PRNG is reported while a UI animation is not.
+* **A bundle can now prove an IDOR guard.** When you teach Frensense about an object-level authorization bug, the bundle gate checks that the "fixed" twin really adds an ownership guard, that the guard is checked against the logged-in user, and that the family is not riding on a finding the engine already knew. A guard that only looks convincing is rejected.
+* **A learned rule stays in its language.** Weak-hash and other weak-crypto facts learned from a Python corpus no longer fire on a TypeScript call that happens to share a name. A rule now remembers the language it was taught in; older bundles keep their previous behavior. A bundle built by this release uses format 14, and an older binary refuses it cleanly instead of misreading it.
+* **The report no longer prints a magic slot number.** `--explain-json` writes `arg_slot: null` for a method's receiver and the argument position otherwise, and `--explain` says `(receiver)` in words.
+
+This release ships `frensense-engine` 0.18.2, `frensense-lang` 0.10.2 and `frensense-bundler` 0.12.1 alongside the binary. The engine and language changelogs list the implementation and rule-card detail.
 
 ## 0.9.5 - A Scan That Says What It Could Not Decide
 
@@ -4658,11 +5666,9 @@ A scan used to end with a count of the places it reached no verdict on, and with
 * **A scan says what it could not decide.** `Undecided Sinks` names the sink sites whose walk reached no verdict, so a result no longer hides them behind a number in a caveat. `Knowledge Gaps` names the calls the engine has no fact for, and links to the bundle page, since a rule bundle is what teaches a missing fact. Both lists print at most 8 entries, and `--explain` prints all of them.
 * **A tuple assignment binds each name to its own element.** `a, b = q, "x"` gave both names the last element, so a query built from `a` was not reported. A returned tuple now carries the taint of every element to the caller that unpacks it.
 * **A comprehension evaluates its element.** `["SELECT " + q for _ in range(2)]` lowered no element expression at all, so the value taken from the list was clean. The Python form is fixed; the JavaScript `.map` form is still open.
-* **A finding no longer prints a huge slot number.** A method's receiver is stored as a special value internally, and the report printed it in full. It now reads `(receiver)`, or `(arg 3)` for an ordinary argument. The JSON `arg_slot` field is unchanged.
+* **A finding no longer prints a huge slot number.** A method's receiver is stored as a special value internally, and the report printed it in full. It now reads `(receiver)`, or `(arg 3)` for an ordinary argument. The JSON `arg_slot` field is `null` for a receiver and the argument position otherwise.
 
 On the CVE corpus the release reports 157 findings over 152 cases (was 160): two authorization-object findings on list comprehensions were false positives, and one path-traversal finding reached a method receiver.
-
-***
 
 ## 0.9.4 - Sinks That Know Where They Came From
 
@@ -4675,8 +5681,6 @@ Frensense learns sinks per package: `mongoose.findOneAndUpdate` is a NoSQL sink 
 * **Faster with a big bundle.** Learned facts are indexed instead of rescanned per insert, and bundle sanitizer/policy joins are built once per evaluation: the OWASP run with 5,000 learned facts fell from 389s to 207.5s with identical results.
 * **Policy and hygiene output are separate modes.** `--policy` reports only repository/corpus policy findings, with recorded provenance and a heuristic confidence score; `--hygiene` reports only health findings, including low-severity ones that the default warning floor used to hide.
 * **Bundle format 12.** An older bundle still loads unchanged; a bundle built by this release needs this release or newer.
-
-***
 
 ## 0.9.3 - Scans You Can Audit
 
@@ -4692,8 +5696,6 @@ A static analysis can only be judged by what it looked at. This release makes th
 
 Reports change shape at `analysis.schema_version` 3: `timings` is now `phases`, `truncations` is `caps`, `coverage.files_scanned` is `coverage.files_analyzed`, and the sampled arrays say `*_sample` in their names.
 
-***
-
 ## 0.9.2 - Frensense Stops Calling Your Code Clean
 
 **A scan now reports what it found and what it covered, and never calls your code clean.**
@@ -4706,8 +5708,6 @@ A static analysis can show which dangerous calls it inspected and what reached t
 * **Better logs when you want them.** `FRENSENSE_LOG` now actually selects how much analysis logging you get (`FRENSENSE_LOG=debug`, or `--trace` for the short form) and writes it to stderr, so it never mixes into JSON output. Previously the variable switched logging on but its value was ignored, and the lines landed on stdout.
 
 Nothing to migrate beyond the JSON keys: the top-level `clean` and `analysis.clean` fields are removed, and `analysis.verdicts.clean` is now `analysis.verdicts.no_source`. The report schema version is now 2. Read `analysis.coverage` for the denominator behind a no-findings result.
-
-***
 
 ## 0.9.1 - Learned Sanitizers Know What They Sanitize
 
@@ -4723,8 +5723,6 @@ The built-in vocabulary is unchanged. The sanitizers Frensense already ships car
 * **New ways to see and steer what is hidden.** `--show-suppressed` names the bundle sanitizer that silenced an argument and the classes it was proven for; `--disable-rule` and `--only` (also `[rules]` in `.frensense.toml`) choose which rules a run reports; `--config` points the run at a specific config file.
 * **Nothing to migrate.** Existing bundles keep loading, and their sanitizers keep the old, unscoped reading until the bundle is rebuilt; a rebuilt v8 bundle is the one that carries the class scope.
 
-***
-
 ## 0.9.0 - Explainable Scans and Sharper Sinks
 
 **A scan now shows its work at every stage, and more dangerous operations are recognized.**
@@ -4738,8 +5736,6 @@ Frensense has always been able to say "clean" or "vulnerable"; 0.9.0 makes it ea
 * **Severity is one vocabulary everywhere.** The CLI `--severity` flag and the MCP `severity_threshold` now accept the same six labels — `critical`, `high`, `medium`, `warning`, `low`, `info` — and reject anything else before scanning. A severity authored in a corpus family or bundle now reaches the report instead of being overridden by the rule registry's default.
 * **The default pack knows more frameworks.** The shipped vocabulary now includes package-scoped facts for Next.js (`next/server`, `next/navigation`, `next/headers`, `next/cache`), Vue 3 and Pinia, NestJS (TypeORM and Mongoose), and Nuxt 3 / Nitro / ofetch.
 * **Truncation is no longer silent.** Safety caps that stop a use-after-free walk, a callee scan, or an SSA budget now record themselves in `truncations`, so an incomplete analysis cannot look clean. `FRENSdbg_CAPS` prints each cap firing during a debug run.
-
-***
 
 ## 0.8.2 - Honest Coverage
 
@@ -4757,8 +5753,6 @@ Starting with 0.8.2, a scan has to show its work:
 
 This is a reporting change only: the analysis engine is untouched, and every count comes from verdicts the scan already produced.
 
-***
-
 ## 0.8.1 - Scan Progress
 
 **You can now watch Frensense work.**
@@ -4774,8 +5768,6 @@ Starting with 0.8.1:
 
 The scan summary at the end also now shows **Peak Memory (RSS)** and a **Files Scanned** count.
 
-***
-
 ## 0.8.0 - Package-Aware Scanning and AI Agents
 
 **Fewer false positives. Built-in AI agent support.**
@@ -4787,8 +5779,6 @@ Frensense 0.8.0 was a major release focused on accuracy and integration:
 * **Diff-only mode**: scan only the files changed in a pull request, not the whole codebase.
 * **Baseline suppression**: accept known findings and only alert on new ones.
 * **Hidden source directory scanning**: `.vitepress` and similar dot-prefixed source trees are now scanned alongside regular source files.
-
-***
 
 ## 0.7.0 - Compiler-Mode Engine
 

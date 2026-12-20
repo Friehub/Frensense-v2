@@ -88,7 +88,7 @@
 <a href=#88 id=88 data-nosnippet>88</a>                <span class="kw">continue</span>;
 <a href=#89 id=89 data-nosnippet>89</a>            };
 <a href=#90 id=90 data-nosnippet>90</a>            <span class="kw">for </span>(idx, instr) <span class="kw">in </span>block.instructions.iter().enumerate() {
-<a href=#91 id=91 data-nosnippet>91</a>                <span class="kw">for </span>var <span class="kw">in </span><span class="self">Self</span>::instruction_uses(instr)
+<a href=#91 id=91 data-nosnippet>91</a>                <span class="kw">for </span>var <span class="kw">in </span><span class="kw">super</span>::uses::instruction_uses(instr)
 <a href=#92 id=92 data-nosnippet>92</a>                    .into_iter()
 <a href=#93 id=93 data-nosnippet>93</a>                    .chain(instr.defs())
 <a href=#94 id=94 data-nosnippet>94</a>                {

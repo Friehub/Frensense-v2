@@ -89,18 +89,21 @@
 <a href=#89 id=89 data-nosnippet>89</a>        Candidate::Policy { rule, call, .. } =&gt; <span class="macro">format!</span>(<span class="string">"policy:{rule}:{call}"</span>),
 <a href=#90 id=90 data-nosnippet>90</a>        Candidate::MemoryContract { name, .. } =&gt; <span class="macro">format!</span>(<span class="string">"mem:{name}"</span>),
 <a href=#91 id=91 data-nosnippet>91</a>        Candidate::WeakCrypto { fact } =&gt; <span class="macro">format!</span>(
-<a href=#92 id=92 data-nosnippet>92</a>            <span class="string">"weak_crypto:{}:{}:{:?}"</span>,
-<a href=#93 id=93 data-nosnippet>93</a>            fact.rule_id, fact.call, fact.selector_slot
+<a href=#92 id=92 data-nosnippet>92</a>            <span class="string">"weak_crypto:{}:{}:{:?}:{:?}"</span>,
+<a href=#93 id=93 data-nosnippet>93</a>            fact.rule_id, fact.call, fact.selector_slot, fact.language
 <a href=#94 id=94 data-nosnippet>94</a>        ),
 <a href=#95 id=95 data-nosnippet>95</a>        Candidate::GuardBypass { fact } =&gt; <span class="macro">format!</span>(
 <a href=#96 id=96 data-nosnippet>96</a>            <span class="string">"gb:{:?}:{:?}:{:?}"</span>,
 <a href=#97 id=97 data-nosnippet>97</a>            fact.containment_callees, fact.credential_sinks, fact.credential_params
 <a href=#98 id=98 data-nosnippet>98</a>        ),
-<a href=#99 id=99 data-nosnippet>99</a>        Candidate::SchemaPolicy { fact } =&gt; <span class="macro">format!</span>(
-<a href=#100 id=100 data-nosnippet>100</a>            <span class="string">"sp:{:?}:{:?}:{:?}"</span>,
-<a href=#101 id=101 data-nosnippet>101</a>            fact.builders, fact.enforcers, fact.bound_keywords
-<a href=#102 id=102 data-nosnippet>102</a>        ),
-<a href=#103 id=103 data-nosnippet>103</a>        Candidate::IntegerOverflowRule { rule, .. } =&gt; <span class="macro">format!</span>(<span class="string">"io_rule:{rule}"</span>),
-<a href=#104 id=104 data-nosnippet>104</a>    }
-<a href=#105 id=105 data-nosnippet>105</a>}
+<a href=#99 id=99 data-nosnippet>99</a>        Candidate::IdorFinderSink { call, keys } =&gt; {
+<a href=#100 id=100 data-nosnippet>100</a>            <span class="macro">format!</span>(<span class="string">"idor_sink:{call}:{}"</span>, keys.join(<span class="string">","</span>))
+<a href=#101 id=101 data-nosnippet>101</a>        }
+<a href=#102 id=102 data-nosnippet>102</a>        Candidate::SchemaPolicy { fact } =&gt; <span class="macro">format!</span>(
+<a href=#103 id=103 data-nosnippet>103</a>            <span class="string">"sp:{:?}:{:?}:{:?}"</span>,
+<a href=#104 id=104 data-nosnippet>104</a>            fact.builders, fact.enforcers, fact.bound_keywords
+<a href=#105 id=105 data-nosnippet>105</a>        ),
+<a href=#106 id=106 data-nosnippet>106</a>        Candidate::IntegerOverflowRule { rule, .. } =&gt; <span class="macro">format!</span>(<span class="string">"io_rule:{rule}"</span>),
+<a href=#107 id=107 data-nosnippet>107</a>    }
+<a href=#108 id=108 data-nosnippet>108</a>}
 </code></pre></div></section></main></body></html>

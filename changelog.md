@@ -25,6 +25,121 @@ Sections below `0.8.0` predate that split and are the combined release
 narrative of the tagged binaries. `frensense-devtools` is an unpublished
 harness and keeps no changelog.
 
+## \[0.10.0]
+
+This release ships `frensense-engine` 0.18.2, `frensense-lang` 0.10.2,
+`frensense-bundler` 0.12.1 and `frensense-packgen` 0.8.4. The detectors below
+are new in those crates; the engine changelog carries the implementation
+detail and the language changelog carries the rule cards.
+
+### Added
+
+#### Money and finance
+
+* **Six monetary-precision checks across TypeScript, Python, Go, Rust and C.**
+  The new `money_precision` checker targets the arithmetic mistakes that
+  AI-written finance code repeats. `money_float_storage`
+  (`check.money-float-storage`, CWE-682) reports money declared or parsed as a
+  binary float; `money_float_equality` (`check.money-float-equality`,
+  CWE-697) reports exact equality between monetary values;
+  `money_currency_mixing` (`check.money-currency-mixing`, CWE-682) reports
+  arithmetic or comparison between different ISO currencies
+  (`usdAmount + eurAmount`); `money_integer_division`
+  (`check.money-integer-division`, CWE-682) reports integer division of a
+  monetary amount while leaving unit-scale divisors (`1`, `10`, `100`,
+  `1000`) alone; `money_rounding_drift` (`check.money-rounding-drift`,
+  CWE-682) reports a rounded monetary division whose parts no longer sum to
+  the total (`round(total / parts, 2)`); and `money_truncation`
+  (`check.money-truncation`, CWE-681) reports floor/trunc/int conversion of a
+  fractional amount. Money-ness and currency propagate through copies,
+  arithmetic and calls, and explicit minor-unit names (`amountCents`,
+  `price_minor`) and integer comparisons stay silent. No rule branches on the
+  language; one lowering plus one checker covers all five (`frensense-engine`
+  0.18.2, `frensense-lang` 0.10.2).
+
+#### Route authentication
+
+* **A TypeScript route handler with no effective login check is reported.**
+  `route_auth_missing` (`check.route-auth-missing`, CWE-306 / CWE-862)
+  reports a handler that performs a sensitive action without an
+  authentication guard. Sensitivity is structural — a mutating HTTP method, a
+  DB/ORM finder, a sink signature, a privileged route name, or request-field
+  access — and a guard counts when it is an entry middleware (`router.use`,
+  the Express middleware argument), a NestJS decorator such as
+  `@UseGuards(AuthGuard)`, a Next.js/Express auth middleware, or an
+  auth-conditioned branch that rejects and exits before the action. Login,
+  signup, password-reset and health routes stay silent because they are
+  intentionally public. The check reads the default pack's
+  `auth_guard_hints` / `credential_context_hints` through the shared
+  `FactTable` matcher (`frensense-engine` 0.18.2, `frensense-lang` 0.10.2,
+  `frensense-packgen` 0.8.4).
+
+#### AI-mistake pack
+
+* **Predictable randomness in authentication code is reported.** `Math.random()`
+  in JS/TS and the Python `random` module are now `weak_random` (CWE-330,
+  `high`) when the enclosing function or parameter names a credential, so a
+  reset token or session id built from a PRNG is flagged and a UI jitter is
+  not (`frensense-packgen` 0.8.4, `frensense-lang` 0.10.2,
+  `frensense-engine` 0.18.1).
+* **IDOR corpus families can now be taught and replay-certified.** The bundle
+  gate rejects passenger voters, non-attributable twin rewrites and guards
+  that are not proved against the authenticated principal, and proposes
+  language-scoped IDOR finder facts for `authz.*` corpus families
+  (`frensense-bundler` 0.12.1). A guarded negative no longer carries a
+  duplicate `Idor` taint finding (`frensense-engine` 0.18.2).
+
+### Changed
+
+* **Bundle format 14.** A learned weak-crypto fact now carries the language it
+  was taught in, so a bundle built by this release needs this release or newer;
+  an older binary refuses it by the envelope version rather than misreading the
+  payload. Existing bundles keep loading, and unscoped facts keep their
+  previous behavior (`frensense-bundler` 0.12.1).
+* **A finding says which call operand it came from, without a magic number.**
+  `--explain-json` wrote `arg_slot: 18446744073709551615` for a method's
+  receiver, a value that is not an argument position and does not exist on a
+  32-bit host (#282). The field is now `null` for a receiver and the argument
+  position otherwise, and `--explain` prints `(receiver)` next to the operand.
+  `frensense-engine` 0.17.0 carries the type change (`ArgSlot`).
+
+#### Repository & Release Tooling
+
+* **The workspace is formatted with the rustfmt CI actually runs.**
+  `cargo fmt --all -- --check` had been failing on the `0.8`-series feature
+  branches: 28 files had drifted from current stable rustfmt (glob-import
+  ordering, single-line `assert!` arguments, blank lines, and mis-indented
+  imports inside `#[cfg(test)]` modules). The sweep is formatting-only; the
+  file-size baseline is re-locked at the smaller counts it produced
+  (`src/reporter.rs` 996 -> 995, which also keeps it under its cap), and no
+  baseline number was raised.
+
+* **Route-auth extraction lowered two oversize files.** Moving route
+  metadata out of `frensense-engine/src/harness.rs` and decorator extraction
+  out of `frensense-lang/src/spec.rs` into their own modules shrinks the
+  file-size baseline entries from 944 to 637 lines and from 1233 to 1217
+  lines, with no new file over the 500-line cap.
+
+* **AI-code and agent-skill failure modes are mapped to default-pack
+  candidates.** `docs/AI_CODE_BUG_CLASS_REPORT.md` collects the measured
+  evidence (real-world vibe-coded app audits, model benchmarks, package
+  hallucination, and agent-skill/harness studies), separates what the current
+  default pack already covers from the gaps, and ranks the next detector
+  classes — route auth coverage, insecure security defaults, mass assignment,
+  client-side DB/RLS, LLM output to sink, and Zip Slip — plus the separate
+  agent-artifact track that needs a Markdown/YAML/shell frontend.
+
+### Fixed
+
+* **Learned weak-crypto rules no longer fire across languages.** A fact
+  learned from a Python corpus family (`fast_hash`, `app.run`) no longer
+  reports on a TypeScript call with the same name; the rule carries the
+  learning language (`frensense-engine` 0.18.0, `frensense-bundler` 0.12.0).
+  Older bundles that carry no language keep their previous unscoped behavior.
+* **A policy rule name can no longer collapse to its last segment.** A pack
+  entry for `Math.random` no longer fires on an unrelated `rng.random()`
+  (`frensense-engine` 0.18.1).
+
 ## \[0.9.5]
 
 ### Added
@@ -42,6 +157,23 @@ harness and keeps no changelog.
   uses for its busiest unmatched callees, and `--explain` prints every
   entry of both; the callee data is `ScanResult::knowledge_gaps`
   (`frensense-engine` 0.16.0).
+* **Object-level authorization checks (`check.authz-object-access`,
+  `check.authz-object-access-contradicted`).** Flags request-keyed object
+  finder loads lacking an ownership check or owner-scoped query (CWE-639 /
+  CWE-862), and ownership checks that compare the record's owner against
+  another caller-controlled request field (CWE-863), across Python, Rust, Go,
+  and JS/TS (`frensense-engine` 0.12.0 / 0.14.0, `frensense-lang` 0.10.1).
+* **Cross-runtime HTTP route boundary check
+  (`check.http-boundary-unmatched-route`, `Hygiene` tier).** Merges served
+  routes, router mount prefixes, and client HTTP requests across every
+  language in a project scan and reports client requests (literal paths,
+  constructed/interpolated URLs, and `{ url }` options objects) that match no
+  served handler (CWE-436; `frensense-engine` 0.12.0 / 0.13.0, `frensense-lang`
+  0.10.1).
+* **Route-declared path parameters are taint sources.** Path parameters on
+  Express, NestJS, Next.js, Flask/FastAPI, and Go (`gin`/`echo`/`chi`/`fiber`)
+  route handlers now seed taint for their handler bodies (`frensense-engine`
+  0.12.0).
 
 ### Fixed
 
@@ -67,6 +199,15 @@ Three false negatives reported with exact reproducers are closed
   goes through the one label the other surfaces already use: `(receiver)` or
   `(arg 3)`. The JSON `arg_slot` is unchanged, and `arg` beside it is the
   label.
+
+* **Short-circuit control flow, slot scoping, and C/Go false-positive fixes.**
+  Short-circuit `&&` / `||` operands with side effects lower as conditional
+  branches (removing false leak and double-free reports such as in zlib),
+  `argv` is no longer a C taint source, `http.Redirect` / `ExecuteTemplate` /
+  `setPrototypeOf` narrow to their attacker-controlled slots, framework
+  plumbing reads (`req.app`, `req.next`) stop carrying request taint, and
+  mutually recursive call-graph cycles retain conservative pass-through edges
+  (`frensense-engine` 0.14.0–0.16.0).
 
 On the CVE corpus the release reports 157 findings over 152 cases (was 160):
 two `check.authz-object-access` findings on non-query comprehension lines

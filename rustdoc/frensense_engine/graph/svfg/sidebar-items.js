@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"constant":["RECEIVER_ARG_INDEX"],"enum":["NodeKind"],"struct":["NodeKey","Svfg","SvfgNode"]};
+window.SIDEBAR_ITEMS = {"enum":["ArgSlot","EdgeClass","KeyRole","NodeKind"],"mod":["artifact"],"struct":["NodeKey","Svfg","SvfgNode"]};

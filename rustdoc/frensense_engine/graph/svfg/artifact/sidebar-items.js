@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["IR_FINGERPRINT","MIN_SUPPORTED_SVFG_VERSION","SVFG_MAGIC","SVFG_SCHEMA_VERSION"],"enum":["SvfgArtifactError","SvfgArtifactNodeKind"],"fn":["ir_fingerprint"],"struct":["SvfgArtifact","SvfgArtifactEdge","SvfgArtifactKey","SvfgArtifactNode"]};
