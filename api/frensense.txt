@@ -346,7 +346,7 @@ impl core::default::Default for frensense::engine::project::Engine
 pub fn frensense::engine::project::Engine::default() -> Self
 pub mod frensense::explain
 #[non_exhaustive] pub struct frensense::explain::ExplainRecord
-pub frensense::explain::ExplainRecord::arg_slot: usize
+pub frensense::explain::ExplainRecord::arg_slot: frensense_engine::graph::svfg::arg_slot::ArgSlot
 pub frensense::explain::ExplainRecord::cut_reasons: alloc::vec::Vec<&'static str>
 pub frensense::explain::ExplainRecord::cut_sites: alloc::vec::Vec<frensense_engine::scan::LocatedCutSite>
 pub frensense::explain::ExplainRecord::file: alloc::string::String

@@ -3,22 +3,36 @@
 <script setup lang="ts">
 import { useData } from 'vitepress'
 import { computed, onMounted, ref } from 'vue'
+// Real brand marks, inlined so they take the card's text colour.
+import linuxIcon from './icons/linux.svg?raw'
+import appleIcon from './icons/apple.svg?raw'
+import npmIcon from './icons/npm.svg?raw'
+import rustIcon from './icons/rust.svg?raw'
+
+interface Day {
+  day: string
+  npm: number
+  crates: number
+}
 
 interface Stats {
   npmWeekly?: number
   cratesWeekly?: number
+  series?: Day[]
 }
 
 const { theme } = useData()
 
 // Build-time counts (config.mts getDownloadStats) render immediately on
-// SSR; onMounted re-fetches so the numbers stay fresh between deploys.
+// SSR; onMounted re-fetches so the weekly numbers stay fresh between deploys.
 const buildStats = ref<Stats>({ ...((theme.value as { downloadStats?: Stats }).downloadStats ?? {}) })
 const liveNpm = ref<number | null>(null)
 const liveCrates = ref<number | null>(null)
 
 const npmWeekly = computed(() => liveNpm.value ?? buildStats.value.npmWeekly ?? null)
 const cratesWeekly = computed(() => liveCrates.value ?? buildStats.value.cratesWeekly ?? null)
+
+const series = computed<Day[]>(() => buildStats.value.series ?? [])
 
 function fmt(n: number): string {
   return n.toLocaleString('en-US')
@@ -88,39 +102,50 @@ async function copy(id: string, text: string) {
 
 // One release asset per platform, named after its Rust target. A single
 // "releases" card hid the fact that the download differs by device, so each
-// platform gets its own card and its own file.
+// platform gets its own card, its own file and its own device icon.
 interface Platform {
   id: string
   name: string
   detail: string
   asset: string
+  icon: string
 }
 
 const RELEASES = 'https://github.com/Friehub/frensense-v2/releases'
+
+// Windows is not in the icon set we use (the mark is trademarked), so the four
+// panes are drawn here: the same shape as the Windows logo.
+const WINDOWS_ICON =
+  '<svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path fill="currentColor" d="M3.2 5.62 10.4 4.6v7.06H3.2zM11.6 4.44 20.8 3.1v8.56h-9.2zM3.2 12.72h7.2v7.06L3.2 18.75zM11.6 12.72h9.2V21l-9.2-1.34z"/></svg>'
+
 const platforms: Platform[] = [
   {
     id: 'linux-x64',
     name: 'Linux',
     detail: 'x64 · glibc 2.39+',
-    asset: 'frensense-x86_64-unknown-linux-gnu'
+    asset: 'frensense-x86_64-unknown-linux-gnu',
+    icon: linuxIcon
   },
   {
     id: 'macos-arm64',
     name: 'macOS',
     detail: 'Apple Silicon · arm64',
-    asset: 'frensense-aarch64-apple-darwin'
+    asset: 'frensense-aarch64-apple-darwin',
+    icon: appleIcon
   },
   {
     id: 'macos-x64',
     name: 'macOS',
     detail: 'Intel · x64',
-    asset: 'frensense-x86_64-apple-darwin'
+    asset: 'frensense-x86_64-apple-darwin',
+    icon: appleIcon
   },
   {
     id: 'windows-x64',
     name: 'Windows',
     detail: 'x64 · .exe',
-    asset: 'frensense-x86_64-pc-windows-msvc.exe'
+    asset: 'frensense-x86_64-pc-windows-msvc.exe',
+    icon: WINDOWS_ICON
   }
 ]
 
@@ -130,24 +155,42 @@ function assetUrl(asset: string): string {
 
 const CARGO_CMD = 'cargo install frensense'
 const NPM_CMD = 'npm i -g @friehub/frensense'
+
+// One small line chart for both registries. The svg is drawn from the daily
+// counts the build fetched, so the page ships the picture instead of drawing
+// it after load.
+const CHART_W = 600
+const CHART_H = 130
+const CHART_PAD = 6
+
+const peak = computed(() =>
+  Math.max(1, ...series.value.map((d) => Math.max(d.npm, d.crates)))
+)
+
+function linePoints(key: 'npm' | 'crates'): string {
+  const rows = series.value
+  if (rows.length < 2) return ''
+  const step = (CHART_W - CHART_PAD * 2) / (rows.length - 1)
+  return rows
+    .map((d, i) => {
+      const x = CHART_PAD + i * step
+      const y = CHART_H - CHART_PAD - (d[key] / peak.value) * (CHART_H - CHART_PAD * 2)
+      return `${x.toFixed(1)},${y.toFixed(1)}`
+    })
+    .join(' ')
+}
 </script>
 
 <template>
   <div class="download-strip">
-    <div class="download-strip__head">
-      <h2>Download Frensense</h2>
-      <p>
-        One binary for the CLI, MCP server, and LSP. Pick your registry, or
-        grab a prebuilt release.
-      </p>
-    </div>
+    <h2 class="download-strip__title">Download Frensense</h2>
 
     <div class="download-strip__grid">
-      <div class="dl-card">
+      <div class="dl-card dl-card--registry">
         <div class="dl-card__top">
-          <span class="dl-card__registry">crates.io</span>
-          <span v-if="cratesWeekly !== null" class="dl-card__stat">
-            {{ fmt(cratesWeekly) }}<em>downloads / week</em>
+          <span class="dl-card__os">
+            <span class="dl-card__icon" v-html="rustIcon" />
+            <span class="dl-card__name">crates.io</span>
           </span>
         </div>
         <div class="dl-card__cmdrow">
@@ -171,11 +214,11 @@ const NPM_CMD = 'npm i -g @friehub/frensense'
         >
       </div>
 
-      <div class="dl-card">
+      <div class="dl-card dl-card--registry">
         <div class="dl-card__top">
-          <span class="dl-card__registry">npm</span>
-          <span v-if="npmWeekly !== null" class="dl-card__stat">
-            {{ fmt(npmWeekly) }}<em>downloads / week</em>
+          <span class="dl-card__os">
+            <span class="dl-card__icon" v-html="npmIcon" />
+            <span class="dl-card__name">npm</span>
           </span>
         </div>
         <div class="dl-card__cmdrow">
@@ -200,40 +243,59 @@ const NPM_CMD = 'npm i -g @friehub/frensense'
       </div>
     </div>
 
+    <div v-if="series.length > 1" class="dl-card dl-card--chart">
+      <div class="dl-card__top">
+        <span class="dl-card__registry">Downloads per day</span>
+        <span class="dl-card__range">last {{ series.length }} days</span>
+      </div>
+      <div class="dl-card__legend">
+        <span class="dl-card__legend-item">
+          <i class="dl-card__dot dl-card__dot--npm" />npm
+          <b v-if="npmWeekly !== null">{{ fmt(npmWeekly) }}</b> a week
+        </span>
+        <span class="dl-card__legend-item">
+          <i class="dl-card__dot dl-card__dot--crates" />crates.io
+          <b v-if="cratesWeekly !== null">{{ fmt(cratesWeekly) }}</b> a week
+        </span>
+      </div>
+      <svg
+        class="dl-card__chart"
+        :viewBox="`0 0 ${CHART_W} ${CHART_H}`"
+        preserveAspectRatio="none"
+        role="img"
+        :aria-label="`Daily downloads for npm and crates.io over the last ${series.length} days`"
+      >
+        <line
+          class="dl-card__chart-grid"
+          :x1="CHART_PAD"
+          :x2="CHART_W - CHART_PAD"
+          :y1="CHART_H - CHART_PAD"
+          :y2="CHART_H - CHART_PAD"
+        />
+        <polyline class="dl-card__series dl-card__series--crates" :points="linePoints('crates')" />
+        <polyline class="dl-card__series dl-card__series--npm" :points="linePoints('npm')" />
+      </svg>
+    </div>
+
     <h3 class="download-strip__subhead">Prebuilt binaries</h3>
 
     <div class="download-strip__grid download-strip__grid--binaries">
-      <div v-for="p in platforms" :key="p.id" class="dl-card dl-card--binary">
-        <div class="dl-card__top">
-          <span class="dl-card__registry">{{ p.name }}</span>
-        </div>
-        <p class="dl-card__platform-detail">{{ p.detail }}</p>
-        <a
-          class="dl-card__cta"
-          :href="assetUrl(p.asset)"
-          target="_blank"
-          rel="noopener"
-          >Download &rarr;</a
-        >
-      </div>
+      <a
+        v-for="p in platforms"
+        :key="p.id"
+        class="dl-card dl-card--binary"
+        :href="assetUrl(p.asset)"
+        target="_blank"
+        rel="noopener"
+      >
+        <span class="dl-card__os">
+          <span class="dl-card__icon" v-html="p.icon" />
+          <span class="dl-card__name">{{ p.name }}</span>
+        </span>
+        <span class="dl-card__platform-detail">{{ p.detail }}</span>
+        <span class="dl-card__cta">Download &rarr;</span>
+      </a>
     </div>
-
-    <p class="download-strip__note">
-      The Linux build is linked against glibc from Ubuntu 24.04, so it needs
-      glibc 2.39 or newer: it will not run on musl-only systems such as Alpine,
-      or on older distributions. Use <code>cargo install frensense</code>
-      there, or <code>npx @friehub/frensense</code> with Node installed.
-    </p>
-
-    <p class="download-strip__foot">
-      Other platforms are on the
-      <a :href="RELEASES" target="_blank" rel="noopener">releases page</a>. No
-      install needed - run <code>npx @friehub/frensense .</code>. Every surface
-      shares one engine and one finding-ID scheme. Full options in the
-      <a href="/guide/installation">installation guide</a>. Building on the
-      crates? Browse the
-      <a href="/rustdoc/" target="_blank" rel="noopener">Rust API docs</a>.
-    </p>
 
     <span class="visually-hidden" role="status" aria-live="polite">{{
       copied ? 'Command copied to clipboard' : ''

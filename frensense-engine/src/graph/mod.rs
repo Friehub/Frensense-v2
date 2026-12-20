@@ -14,7 +14,17 @@
 pub(crate) mod callgraph;
 pub(crate) mod heap;
 pub(crate) mod module;
+/// Whole-program value-flow artifact (`svfg/v1` envelope, #260).
+#[path = "svfg/program.rs"]
+pub mod program;
+#[cfg(test)]
+#[path = "svfg/program_artifact_tests.rs"]
+mod program_artifact_tests;
+#[path = "svfg/program_codec.rs"]
+mod program_codec;
 pub(crate) mod steensgaard;
+/// Content-addressed graph store (`#262`, task 4.5).
+pub mod store;
 pub mod svfg;
 
 #[cfg(test)]

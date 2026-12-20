@@ -25,6 +25,9 @@ pub frensense_bundler::extract::candidate::Candidate::Check::unless_guard: core:
 pub frensense_bundler::extract::candidate::Candidate::Check::unless_range_check: core::option::Option<alloc::vec::Vec<alloc::string::String>>
 pub frensense_bundler::extract::candidate::Candidate::GuardBypass
 pub frensense_bundler::extract::candidate::Candidate::GuardBypass::fact: frensense_engine::analysis::taint::facts::kinds::GuardBypassFact
+pub frensense_bundler::extract::candidate::Candidate::IdorFinderSink
+pub frensense_bundler::extract::candidate::Candidate::IdorFinderSink::call: alloc::string::String
+pub frensense_bundler::extract::candidate::Candidate::IdorFinderSink::keys: alloc::vec::Vec<alloc::string::String>
 pub frensense_bundler::extract::candidate::Candidate::IntegerOverflowRule
 pub frensense_bundler::extract::candidate::Candidate::IntegerOverflowRule::message: alloc::string::String
 pub frensense_bundler::extract::candidate::Candidate::IntegerOverflowRule::rule: alloc::string::String
@@ -195,6 +198,9 @@ pub frensense_bundler::extract::Candidate::Check::unless_guard: core::option::Op
 pub frensense_bundler::extract::Candidate::Check::unless_range_check: core::option::Option<alloc::vec::Vec<alloc::string::String>>
 pub frensense_bundler::extract::Candidate::GuardBypass
 pub frensense_bundler::extract::Candidate::GuardBypass::fact: frensense_engine::analysis::taint::facts::kinds::GuardBypassFact
+pub frensense_bundler::extract::Candidate::IdorFinderSink
+pub frensense_bundler::extract::Candidate::IdorFinderSink::call: alloc::string::String
+pub frensense_bundler::extract::Candidate::IdorFinderSink::keys: alloc::vec::Vec<alloc::string::String>
 pub frensense_bundler::extract::Candidate::IntegerOverflowRule
 pub frensense_bundler::extract::Candidate::IntegerOverflowRule::message: alloc::string::String
 pub frensense_bundler::extract::Candidate::IntegerOverflowRule::rule: alloc::string::String
@@ -344,6 +350,9 @@ pub frensense_bundler::fact_extract::candidate::Candidate::Check::unless_guard: 
 pub frensense_bundler::fact_extract::candidate::Candidate::Check::unless_range_check: core::option::Option<alloc::vec::Vec<alloc::string::String>>
 pub frensense_bundler::fact_extract::candidate::Candidate::GuardBypass
 pub frensense_bundler::fact_extract::candidate::Candidate::GuardBypass::fact: frensense_engine::analysis::taint::facts::kinds::GuardBypassFact
+pub frensense_bundler::fact_extract::candidate::Candidate::IdorFinderSink
+pub frensense_bundler::fact_extract::candidate::Candidate::IdorFinderSink::call: alloc::string::String
+pub frensense_bundler::fact_extract::candidate::Candidate::IdorFinderSink::keys: alloc::vec::Vec<alloc::string::String>
 pub frensense_bundler::fact_extract::candidate::Candidate::IntegerOverflowRule
 pub frensense_bundler::fact_extract::candidate::Candidate::IntegerOverflowRule::message: alloc::string::String
 pub frensense_bundler::fact_extract::candidate::Candidate::IntegerOverflowRule::rule: alloc::string::String
@@ -514,6 +523,9 @@ pub frensense_bundler::fact_extract::Candidate::Check::unless_guard: core::optio
 pub frensense_bundler::fact_extract::Candidate::Check::unless_range_check: core::option::Option<alloc::vec::Vec<alloc::string::String>>
 pub frensense_bundler::fact_extract::Candidate::GuardBypass
 pub frensense_bundler::fact_extract::Candidate::GuardBypass::fact: frensense_engine::analysis::taint::facts::kinds::GuardBypassFact
+pub frensense_bundler::fact_extract::Candidate::IdorFinderSink
+pub frensense_bundler::fact_extract::Candidate::IdorFinderSink::call: alloc::string::String
+pub frensense_bundler::fact_extract::Candidate::IdorFinderSink::keys: alloc::vec::Vec<alloc::string::String>
 pub frensense_bundler::fact_extract::Candidate::IntegerOverflowRule
 pub frensense_bundler::fact_extract::Candidate::IntegerOverflowRule::message: alloc::string::String
 pub frensense_bundler::fact_extract::Candidate::IntegerOverflowRule::rule: alloc::string::String

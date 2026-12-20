@@ -2,11 +2,14 @@
 // Copyright (c) 2024-2026 Friehub
 // Use in proprietary products without GPL obligations needs a separate license: https://friehub.cloud/licensing
 
+use super::heap_model::{
+    FieldLoad, FieldStore, ObjectRoot, collect_field_ops, fields_match, object_roots,
+};
 use super::*;
 
 /// Deterministic edge order (call-site key, then node position) with
 /// duplicate edges dropped; every edge-install pass ends with this.
-fn sort_dedup_edges(edges: &mut Vec<(usize, NodeKey)>) {
+pub(super) fn sort_dedup_edges(edges: &mut Vec<(usize, NodeKey)>) {
     edges.sort_by_key(|(f, k)| (*f, k.block.0, k.instr_idx, k.var.0));
     edges.dedup();
 }
@@ -20,6 +23,11 @@ impl<'a> ProgramSvfg<'a> {
         for fi in 0..self.functions.len() {
             let bindings = self.functions[fi].bindings.clone();
             for b in &bindings {
+                // The function values this site passes as arguments: their
+                // names are the extracted `<fn@N>` bodies (or the function's
+                // own name), the same string the call-graph callback pass
+                // uses as a target.
+                let fn_ref_args = self.fn_ref_args(fi, &b.call_site);
                 for &gi in &b.callees {
                     let ge = &self.functions[gi];
 
@@ -43,17 +51,50 @@ impl<'a> ProgramSvfg<'a> {
                             .push((gi, param_key));
                     }
 
-                    // Parameter passing: ActualArg(use node) → FormalParam(slot).
+                    // A callee that IS a function value this site passed gets
+                    // the site's other arguments in order, starting at its first
+                    // formal: `runWith(cb, val)` calls `cb(val)`, so `val`
+                    // reaches the callback's parameter 0, not the callee's slot 1.
+                    let is_callback_body = fn_ref_args.contains(&ge.name);
                     let slot_offset = if callee_has_recv { 1 } else { 0 };
-                    for (arg_key, slot) in &b.args {
-                        let target_slot = *slot + slot_offset;
+                    let slots: Vec<usize> = if is_callback_body {
+                        (0..b.args.len()).collect()
+                    } else {
+                        b.args.iter().map(|(_, s)| *s + slot_offset).collect()
+                    };
+                    for (arg_key, target_slot) in b.args.iter().map(|(k, _)| k).zip(slots) {
                         if let Some(&param_var) = ge.ir.parameters.get(target_slot)
-                            && let Some(&param_key) = ge.def_site.get(&param_var)
+                            && let Some(param_key) = ge.def_site.get(&param_var)
                         {
                             self.cross_edges
                                 .entry((fi, *arg_key))
                                 .or_default()
-                                .push((gi, param_key));
+                                .push((gi, *param_key));
+                        }
+                    }
+
+                    // Spread arguments: `f(...args)` passes the array as ONE
+                    // value, so the callee's later formals never bind. When the
+                    // argument is a container this function fills, bind each
+                    // element store to the formal at its position.
+                    for (arg_key, slot) in &b.args {
+                        let var = arg_key.var;
+                        if is_callback_body {
+                            continue;
+                        }
+                        for (index, src_key) in self.element_stores(fi, var) {
+                            let target_slot = *slot + slot_offset + index;
+                            if target_slot == *slot + slot_offset {
+                                continue; // position 0 is the argument itself
+                            }
+                            if let Some(&param_var) = ge.ir.parameters.get(target_slot)
+                                && let Some(param_key) = ge.def_site.get(&param_var)
+                            {
+                                self.cross_edges
+                                    .entry((fi, src_key))
+                                    .or_default()
+                                    .push((gi, *param_key));
+                            }
                         }
                     }
 
@@ -101,146 +142,6 @@ impl<'a> ProgramSvfg<'a> {
     /// defining scope at each free use node - including multi-block free
     /// vars (per-scope `VarId`s) and terminator uses, since every node whose
     /// var has no def site is covered.
-    pub(super) fn install_closure_edges(&mut self) {
-        for fi in 0..self.functions.len() {
-            // Free use nodes grouped by source name: a node whose var has no
-            // definition (or formal parameter) in this function.
-            let mut free_by_name: FxHashMap<String, Vec<NodeKey>> = FxHashMap::default();
-            {
-                let fe = &self.functions[fi];
-                for &key in fe.svfg.nodes.keys() {
-                    if fe.def_site.contains_key(&key.var) {
-                        continue;
-                    }
-                    let Some(meta) = fe.ir.var_metadata.get(&key.var) else {
-                        continue;
-                    };
-                    if meta.is_memory_state {
-                        continue;
-                    }
-                    let Some(name) = meta.source_name.as_deref() else {
-                        continue;
-                    };
-                    if name.is_empty() {
-                        continue;
-                    }
-                    free_by_name.entry(name.to_string()).or_default().push(key);
-                }
-            }
-            if free_by_name.is_empty() {
-                continue;
-            }
-
-            for (name, mut use_nodes) in free_by_name {
-                // Walk the lexical chain to the first enclosing function
-                // that actually defines `name`.
-                let mut target: Option<usize> = None;
-                let mut cur = self.functions[fi].ir.enclosing_fn.clone();
-                let mut hops = 0;
-                let mut truncated = false;
-                while let Some(enc) = cur {
-                    if hops >= 32 {
-                        // Ran out of lexical chain with an enclosing
-                        // function still in hand: the name is unresolved.
-                        truncated = true;
-                        break;
-                    }
-                    hops += 1;
-                    let Some(&gi) = self.func_index.get(&enc) else {
-                        break;
-                    };
-                    if self.defines_name(gi, &name) {
-                        target = Some(gi);
-                        break;
-                    }
-                    cur = self.functions[gi].ir.enclosing_fn.clone();
-                }
-                if truncated {
-                    crate::telemetry::Cap::ForwardHops.record();
-                }
-                let Some(gi) = target else {
-                    continue; // module scope: no analysed IR owns the name
-                };
-
-                // All def nodes of `name` in the target (params, assignments,
-                // phis): conservative may-reach, like any other cross edge.
-                let mut def_nodes: Vec<NodeKey> = Vec::new();
-                for (&var, &dkey) in &self.functions[gi].def_site {
-                    if self.functions[gi]
-                        .ir
-                        .var_metadata
-                        .get(&var)
-                        .is_some_and(|m| m.source_name.as_deref() == Some(name.as_str()))
-                    {
-                        def_nodes.push(dkey);
-                    }
-                }
-                if def_nodes.is_empty() {
-                    continue;
-                }
-                def_nodes.sort_by_key(|k| (k.block.0, k.instr_idx, k.var.0));
-                def_nodes.dedup();
-                use_nodes.sort_by_key(|k| (k.block.0, k.instr_idx, k.var.0));
-                use_nodes.dedup();
-
-                for u in use_nodes {
-                    for &d in &def_nodes {
-                        // Key = value source (the def in the defining
-                        // scope), so reverse lookup at the free use node
-                        // finds its feeders.
-                        self.cross_edges.entry((gi, d)).or_default().push((fi, u));
-                    }
-                }
-            }
-        }
-
-        // Re-establish determinism over the whole map (closure edges join
-        // the parameter/return/heap edges).
-        for edges in self.cross_edges.values_mut() {
-            sort_dedup_edges(edges);
-        }
-    }
-}
-
-impl<'a> ProgramSvfg<'a> {
-    // -----------------------------------------------------------------------
-    // Step 4b: field-sensitive cross-function heap edges
-    // -----------------------------------------------------------------------
-
-    /// Install heap value-flow edges *across* call boundaries:
-    ///
-    /// ```text
-    ///   caller: obj.data = src          callee: return p.data
-    ///           call f(obj)      ⟶            (load of p.data)
-    /// ```
-    ///
-    /// Scalar parameter/return edges (Step 4) carry direct values, but a
-    /// field *written into an object* before a call and *read from it*
-    /// (before or during the call) has no edge, the classic missed bug
-    /// `obj.data = source(); sink(obj.data)` split across two functions.
-    ///
-    /// Two directions are installed per call site, per matching field:
-    ///
-    ///  1. **caller-store → callee-load**: a `StoreField` in the caller whose
-    ///     base is the same object as an actual argument feeds every
-    ///     `LoadField` in the callee whose base is that callee parameter.
-    ///  2. **callee-store → caller-load**: a `StoreField` in the callee on
-    ///     its parameter object feeds every `LoadField` in the caller whose
-    ///     base is the corresponding actual argument (covers callee-side
-    ///     mutation the caller reads afterwards).
-    ///  3. **callee-store → sibling-load**: two callees that receive the
-    ///     *same argument object* (same arg variable at the same call-site
-    ///     root) are linked: a store in one feeds loads of the same field in
-    ///     the other. This is the write-then-read pipeline,
-    ///     `handler(obj, input)` calling `writer(obj, input)` then
-    ///     `reader(obj)`, where neither the caller nor either callee alone
-    ///     completes the flow.
-    ///
-    /// Object identity is anchored on SSA roots (`object_roots`): parameters
-    /// and allocation sites. A field matches on exact name, or when either
-    /// side is the element wildcard `"*"`. Edges enter the regular
-    /// `cross_edges` map, so both the forward engine and the demand-driven
-    /// backward engine (via its reverse index) traverse them unchanged.
     pub(super) fn install_heap_cross_edges(&mut self) {
         // Per-function caches, computed lazily.
         let mut roots: Vec<Option<FxHashMap<VarId, ObjectRoot>>> = vec![None; self.functions.len()];
@@ -390,188 +291,4 @@ impl<'a> ProgramSvfg<'a> {
             roots[fi] = Some(object_roots(self.functions[fi].ir));
         }
     }
-}
-
-// ---------------------------------------------------------------------------
-// Field-sensitive cross-function heap modeling
-// ---------------------------------------------------------------------------
-
-/// SSA-anchored identity of an object: where it came from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) enum ObjectRoot {
-    /// A formal parameter (slot order = parameter index).
-    Param(usize),
-    /// An `Allocate` instruction (block, idx), a locally created object.
-    Alloc(BlockId, usize),
-    /// The initial/global memory state (module-level objects).
-    Global,
-}
-
-/// A field write: `base.field = src` (or `base[field] = src`).
-#[derive(Debug, Clone)]
-pub(crate) struct FieldStore {
-    pub base: VarId,
-    pub field: String,
-    /// The SVFG *use* node of the stored value inside the store instruction,
-    /// the point where value-flow leaves the writer.
-    pub src_use: NodeKey,
-}
-
-/// A field read: `dest = base.field` (or `dest = base[field]`).
-#[derive(Debug, Clone)]
-pub(crate) struct FieldLoad {
-    pub base: VarId,
-    pub field: String,
-    /// The SVFG *def* node of the destination, the point where value-flow
-    /// enters the reader.
-    pub dest: NodeKey,
-}
-
-/// Do two field names denote the same heap slot? Exact match, or either side
-/// is the dynamic-element wildcard `"*"` (an unknown index can hit any slot).
-pub(crate) fn fields_match(a: &str, b: &str) -> bool {
-    a == b || a == "*" || b == "*"
-}
-
-/// Map every variable to the SSA root of the object it denotes (parameter,
-/// allocation site, or global state). Follows `Assign`/`Cast` chains; nothing
-/// else propagates object identity (a `LoadField` result is a *field value*,
-/// not the object itself, treating it as such would be unsound in the other
-/// direction only for receiver-chaining, which `member_access_path` already
-/// handles for sources).
-pub(crate) fn object_roots(ir: &FunctionIR) -> FxHashMap<VarId, ObjectRoot> {
-    let mut map: FxHashMap<VarId, ObjectRoot> = FxHashMap::default();
-
-    for (slot, &p) in ir.parameters.iter().enumerate() {
-        map.insert(p, ObjectRoot::Param(slot));
-    }
-    map.insert(ir.initial_memory_state, ObjectRoot::Global);
-
-    let mut block_ids: Vec<BlockId> = ir.blocks.keys().copied().collect();
-    block_ids.sort_by_key(|b| b.0);
-    for &b in &block_ids {
-        let blk = &ir.blocks[&b];
-        for (idx, instr) in blk.instructions.iter().enumerate() {
-            match instr {
-                Instruction::Allocate { dest, .. } => {
-                    map.insert(*dest, ObjectRoot::Alloc(b, idx));
-                }
-                Instruction::Assign {
-                    dest,
-                    src: Operand::Var(s),
-                }
-                | Instruction::Cast {
-                    dest,
-                    src: Operand::Var(s),
-                    ..
-                } => {
-                    if let Some(r) = map.get(s).copied() {
-                        // First writer wins (SSA: one def per var; multiple
-                        // entries can only come from the parameter seeding,
-                        // which is authoritative).
-                        map.entry(*dest).or_insert(r);
-                    }
-                }
-                // An object literal `{}` / `[]` lowers to `dest = Unknown`
-                // (or a literal) with no Allocate, it is still a *fresh*
-                // object. Anchor it as its own allocation site so field
-                // stores into it participate in heap flow.
-                Instruction::Assign {
-                    dest,
-                    src: Operand::Unknown,
-                }
-                | Instruction::Assign {
-                    dest,
-                    src: Operand::Null,
-                }
-                | Instruction::Assign {
-                    dest,
-                    src: Operand::StringLiteral(_),
-                }
-                | Instruction::Assign {
-                    dest,
-                    src: Operand::IntLiteral(_),
-                }
-                | Instruction::Assign {
-                    dest,
-                    src: Operand::BoolLiteral(_),
-                } => {
-                    map.entry(*dest).or_insert(ObjectRoot::Alloc(b, idx));
-                }
-                _ => {}
-            }
-        }
-    }
-    map
-}
-
-/// Collect all field stores/loads of a function with their SVFG attachment
-/// points (store: the src *use* node; load: the dest *def* node).
-pub(crate) fn collect_field_ops(ir: &FunctionIR) -> (Vec<FieldStore>, Vec<FieldLoad>) {
-    let mut stores = Vec::new();
-    let mut loads = Vec::new();
-
-    let mut block_ids: Vec<BlockId> = ir.blocks.keys().copied().collect();
-    block_ids.sort_by_key(|b| b.0);
-    for &b in &block_ids {
-        let blk = &ir.blocks[&b];
-        for (idx, instr) in blk.instructions.iter().enumerate() {
-            match instr {
-                Instruction::StoreField {
-                    base,
-                    field,
-                    src: Operand::Var(sv),
-                    ..
-                } => {
-                    stores.push(FieldStore {
-                        base: *base,
-                        field: field.clone(),
-                        src_use: NodeKey::instr(b, idx, *sv),
-                    });
-                }
-                Instruction::StoreElement {
-                    base, index, src, ..
-                } => {
-                    if let (Operand::Var(sv), Some(field)) = (src, elem_field(index)) {
-                        stores.push(FieldStore {
-                            base: *base,
-                            field,
-                            src_use: NodeKey::instr(b, idx, *sv),
-                        });
-                    }
-                }
-                Instruction::LoadField {
-                    dest, base, field, ..
-                } => {
-                    loads.push(FieldLoad {
-                        base: *base,
-                        field: field.clone(),
-                        dest: NodeKey::instr(b, idx, *dest),
-                    });
-                }
-                Instruction::LoadElement {
-                    dest, base, index, ..
-                } => {
-                    if let Some(field) = elem_field(index) {
-                        loads.push(FieldLoad {
-                            base: *base,
-                            field,
-                            dest: NodeKey::instr(b, idx, *dest),
-                        });
-                    }
-                }
-                _ => {}
-            }
-        }
-    }
-    (stores, loads)
-}
-
-/// Field name for an element index operand: string literal verbatim,
-/// anything dynamic is the wildcard.
-fn elem_field(index: &Operand) -> Option<String> {
-    Some(match index {
-        Operand::StringLiteral(s) => s.clone(),
-        _ => "*".to_string(),
-    })
 }

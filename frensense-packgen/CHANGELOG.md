@@ -16,10 +16,49 @@ are the reasons the asset moved.
 There is no semver contract here (nothing is published, and
 `cargo semver-checks` excludes it). The version tracks the workspace line.
 
+## [0.8.4]
+
+### Added
+
+- **The default pack flags predictable randomness in a credential context.**
+  `Math.random()` (JS/TS) and the Python `random` module
+  (`random`, `randint`, `randrange`, `getrandbits`, `choice`, `choices`,
+  `sample`, `uniform`) now ship as `weak_random` rules (CWE-330, `high`),
+  gated on the enclosing function or parameter naming a credential. This is
+  the most common AI-written authentication bug: a reset token or session id
+  built from a PRNG whose state is recoverable from its output.
+  `Math.random()` in a UI jitter, a game or a sampling routine stays silent,
+  and the correct APIs (`crypto.randomUUID`, `secrets.token_urlsafe`) never
+  match. Go and Rust are deliberately not in the table yet: `math/rand` and
+  `crypto/rand` share method names, so they need receiver-qualified matching
+  before a bare entry is safe. Asset regenerated (130605 -> 130955 bytes).
+
+### Changed
+
+- **Expanded authentication and credential-route vocabulary.** The default
+  pack now recognises the auth/principal names common in TypeScript server
+  code (`requireAuth`, `getServerSession`, `getSession`, `req.user`,
+  `req.session`, `req.auth`, `currentUser`, `isAuthenticated`, `isLoggedIn`,
+  the NestJS guard names, and the rest of the shared list) and treats signup,
+  registration, forgot-password and reset-password routes as credential entry
+  points, so those intentionally public routes are exempt from route-auth
+  coverage. `BOOTSTRAP_AUTH_GUARD_HINTS` and
+  `BOOTSTRAP_CREDENTIAL_CONTEXT_HINTS` moved to `data/auth_hints.rs`; the
+  generated asset moves 130955 -> 131805 bytes and `--check` still matches.
+
 ## [0.8.3]
 
 ### Changed
 
+- **HTTP clients, benign request members, route patterns, and cross-language
+  IDOR vocabulary in the default pack.** Added `LanguageVocab::http_clients`
+  (`LanguageHttpClient` entries for Python, Rust, Go, and JS/TS),
+  `LanguageVocab::benign_member_paths` (`HintKind::BenignMember` for Express
+  framework plumbing such as `req.app`/`req.next`), Flask/FastAPI/Go router
+  registration patterns, and Python/Rust/Go IDOR finder sinks plus
+  `request.user` / `g.user` / `current_user` auth-guard hints. Narrowed
+  `http.Redirect` (slot 2), `ExecuteTemplate` (slot 1), and `setPrototypeOf`
+  (slot 1) sink signatures, and removed `argv` from `C_SOURCE_PATTERNS`.
 - **Framework facts for Svelte, Angular, and Next.js, scoped to the JS/TS
   packs.** A new `vocab/javascript/svelte.rs` adds the `set_inner_html` sink
   from `svelte/internal` and `svelte/internal/client` (slot 1, the compiler's

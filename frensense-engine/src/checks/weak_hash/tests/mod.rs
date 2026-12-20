@@ -8,4 +8,5 @@
 //! composite-literal value flow through the full scan.
 
 mod dataflow;
+mod randomness;
 mod selection;

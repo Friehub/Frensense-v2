@@ -167,11 +167,9 @@ impl LearnedFactEntry {
                 }
             }
             LearnedFactEntry::WeakCrypto(fact) => {
-                if let Some(existing) = table
-                    .weak_crypto_rules
-                    .iter_mut()
-                    .find(|r| r.rule_id == fact.rule_id && r.call == fact.call)
-                {
+                if let Some(existing) = table.weak_crypto_rules.iter_mut().find(|r| {
+                    r.rule_id == fact.rule_id && r.call == fact.call && r.language == fact.language
+                }) {
                     *existing = fact.clone();
                 } else {
                     table.weak_crypto_rules.push(fact.clone());

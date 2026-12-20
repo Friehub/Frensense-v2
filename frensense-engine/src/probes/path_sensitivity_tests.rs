@@ -6,7 +6,6 @@
 use super::*;
 
 #[test]
-#[ignore = "Blind spot: Dominator path sensitivity on early return guards (false positive)"]
 fn probe_ps_01_early_return_guard() {
     let src = r#"
         export function test(req: any) {
@@ -90,7 +89,6 @@ fn probe_ps_03_throw_dominates_sink() {
 }
 
 #[test]
-#[ignore = "Blind spot: Infeasible branch constant folding pruning (false positive)"]
 fn probe_ps_04_infeasible_contradictory_branch() {
     let src = r#"
         export function test(req: any) {

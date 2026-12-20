@@ -2028,7 +2028,7 @@ export function run () {
         let verdicts: Vec<BackwardVerdict> = engine
             .findings
             .iter()
-            .filter(|f| f.arg_slot != usize::MAX)
+            .filter(|f| f.arg_slot != crate::graph::svfg::ArgSlot::Receiver)
             .map(|f| f.verdict.clone())
             .collect();
         assert_eq!(
@@ -2082,7 +2082,7 @@ export function run () {
         let args: Vec<_> = engine
             .findings
             .iter()
-            .filter(|f| f.arg_slot != usize::MAX)
+            .filter(|f| f.arg_slot != crate::graph::svfg::ArgSlot::Receiver)
             .collect();
         assert_eq!(args.len(), 1, "one argument-slot finding expected");
         assert_eq!(
@@ -2121,7 +2121,7 @@ export function run () {
         let args: Vec<_> = engine
             .findings
             .iter()
-            .filter(|f| f.arg_slot != usize::MAX)
+            .filter(|f| f.arg_slot != crate::graph::svfg::ArgSlot::Receiver)
             .collect();
         assert_eq!(args.len(), 1, "one argument-slot finding expected");
         assert_eq!(
@@ -2492,7 +2492,7 @@ export function b(id: any): void {
         );
         let finding = &engine.findings[0];
         assert_eq!(finding.sink, "system");
-        assert_eq!(finding.arg_slot, 0, "the literal argument's slot");
+        assert_eq!(finding.arg_slot, crate::graph::svfg::ArgSlot::Arg(0));
         assert_eq!(finding.verdict, BackwardVerdict::Clean);
         assert!(finding.cut_reasons.contains(&"value-const"));
     }

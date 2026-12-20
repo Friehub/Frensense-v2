@@ -12,7 +12,7 @@ use super::*;
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
 pub struct CallBinding {
-    /// Sentinel key identifying the call instruction (var = `VarId(usize::MAX)`).
+    /// The call instruction's own node ([`NodeKey::role`] is `KeyRole::CallSite`).
     pub call_site: NodeKey,
     /// Indices of resolved callees in [`ProgramSvfg::functions`], sorted and
     /// deduped. Empty when every target is external/unresolved, dynamic
@@ -42,7 +42,9 @@ impl<'a> ProgramSvfg<'a> {
             let ir = self.functions[fi].ir;
             let fname = self.functions[fi].name.clone();
             let mut bindings: Vec<CallBinding> = Vec::new();
-            let mut arg_slots: FxHashMap<NodeKey, (usize, usize)> = FxHashMap::default();
+            let mut receiver_alias: FxHashMap<VarId, VarId> = FxHashMap::default();
+            let mut arg_slots: FxHashMap<NodeKey, (usize, crate::graph::svfg::ArgSlot)> =
+                FxHashMap::default();
 
             let mut block_ids: Vec<BlockId> = ir.blocks.keys().copied().collect();
             block_ids.sort_by_key(|b| b.0);
@@ -84,7 +86,7 @@ impl<'a> ProgramSvfg<'a> {
                         _ => continue,
                     };
 
-                    let call_site = NodeKey::instr(block, idx, VarId(usize::MAX));
+                    let call_site = NodeKey::call_site(block, idx);
                     let mut bargs: Vec<(NodeKey, usize)> = Vec::new();
                     let recv_node = if let Some(Operand::Var(r)) = receiver {
                         Some(NodeKey::instr(block, idx, *r))
@@ -107,7 +109,7 @@ impl<'a> ProgramSvfg<'a> {
                     }
                     for (slot, a) in args.iter().enumerate() {
                         if let Operand::Var(v) = a {
-                            let s = if is_higher_order { slot + 1 } else { slot };
+                            let s = slot + usize::from(is_higher_order);
                             bargs.push((NodeKey::instr(block, idx, *v), s));
                         }
                     }
@@ -148,6 +150,36 @@ impl<'a> ProgramSvfg<'a> {
                     callees.sort_unstable();
                     callees.dedup();
 
+                    // `fn.call(thisArg, ...)` / `fn.apply(thisArg, [..])`:
+                    // argument 0 is the receiver, not a formal. Every real
+                    // argument moves down one slot, and the receiver offset
+                    // the cross-edge installer applies then lands it on the
+                    // callee's first non-receiver formal.
+                    // An event dispatch site (`bus.emit("x", v)`) names the
+                    // event first and passes it to the handler from its first
+                    // formal: the event name is not an argument.
+                    if matches!(
+                        callee_name.as_str(),
+                        "call" | "apply" | "emit" | "trigger" | "dispatch"
+                    ) {
+                        for (_, slot) in &mut bargs {
+                            *slot = slot.saturating_sub(1);
+                        }
+                    }
+
+                    // A callee that returns its own receiver keeps the
+                    // object: `qb.setCommand(x).build()` calls `build` on the
+                    // same object `setCommand` wrote.
+                    if let (Some(dest), Some(Operand::Var(r))) = (dest, receiver)
+                        && callees.iter().any(|&gi| {
+                            self.functions
+                                .get(gi)
+                                .is_some_and(|e| returns_param_zero(e.ir))
+                        })
+                    {
+                        receiver_alias.insert(dest, *r);
+                    }
+
                     bindings.push(CallBinding {
                         call_site,
                         callees,
@@ -158,16 +190,57 @@ impl<'a> ProgramSvfg<'a> {
                     });
                     let bi = bindings.len() - 1;
                     if let Some(r) = bindings[bi].receiver {
-                        arg_slots.insert(r, (bi, usize::MAX));
+                        arg_slots.insert(r, (bi, crate::graph::svfg::ArgSlot::Receiver));
                     }
                     for (k, s) in &bindings[bi].args {
-                        arg_slots.insert(*k, (bi, *s));
+                        if let Some(slot) = crate::graph::svfg::ArgSlot::from_index(*s) {
+                            arg_slots.insert(*k, (bi, slot));
+                        }
                     }
                 }
             }
 
-            self.functions[fi].bindings = bindings;
-            self.functions[fi].arg_slots = arg_slots;
+            if let Some(entry) = self.functions.get_mut(fi) {
+                entry.bindings = bindings;
+                entry.arg_slots = arg_slots;
+                entry.receiver_alias = receiver_alias;
+            }
         }
     }
+}
+
+/// True when the function returns its first formal (its receiver) on some
+/// path, following the copies that formal goes through.
+fn returns_param_zero(ir: &FunctionIR) -> bool {
+    let Some(&recv) = ir.parameters.first() else {
+        return false;
+    };
+    let mut roots: FxHashSet<VarId> = FxHashSet::from_iter([recv]);
+    loop {
+        let mut grew = false;
+        for block in ir.blocks.values() {
+            for instr in &block.instructions {
+                if let Instruction::Assign {
+                    dest,
+                    src: Operand::Var(src),
+                } = instr
+                    && roots.contains(src)
+                    && roots.insert(*dest)
+                {
+                    grew = true;
+                }
+            }
+        }
+        if !grew {
+            break;
+        }
+    }
+    ir.blocks.values().any(|blk| {
+        matches!(
+            &blk.terminator,
+            Terminator::Return {
+                src: Some(Operand::Var(v)),
+            } if roots.contains(v)
+        )
+    })
 }

@@ -147,6 +147,17 @@ impl<'a> LoweringContext<'a> {
     }
 }
 
+/// Program name of a function value extracted at `start_byte`, when no
+/// binding or route name owns it.
+///
+/// One rule, used by both the extractor in `harness` and the call-argument
+/// lowering: a call site that passes an inline function value names it by
+/// the same `<fn@byte>` string the extractor used, so the callback keeps its
+/// argument slot and the call graph can resolve it.
+pub(crate) fn positional_fn_name(start_byte: usize) -> String {
+    format!("<fn@{start_byte}>")
+}
+
 #[cfg(test)]
 mod kind_migration_tests;
 

@@ -22,7 +22,11 @@ pub(crate) use quote::*;
 /// A unique identifier for a variable or Memory State in the IR.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-pub struct VarId(pub usize);
+pub struct VarId(
+    /// Raw index. In memory it is a `usize`; on the wire it is a `u32` (#283).
+    #[cfg_attr(feature = "serialize", serde(with = "crate::ir::wire::id"))]
+    pub usize,
+);
 
 /// Source name of the hidden memory-state parameter every [`FunctionIR`]
 /// allocates as its `VarId(0)`. Shared by the IR builder (which names the
@@ -32,7 +36,11 @@ pub(crate) const INITIAL_HEAP_STATE: &str = "InitialHeapState";
 /// A unique identifier for a Basic Block in the CFG.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-pub struct BlockId(pub usize);
+pub struct BlockId(
+    /// Raw index. In memory it is a `usize`; on the wire it is a `u32` (#283).
+    #[cfg_attr(feature = "serialize", serde(with = "crate::ir::wire::id"))]
+    pub usize,
+);
 
 /// Identifies the type of allocation for points-to analysis.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -46,32 +54,9 @@ pub enum AllocationKind {
     ClassInstance(String),
 }
 
-/// Metadata mapping a VarId back to its original source code context.
-#[derive(Debug, Clone)]
-#[cfg_attr(feature = "serialize", derive(serde::Serialize, serde::Deserialize))]
-pub struct VarMetadata {
-    /// Name of the variable as written in the source, when it has one. `None` for compiler temporaries.
-    pub source_name: Option<String>,
-    /// Declared or inferred type name from the source, when the language provides one.
-    pub type_name: Option<String>,
-    /// Byte range `(start, end)` of the defining source text, used to map findings back to source.
-    pub byte_range: Option<(usize, usize)>,
-    /// Flags if this VarId represents a hidden Memory State rather than a real code variable
-    pub is_memory_state: bool,
-    /// For a var produced by an object-literal composite: the keys whose
-    /// values were merged into it (e.g. `["where", "message"]`). Sinks use
-    /// this to classify the *shape* of the tainted argument (IDOR-style
-    /// object payload vs raw injection string).
-    pub object_keys: Vec<String>,
-    /// Bound by a declaration visited while lowering this function's body
-    /// (`char *p;`, `let x;`, `x = v` in Python, destructuring patterns) -
-    /// provably function-scoped. Vars created at first *expression* use are
-    /// left `false`: those are file/module/header globals (or undeclared
-    /// names), whose values are initialized elsewhere. Uninitialized-free
-    /// analysis fires only on `declared` vars.
-    #[cfg_attr(feature = "serialize", serde(default))]
-    pub declared: bool,
-}
+mod metadata;
+
+pub use metadata::VarMetadata;
 
 /// Operands are the inputs to instructions.
 #[derive(Debug, Clone, PartialEq)]
@@ -148,6 +133,7 @@ pub enum Instruction {
         /// value's variable is defined somewhere else. `None` for stores a
         /// lowering synthesised without one source expression (object-literal
         /// fields, test fixtures).
+        #[cfg_attr(feature = "serialize", serde(with = "crate::ir::wire::opt_span"))]
         span: Option<(usize, usize)>,
     },
 
@@ -304,6 +290,7 @@ pub enum Instruction {
         /// The tuple (or multi-value result) being unpacked.
         tuple: Operand,
         /// Zero-based position of the component.
+        #[cfg_attr(feature = "serialize", serde(with = "crate::ir::wire::id"))]
         index: usize,
     },
 

@@ -105,6 +105,18 @@ pub fn default_pack_entries() -> Vec<LearnedFactEntry> {
             message: rule.message.clone(),
         });
     }
+    for rule in vocab::randomness::weak_random_rules().iter() {
+        entries.push(LearnedFactEntry::WeakPrimitiveRule {
+            rule_id: rule.rule_id.clone(),
+            selector_calls: rule.selector_calls.clone(),
+            bare_calls: rule.bare_calls.clone(),
+            selector_slot: rule.selector_slot,
+            weak_selectors: rule.weak_selectors.clone(),
+            requires_credential_context: rule.requires_credential_context,
+            severity: rule.severity.clone(),
+            message: rule.message.clone(),
+        });
+    }
     for rule in data::BOOTSTRAP_INSECURE_CONFIG_SELECTORS.iter() {
         entries.push(LearnedFactEntry::InsecureConfigRule {
             prefix: rule.prefix.clone(),

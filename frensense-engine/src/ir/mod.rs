@@ -33,6 +33,9 @@ pub(crate) mod control;
 pub mod function;
 pub mod lowering;
 pub mod ssa;
+/// Fixed-width wire encoding for serialized identifiers (#283).
+#[cfg(feature = "serialize")]
+pub(crate) mod wire;
 
 #[cfg(test)]
 mod tests;

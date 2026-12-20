@@ -149,6 +149,7 @@ pub(super) fn run(
         // never call any of them cannot change separation under this fact,
         // so keep its baseline verdict without re-scanning.
         let cand_calls = scope::candidate_calls(&cand);
+        let is_idor_cand = matches!(&cand, Candidate::IdorFinderSink { .. });
         let mut reject: Option<String> = None;
         // Existential vote: at least one voting family must separate under
         // the fact. The old rule required EVERY voting family to separate
@@ -170,6 +171,14 @@ pub(super) fn run(
                 continue;
             };
             let voted = fams.contains(&p.id);
+            // Effective baseline: the family's tables plus every fact
+            // already published in this pass. Fetched before the voter
+            // check because the load-bearing rule compares the candidate's
+            // separation against what the family already did.
+            let Some((base_pos, base_neg)) = effective_flags.get(&p.id).copied() else {
+                reject = Some(format!("missing current gate state for family '{}'", p.id));
+                break;
+            };
             // Voter table: the family's own tables plus the candidate, with
             // no published context. It depends only on (family, candidate),
             // so it is memoised across the pass and across builds.
@@ -179,7 +188,11 @@ pub(super) fn run(
             } else {
                 let mut trial = f_builtin.clone();
                 apply_candidate(&mut trial, &cand);
-                let v = p.alert_flags(f_config, &trial);
+                let v = if is_idor_cand {
+                    p.idor_alert_flags(f_config, &trial)
+                } else {
+                    p.alert_flags(f_config, &trial)
+                };
                 cache.put(vote_key, v);
                 v
             };
@@ -206,6 +219,21 @@ pub(super) fn run(
                         ));
                         break;
                     }
+                    // Fixes 1-3: load-bearing voter, IDOR twin attribution,
+                    // and ownership-proof necessity for the negative.
+                    let source_delta = super::gate_checks::family_delta_for(families, &p.id);
+                    if let Some(reason) = super::gate_checks::absence_gate_rejection(
+                        &cand,
+                        p,
+                        base_pos,
+                        base_neg,
+                        source_delta,
+                        f_config,
+                        f_builtin,
+                    ) {
+                        reject = Some(reason);
+                        break;
+                    }
                     any_voter_separates = true;
                 } else if first_failing_voter.is_none() {
                     // Remember which side still fails: "does not separate"
@@ -223,10 +251,6 @@ pub(super) fn run(
             // Published context only changes when a fact is published, so the
             // base verdict is memoised per (family, published set) instead of
             // being re-measured for every candidate.
-            let Some((base_pos, base_neg)) = effective_flags.get(&p.id).copied() else {
-                reject = Some(format!("missing current gate state for family '{}'", p.id));
-                break;
-            };
             // With nothing published yet the trial table IS the voter table.
             let (pos_alerts, neg_alerts) = if published_cands.is_empty() {
                 (vote_pos, vote_neg)
@@ -237,7 +261,11 @@ pub(super) fn run(
                 } else {
                     let mut trial = effective_facts.get(&p.id).unwrap_or(f_builtin).clone();
                     apply_candidate(&mut trial, &cand);
-                    let v = p.alert_flags(f_config, &trial);
+                    let v = if is_idor_cand {
+                        p.idor_alert_flags(f_config, &trial)
+                    } else {
+                        p.alert_flags(f_config, &trial)
+                    };
                     cache.put(trial_key, v);
                     v
                 }
@@ -403,13 +431,24 @@ pub(super) fn run(
         published_context.update(&(encoded_candidate.len() as u64).to_le_bytes());
         published_context.update(encoded_candidate.as_bytes());
         for (family_id, flags) in candidate_flags {
-            let Some((_, builtin)) = fam_tables.get(&family_id) else {
+            let Some((f_config, builtin)) = fam_tables.get(&family_id) else {
                 continue;
             };
             let effective = effective_facts
                 .entry(family_id.clone())
                 .or_insert_with(|| builtin.clone());
             apply_candidate(effective, &cand);
+            // IDOR trials score with the checker-only predicate; the
+            // accumulated gate context for later candidates keeps the
+            // general predicate.
+            let flags = if is_idor_cand {
+                prepared
+                    .iter()
+                    .find(|p| p.id == family_id)
+                    .map_or(flags, |p| p.alert_flags(f_config, effective))
+            } else {
+                flags
+            };
             effective_flags.insert(family_id, flags);
         }
     }

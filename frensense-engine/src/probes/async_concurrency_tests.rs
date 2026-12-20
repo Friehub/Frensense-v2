@@ -6,7 +6,6 @@
 use super::*;
 
 #[test]
-#[ignore = "Blind spot: Node.js EventEmitter emit/on dataflow"]
 fn probe_async_01_event_emitter() {
     let src = r#"
         export function test(req: any) {
@@ -46,7 +45,6 @@ fn probe_async_03_queue_microtask() {
 }
 
 #[test]
-#[ignore = "Blind spot: Promise.all array aggregation taint propagation"]
 fn probe_async_04_promise_all_aggregate() {
     let src = r#"
         export function test(req: any) {

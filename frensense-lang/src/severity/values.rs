@@ -4,8 +4,6 @@
 
 //! Helpers split out of `severity.rs` to keep that module readable.
 
-use super::*;
-
 /// A `,`-joined engine value list as a readable, backticked list.
 pub(super) fn value_list(joined: &str) -> String {
     joined

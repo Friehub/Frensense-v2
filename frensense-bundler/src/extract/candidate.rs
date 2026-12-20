@@ -124,6 +124,17 @@ pub enum Candidate {
         message: String,
         unbounded_product: bool,
     },
+    /// Object-level access-control (IDOR) finder call: a database/ORM read
+    /// whose query is keyed by an identity payload, plus the payload keys
+    /// that count as an object identity. This is the absence-rule candidate:
+    /// the positive alerts with no ownership proof, the negative proves one
+    /// (a scoped owner binding or a dominating guard against the principal).
+    IdorFinderSink {
+        call: String,
+        /// Identity payload keys the finder is keyed by (for example `_id`
+        /// or `account`).
+        keys: Vec<String>,
+    },
 }
 
 impl Candidate {
@@ -172,6 +183,11 @@ impl Candidate {
                     // receiver channel stays unchanged (`false` = do not
                     // block it), which is the constructor/transform shape.
                     tainted_receiver: false,
+                },
+                Candidate::IdorFinderSink { call, keys } => LearnedFactEntry::LanguageIdorSink {
+                    language: lang.to_string(),
+                    call: call.clone(),
+                    keys: keys.clone(),
                 },
                 Candidate::Sanitizer {
                     call,
@@ -274,6 +290,10 @@ impl Candidate {
             },
             Candidate::WeakCrypto { fact } => LearnedFactEntry::WeakCrypto(fact.clone()),
             Candidate::GuardBypass { fact } => LearnedFactEntry::GuardBypass(fact.clone()),
+            Candidate::IdorFinderSink { call, keys } => LearnedFactEntry::IdorFinderSink {
+                call: call.clone(),
+                keys: keys.clone(),
+            },
             Candidate::SchemaPolicy { fact } => LearnedFactEntry::SchemaPolicy(fact.clone()),
             Candidate::IntegerOverflowRule {
                 rule,
@@ -334,9 +354,10 @@ pub fn fact_key(e: &LearnedFactEntry) -> (String, String) {
             rule, when_call, ..
         } => ("policy".into(), format!("{rule}:{when_call}")),
         LearnedFactEntry::MemoryContract { name, .. } => ("mem".into(), name.clone()),
-        LearnedFactEntry::WeakCrypto(f) => {
-            ("weak_crypto".into(), format!("{}:{}", f.rule_id, f.call))
-        }
+        LearnedFactEntry::WeakCrypto(f) => (
+            "weak_crypto".into(),
+            format!("{}:{}:{:?}", f.rule_id, f.call, f.language),
+        ),
         LearnedFactEntry::GuardBypass(f) => (
             "guard_bypass".into(),
             format!(

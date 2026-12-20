@@ -24,7 +24,6 @@ fn probe_ml_01_go_http_command_injection() {
 }
 
 #[test]
-#[ignore = "Blind spot: Go channel send and receive dataflow propagation"]
 fn probe_ml_02_go_channel_concurrency() {
     let src = r#"
         package main

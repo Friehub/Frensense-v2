@@ -1092,7 +1092,7 @@ mod shape_dedup_tests {
         let finding = SinkFinding::builder()
             .function("handler")
             .sink("exec")
-            .arg_slot(0)
+            .arg_slot(frensense_engine::graph::svfg::ArgSlot::Arg(0))
             .alert(Some(SinkAlert {
                 sink: "exec".to_string(),
                 slot: 0,

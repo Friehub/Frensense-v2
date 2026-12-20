@@ -370,14 +370,15 @@ pub struct WeakCryptoFact {
     pub selector_slot: Option<usize>,
     /// Selector literals considered weak (compared case-insensitively against the argument at `selector_slot`).
     pub weak_selectors: Vec<String>,
-    /// Advisory severity label from the shared vocabulary owned by
-    /// `frensense-lang` ([`frensense_lang::severity::Severity`]); consumers
-    /// map it onto the three-tier reporting ladder.
+    /// Advisory severity label owned by `frensense-lang` ([`frensense_lang::severity::Severity`]); consumers map it onto the reporting ladder.
     #[cfg_attr(feature = "serialize", serde(default))]
     pub severity: String,
     /// Corpus-authored advisory observation.
     #[cfg_attr(feature = "serialize", serde(default))]
     pub message: String,
+    /// Language this rule was learned from (`FunctionIR::language`); `None` keeps it unscoped (legacy/default pack).
+    #[cfg_attr(feature = "serialize", serde(default))]
+    pub language: Option<String>,
 }
 
 /// One corpus-verified guard bypass fact (containment callee or credential sink).
@@ -426,8 +427,7 @@ pub enum HintKind {
     SecurityContext,
     /// [`super::FactTable::auth_guard_hints`]: a call is an authentication check.
     AuthGuard,
-    /// [`super::FactTable::jwt_algorithm_hints`]: an algorithm choice is
-    /// security-sensitive.
+    /// [`super::FactTable::jwt_algorithm_hints`]: an algorithm choice is security-sensitive.
     JwtAlgorithm,
     /// [`super::FactTable::credential_context_hints`]: an enclosing name marks
     /// credential context.

@@ -39,7 +39,7 @@ fn registry_covers_both_scopes() {
 /// `default_registry`, not an accident.
 #[test]
 fn default_registry_has_expected_size() {
-    assert_eq!(default_registry().len(), 13);
+    assert_eq!(default_registry().len(), 15);
     assert!(!default_registry().is_empty());
 }
 

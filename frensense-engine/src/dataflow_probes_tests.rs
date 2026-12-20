@@ -129,7 +129,6 @@ mod tier1_syntactic_probes {
     }
 
     #[test]
-    #[ignore = "Blind spot: Array map transform element-level propagation"]
     fn probe_06_array_map_transform() {
         let src = r#"
             export function test(req: any) {
@@ -164,7 +163,6 @@ mod tier1_syntactic_probes {
     }
 
     #[test]
-    #[ignore = "Blind spot: Multi-level nested object destructuring binding"]
     fn probe_09_object_destructuring_nested() {
         let src = r#"
             export function test(req: any) {
@@ -198,7 +196,6 @@ mod tier1_syntactic_probes {
     }
 
     #[test]
-    #[ignore = "Blind spot: Promise.then chaining callback resolution"]
     fn probe_12_promise_then_chain() {
         let src = r#"
             export function test(req: any) {
@@ -225,7 +222,6 @@ mod tier1_syntactic_probes {
     }
 
     #[test]
-    #[ignore = "Blind spot: Parenthesized IIFE expression callee resolution"]
     fn probe_14_iife_argument() {
         let src = r#"
             export function test(req: any) {
@@ -272,7 +268,6 @@ def test(request):
     }
 
     #[test]
-    #[ignore = "Blind spot: Object.assign in-place destination mutation"]
     fn probe_18_object_assign_target() {
         let src = r#"
             export function test(req: any) {
@@ -285,7 +280,6 @@ def test(request):
     }
 
     #[test]
-    #[ignore = "Blind spot: Array filter element content preservation"]
     fn probe_19_array_filter() {
         let src = r#"
             export function test(req: any) {
@@ -339,7 +333,6 @@ def test(request):
     }
 
     #[test]
-    #[ignore = "Blind spot: Python kwargs unpack lowering"]
     fn probe_23_python_kwargs_unpack() {
         let src = r#"
 def sink(cmd=None):
@@ -353,7 +346,6 @@ def test(request):
     }
 
     #[test]
-    #[ignore = "Blind spot: Python generator yield summary"]
     fn probe_24_python_generator_yield() {
         let src = r#"
 def gen(p):
@@ -383,7 +375,6 @@ def test(request):
     }
 
     #[test]
-    #[ignore = "Blind spot: Set collection forward heap modeling"]
     fn probe_26_set_collection_flow() {
         let src = r#"
             export function test(req: any) {
@@ -398,7 +389,6 @@ def test(request):
     }
 
     #[test]
-    #[ignore = "Blind spot: Map collection key-value association"]
     fn probe_27_map_collection_flow() {
         let src = r#"
             export function test(req: any) {
@@ -444,7 +434,6 @@ def test(request):
     }
 
     #[test]
-    #[ignore = "Blind spot: Python dict merge unpack AST lowering"]
     fn probe_31_python_dict_merge_unpack() {
         let src = r#"
 def test(request):
@@ -456,7 +445,6 @@ def test(request):
     }
 
     #[test]
-    #[ignore = "Blind spot: C snprintf format buffer taint propagation"]
     fn probe_32_c_snprintf_format_flow() {
         let src = r#"
             #include <stdio.h>
@@ -574,7 +562,6 @@ mod tier2_interprocedural_probes {
     }
 
     #[test]
-    #[ignore = "Blind spot: Callback parameter formal argument closure binding"]
     fn probe_55_callback_parameter_dispatch() {
         let src = r#"
             function runWith(cb: (data: any) => void, val: any) {
@@ -615,7 +602,6 @@ mod tier2_interprocedural_probes {
     // allocation. The probe used to "pass" because its local was named `w`,
     // Go's conventional `http.ResponseWriter` parameter name - a
     // cross-language source collision, not the relation under test.
-    #[ignore = "Blind spot: returned object field (callee-allocated container) has no cross-function heap edge"]
     #[test]
     fn probe_57_return_object_field() {
         let src = r#"
@@ -648,7 +634,6 @@ mod tier2_interprocedural_probes {
     }
 
     #[test]
-    #[ignore = "Blind spot: rest-parameter tuple lowering. Passed before only because `args` was a blanket source name."]
     fn probe_59_rest_parameters() {
         let src = r#"
             function executeFirst(...args: any[]) {
@@ -663,7 +648,6 @@ mod tier2_interprocedural_probes {
     }
 
     #[test]
-    #[ignore = "Blind spot: Spread argument tuple lowering into formal parameters"]
     fn probe_60_spread_arguments() {
         let src = r#"
             function executeTarget(safe: string, cmd: any) {
@@ -679,7 +663,6 @@ mod tier2_interprocedural_probes {
     }
 
     #[test]
-    #[ignore = "Blind spot: Python interprocedural kwargs dictionary unpacking"]
     fn probe_61_python_kwargs_interprocedural() {
         let src = r#"
 def execute_runner(**kwargs):
@@ -692,7 +675,6 @@ def test(request):
     }
 
     #[test]
-    #[ignore = "Blind spot: C pointer out-parameter dereference write"]
     fn probe_62_c_pointer_outparam() {
         let src = r#"
             #include <stdlib.h>
@@ -726,7 +708,6 @@ def test(request):
     }
 
     #[test]
-    #[ignore = "Blind spot: Fluent method chaining receiver identity"]
     fn probe_64_method_chaining_fluent() {
         let src = r#"
             class QueryBuilder {
@@ -771,7 +752,6 @@ def test(request):
     }
 
     #[test]
-    #[ignore = "Blind spot: Function prototype call and apply dispatch"]
     fn probe_66_call_apply_dispatch() {
         let src = r#"
             function runner(this: any, arg: any) {

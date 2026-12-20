@@ -21,6 +21,7 @@
 
 use serde::{Deserialize, Serialize};
 
+mod builtin_crypto_observations;
 mod values;
 use values::*;
 
@@ -563,17 +564,11 @@ fn render_observation(
 /// Returns `None` for rule ids these templates do not cover (learned
 /// bundle rule ids fall through to the generic shape).
 fn builtin_observation(rule: &str, params: &[(&'static str, String)]) -> Option<&'static str> {
+    if let Some(template) = builtin_crypto_observations::observation(rule, params) {
+        return Some(template);
+    }
     let has = |key: &str| params.iter().any(|(k, _)| *k == key);
     Some(match rule {
-        "weak_hash" if has("sel") => {
-            "Weak hash primitive '{sel}' selected by `{callee}`, not acceptable \
-             for passwords or security-sensitive digests (use bcrypt/argon2/scrypt \
-             or SHA-256+)"
-        }
-        "weak_hash" if has("callee") => {
-            "Weak hash function `{callee}`, not acceptable for passwords or \
-             security-sensitive digests (use bcrypt/argon2/scrypt or SHA-256+)"
-        }
         crate::rules::WEAK_HASH_WRAPPER if has("path") => {
             "Password hashing routed through opaque wrapper `{path}`, verify it \
              uses bcrypt/argon2/scrypt, not MD5/SHA-1"

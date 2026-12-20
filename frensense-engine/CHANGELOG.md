@@ -10,6 +10,348 @@ Built-in vocabulary tables live in `frensense-packgen`; the `.frc` envelope
 lives in `frensense-bundler`. Their changes appear here only when they alter
 what this crate does.
 
+## [0.18.2]
+
+### Added
+
+- **Monetary precision checks for all supported languages.** The new
+  `money_precision` non-dataflow checker reports two LLM-frequent finance
+  defects over the lowered IR: `money_float_storage` (CWE-682) fires when a
+  monetary value is declared as `float`/`double`/`f32`/`f64` or converted
+  through a binary-float parse (`parseFloat`, Python `float()`, Go
+  `strconv.ParseFloat`/`float64()`, C `atof`/`strtod`), and
+  `money_float_equality` (CWE-697) fires when a monetary value is compared
+  for exact equality (`==`/`!=`/`===`/`!==`) with floating-point evidence
+  such as a float literal, a float-typed value, or a `/` result in a
+  dynamic-typed language. Money names are token-split camelCase/snake_case
+  against a narrow noun table, and explicit minor-unit names (`amountCents`,
+  `price_minor`) and integer comparisons stay silent. Probes cover
+  TypeScript, Python, Go, Rust and C, so the check has no language-specific
+  branch.
+
+- **Monetary arithmetic checks for all supported languages.** Four more rules
+  on the `money_precision` checker catch LLM-frequent finance mistakes:
+  `money_currency_mixing` (CWE-682) flags arithmetic or comparison between
+  operands named for different ISO currencies (`usdAmount + eurAmount`),
+  `money_integer_division` (CWE-682) flags Python `//` and typed-integer `/`
+  on monetary values while excluding unit-scale literals (1/10/100/1000),
+  `money_rounding_drift` (CWE-682) flags rounding/flooring a monetary division
+  (`round(total / parts, 2)`, `Math.round(total / parts * 100) / 100`) without
+  remainder distribution, and `money_truncation` (CWE-681) flags
+  floor/trunc/int conversions of fractional monetary values. Money-ness and
+  currency propagate through copies, arithmetic and calls over the IR, and
+  probes cover TypeScript, Python, Go, Rust and C.
+
+- **Route authentication coverage for TypeScript handlers.** The new
+  `route_auth` checker (`route_auth_missing`) reports a TypeScript route
+  handler that performs a sensitive action without an effective authentication
+  guard. A guard counts when it is an entry guard (Express middleware argument
+  or `router.use(...)`, a NestJS decorator such as `@UseGuards(AuthGuard)`, or
+  a Next.js/Express auth middleware), or when an auth-conditioned branch that
+  rejects and exits dominates the action. Sensitivity is structural - a
+  mutating HTTP method, a DB/ORM finder, a sink signature, a privileged route
+  name, or request-field access - while credential entry points such as login,
+  signup, password reset and health checks stay silent. The check consumes the
+  default-pack `auth_guard_hints` / `credential_context_hints` through a
+  shared `FactTable` matcher, and the auth-condition/principal proofs moved
+  into `analysis/forward/auth_guard.rs` so the authorization checker and IDOR
+  suppression use the same mechanism.
+- **Route metadata is extracted from registration, middleware, decorators and
+  Next.js file paths.** `harness/routes.rs` records the method and pattern of
+  Express/NestJS/Python route registrations, attaches middleware guards only
+  to later routes on the same receiver, associates decorators with the next
+  method/function only, and gives App Router `route.ts` exports their
+  method-and-path and pages/api default handlers their `ANY` path. Earlier
+  middleware arguments no longer become the route target, so a middleware
+  helper is not analyzed as the handler.
+
+### Fixed
+
+- **A guarded IDOR query no longer emits a duplicate `Idor`-class taint
+  finding.** The authorization checker already suppresses a finder call that
+  binds an owner field (or the keyed identity value) to the authenticated
+  principal, but the taint emitter still reported the same call because it
+  only knew the dominating auth-guard bound. `analysis::forward::idor_guard`
+  now mirrors the checker's scoped proof - a principal-valued keyed argument
+  or an owner field (`*_id` / `*Id` / `*ID` or declared IDOR key) whose stored
+  value is a principal - and suppresses the taint emission, so a guarded
+  negative stays silent both during replay-gate trials and in a consumer scan.
+  The auth-guard suppression helpers moved out of `predicates.rs` into the
+  new module (`predicates.rs` 1108 -> 956 lines).
+
+## [0.18.1]
+
+### Changed
+
+- **A policy rule name that carries a receiver is matched against the whole
+  call path.** `WeakPrimitiveRule` entries were matched on the callee's last
+  segment only, so a pack entry for `Math.random` also fired on any unrelated
+  `.random()` (`rng.random()`, a `random()` method on a user object). A rule
+  name containing `.` now compares against the resolved receiver path
+  (`Math.random`, `random.randint`); undotted names keep the last-segment
+  match, so `createHash` and `hash` behave exactly as before. Needed for the
+  `weak_random` pack table, which must not collapse `crypto.randomUUID` or a
+  user object's `.random()` into the PRNG rule.
+
+### Fixed
+
+- **`requires_credential_context` now gates the bare-call shape too.** The
+  flag only guarded the selector shape (`createHash('md5')`), so a rule
+  listed under `bare_calls` fired everywhere regardless of its declared
+  context. No shipped rule changed behavior (the built-in bare `md5`/`sha1`
+  entries declare `requires_credential_context: false`), but a pack rule that
+  is only a violation in a credential context - a predictable PRNG feeding a
+  token - could not be expressed.
+
+## [0.18.0]
+
+### Breaking
+
+- **`WeakCryptoFact` gained `language: Option<String>`.** A bundle-learned
+  rule now carries the language its family was written in; `None` keeps the
+  legacy/default-pack unscoped behavior. Every constructor must set the
+  field, and the `.frc` payload layout for the `weak_crypto` variant moved
+  (`frensense-bundler`'s `BUNDLE_VERSION` 14).
+
+### Fixed
+
+- **Learned weak-crypto rules are language-scoped.** The weak-hash checker
+  matched only the call's last segment, so a rule learned from a Python
+  family (`fast_hash`, `app.run`) fired on a TypeScript call with the same
+  name. `WeakCryptoFact::language` is compared against
+  `FunctionIR::language`; an unscoped rule (`None`) still applies to every
+  language, which is what the default pack and older bundles carry.
+
+## [0.17.0]
+
+### Fixed
+
+- **Python container literals keep their shape, and `Object.assign` copies
+  fields.** `{...}`, `[...]`, `(...)` and `{a, b}` were not classified, so the
+  lowering collapsed a dict to its last value and `merged["cmd"]` after
+  `{**base, "mode": "fast"}` read the wrong variable. They are
+  `NodeRole::Composite` now, with `pair` entries keyed, which also gives
+  `d["k"]` field-sensitive reads. `Object.assign(dst, src)` repeats every field
+  store the function makes on `src` onto `dst`, and a keyed read of a merged
+  dict finds them. `probe_31_python_dict_merge_unpack` and
+  `probe_18_object_assign_target` pass un-ignored.
+- **A method that returns its receiver keeps the object.** `return this` makes
+  the call result the same object, so `qb.setCommand(x).build()` resolves
+  `build`. The verdict moves from `Clean` to `Unknown`; the probe still fails on
+  the store read, so it stays ignored.
+- **Four more call shapes now carry their data across the call boundary.**
+  - A function value passed to a callee that then calls it:
+    `runWith(cb, val)` with `cb(val)` inside. The callee's own arguments now
+    feed the callback body from its first formal.
+  - Spread arguments: `f(...args)` passed the array as ONE value, so the
+    callee's later formals never bound. Each element store now feeds the
+    formal at its position, through the copy chain.
+  - A container the callee allocates and returns: `wrap(x).data`. The
+    callee's stores on the returned object now feed the caller's field reads
+    of the call result.
+  - Event registration and dispatch: `bus.on("x", handler)` makes `handler`
+    the target of `bus.emit("x", v)` on the same receiver, and the event name
+    is not passed as an argument.
+  `probe_55_callback_parameter_dispatch`, `probe_60_spread_arguments`,
+  `probe_57_return_object_field` and `probe_async_01_event_emitter` pass and
+  are un-ignored. The passes moved to `analysis/forward/returned.rs`,
+  `analysis/forward/closure.rs` and `graph/callgraph/events.rs` so no file grew
+  past its size limit.
+- **A call resolves through the program shapes it used to drop.** Three gaps,
+  all in how a call site finds its target: an inline IIFE callee
+  (`((v) => { eval(v); })(req.body.x)`) lowered to `CallPointer { func_ptr:
+  Unknown }` because the callee was a function expression, so the body had no
+  caller and its sink saw nothing; a call to one of the function's own
+  parameters (`cb(val)`) was recorded as an external callee named `cb`; and
+  `fn.call(thisArg, ...)` / `fn.apply(thisArg, [..])` named no method, so the
+  receiver function was never the target. The call now points at the extracted
+  `<fn@N>` body, a call to a parameter is a call through a function value (the
+  callback pass binds it), and `.call`/`.apply` resolve to the receiver plus a
+  one-slot argument shift. `probe_14_iife_argument` and
+  `probe_66_call_apply_dispatch` pass un-ignored.
+- **Go's `append` is modelled, so `a = append(a, r.FormValue("c"))` and a later
+  `exec.Command("sh", "-c", a[0])` report.** `append` is a builtin, not a
+  method, so the receiver-mutating method list never saw it: the new element got
+  no heap store and the result carried no element source. Argument 0 is now the
+  container for both.
+- **Six more language shapes carry their data to the sink.**
+  - Python `yield` is a return, so the yielded value reaches the caller's loop
+    variable and a sink in the loop body sees it.
+  - A Go channel send writes the channel, so a receive on it reads the sent
+    value.
+  - A C out-parameter: `f(&x)` now links `x` to the callee's writes through
+    the pointer, keyed on the `AddressOf` argument.
+  - Constant propagation no longer prunes a variable whose address escapes
+    (`ValueInfo::address_taken`), which the out-parameter edge needs.
+  - A struct field read keeps its guard facts across lowered temporaries of
+    the same member path, so an early-return guard still refines it.
+  - A numeric method name is an element call (`table[0](x)`) and resolves
+    through the slot's store source.
+  `probe_24_python_generator_yield`,
+  `probe_ml_02_go_channel_concurrency`, `probe_62_c_pointer_outparam`,
+  `probe_fin_02_c_function_pointer_strategy_vtable`,
+  `probe_fin_03_ring_buffer_zero_alloc_slots` and
+  `probe_ps_01_early_return_guard` pass and are un-ignored. The new passes live
+  in `graph/callgraph/element_calls.rs`, `graph/svfg/builtins.rs`,
+  `analysis/value_addr.rs`, `analysis/value_info.rs` and
+  `analysis/taint/engine/guard_paths.rs`, so no file grew past its size limit.
+- **Named arguments, class receivers and container transforms keep their
+  data.** Three more shapes lost the flow at a call boundary.
+  - A Python keyword argument (`run(cmd=q)`) bound to the callee's positional
+    slot, so a callee that reads `param.get("name")` from its formals saw no
+    source. The new pass keys an argument on its own name and joins it to that
+    formal read. `probe_61_python_kwargs_interprocedural` passes.
+  - `this` and `super` were not identifiers, so a method body that read
+    `this.field` had no receiver. They lower as `NodeRole::Identifier` now,
+    every method gets a receiver formal named `this` at slot 0, and a call
+    that returns its receiver records a receiver alias, so two calls on one
+    object pair their `this.field` store and load. A constructor guess from an
+    uppercase name may only bind a bare program name, never a
+    class-qualified key, which keeps package-scoped sinks correct.
+    `probe_64_method_chaining_fluent` passes.
+  - `map`, `filter`, `slice`, `concat`, `Promise.all` and `append` return a
+    new container, so an element read of the result matched no store. The
+    object-root pass follows those transforms to the source container.
+    `probe_async_04_promise_all_aggregate` passes.
+  The new passes live in `analysis/forward/named_args.rs`,
+  `analysis/forward/receiver_edges.rs` and
+  `analysis/forward/heap_model.rs`.
+
+### Breaking
+
+- **A call operand is a type, not a sentinel index (#282).** `ArgSlot` is
+  now `Receiver | Arg(u32)`; `SinkFinding::arg_slot`,
+  `NodeKind::ActualArg::arg_index`, `PathStep::CallArgument::slot`,
+  `FunctionEntry::arg_slots` and `SinkFindingBuilder::arg_slot` use it, and
+  `RECEIVER_ARG_INDEX` is gone. `usize::MAX` was not an argument position, it
+  overflowed on `arg_slot + 1`, and it serialized as a 64-bit number that has no
+  meaning on a 32-bit host. One sentinel now names a receiver in every format:
+  `u32::MAX`. The `svfg/v1` artifact already wrote it, and the `Svfg` serde
+  form (`serialize` feature) wrote `u64::MAX` until now; its `arg_index` field
+  narrowed from `u64` to `u32`, so `Svfg` bytes written by an earlier release
+  are unreadable. Matching on `ArgSlot` needs a `_` arm (`#[non_exhaustive]`).
+- **Grammar-fact lookups follow the naming and typing conventions (#284).**
+  `FactTable::get_grammar_role` is now `grammar_role`, and
+  `FactTable::has_grammar_feature` is now `learns_feature`, returning `bool`.
+  The old `Option<bool>` documented a denial state that never existed: a `.frc`
+  bundle adds a feature the built-in spec does not know, and `false` now means
+  "the bundle has no opinion, fall back to the spec". The ten lowering call
+  sites and both test files follow the new names.
+
+- **Serialized IR identifiers are fixed-width `u32` (#283).** `VarId`,
+  `BlockId`, `NodeKey::instr_idx`, `ExtractValue::index` and every source span
+  used to serialize as `usize`: 8 bytes each on a 64-bit host, and a value that
+  needs all 64 bits (the receiver sentinel) could not be decoded on a 32-bit
+  host at all. They now encode as `u32` through `ir::wire`, and a value that
+  does not fit is refused with a named error instead of being truncated. Any
+  `FunctionIR` bytes written by an earlier version are unreadable; the
+  in-memory representation is still `usize`.
+- **`NodeKind` is now `#[non_exhaustive]` (#263).** Downstream crates can no
+  longer exhaustively match or directly construct `NodeKind` without a
+  wildcard arm; adding new node kinds in future releases is now additive.
+- **`SvfgNode` no longer implements `Serialize`/`Deserialize`, and `Svfg::nodes`
+  is now `pub(crate)` (#266).** Use `Svfg::nodes()`, `Svfg::node_count()`, and
+  the canonical `Svfg` / `SvfgArtifact` codecs instead of inspecting or
+  serializing runtime `FxHashMap`/`FxHashSet` fields.
+
+### Added
+
+- **A graph key says what it is (`KeyRole`).** `NodeKey::role` returns
+  `Var`, `CallSite`, `TerminatorUse` or `Param { slot }`, so a reader no longer
+  compares `VarId(usize::MAX)` or `usize::MAX - 1` to find out which node it
+  holds. The reserved indices live once in `graph::svfg::key_role`, the builder
+  uses `NodeKey::call_site`, `NodeKey::terminator_use` and `NodeKey::param`
+  instead of arithmetic, and the artifact's sentinel band is sized from the
+  same constants with a compile-time check. The `svfg/v1` bytes do not move:
+  the pinned-bytes test still passes.
+- **Content-addressed lowering cache (`GraphStore`, #262).** A scan that
+  repeats over the same tree can skip lowering a file whose content, path and
+  engine identity did not change. `ProgramBuilder::with_graph_store` attaches
+  a store, `ProgramBuilder::graph_store_stats` reports hits and misses, and the
+  new `graph-cache` feature (it pulls `serde` and `bincode`) enables the pair.
+  `ProgramBuilder::with_cache_context` names the knowledge the lowering ran
+  under (for example `frensense_bundler::format::default_pack_blake3_hex()`),
+  so a changed pack or bundle starts a fresh set of keys. Without a context, a
+  scan that supplies a fact table is not cached: facts decide which calls are
+  route registrations, so an unnamed table cannot be trusted to reuse an entry.
+  The store writes one file per input, named by a hash of path, extension,
+  source text, that context, `IR_FINGERPRINT` and the engine version; `put`
+  writes a temporary file and renames it, so a reader never sees a partial
+  entry; every
+  `put` evicts by age and by size in a deterministic order (oldest first). A
+  missing, truncated, foreign or corrupt entry is a clean miss that deletes the
+  file and rebuilds it, never a wrong graph. Measured on
+  `frensense-engine/src` (233 files, release): a cold run lowered in 2 693 ms
+  and wrote 8.1 MiB; a warm run served all 233 files from the store in 992 ms
+  (2.7x on the lowering phase), and every function came out byte-identical.
+  On a real tree (`friehub-core/sites`, 153 JS/TS files, release, shipped
+  default pack, 155 findings) a cold scan took 3 250 ms with 1 436 ms of
+  lowering; the warm scan took 2 199 ms with 518 ms of lowering, 153 hits,
+  0 misses, and the same 155 findings. Editing one file gave 152 hits and
+  1 miss. A companion template still bypasses the cache, because it adds a
+  second source to lower. The store is off unless a caller constructs one; the
+  CLI has no flag for it yet.
+- **Public read-only SVFG traversal (#264).** Added `Svfg::nodes`,
+  `Svfg::node_count`, `Svfg::successors`, `Svfg::predecessors`,
+  `Svfg::edge_class`, and promoted `Svfg::edge_count` and
+  `NodeKey::instruction` to `pub`. Missing keys yield empty iterators.
+- **Structural equality for `Svfg` and `SvfgNode` (#265).** Implemented
+  order-independent `PartialEq` and `Eq` on `Svfg` and `SvfgNode`.
+- **Versioned `svfg/v1` export (`SvfgArtifact`, `EdgeClass`,
+  `SVFG_SCHEMA_VERSION = 1`, `IR_FINGERPRINT`) (#259).** `Svfg::to_artifact`
+  exports a canonical, fixed-width `u32` artifact with magic `"FSVFG\0"`,
+  `IR_FINGERPRINT`, source spans, sorted nodes, and typed edges (`DefUse`,
+  `IntraInstr`, `Mem`, `Heap`, `BufferBuiltin`, `ParamIn`, `ParamOut`,
+  `Receiver`, `Suppressed`). `SvfgArtifact::to_bytes` / `from_bytes` reject
+  magic, schema version, and fingerprint mismatches with named
+  `SvfgArtifactError` variants.
+- **Whole-program graph artifact (`ProgramArtifact`, #260).**
+  `ProgramSvfg::to_program_artifact` exports the interprocedural graph in the
+  same `svfg/v1` envelope (`PROGRAM_MAGIC "FPGMG\0"`,
+  `PROGRAM_SCHEMA_VERSION`, `IR_FINGERPRINT`): `functions[]` with file,
+  `signature_hash`, node range, `TaintSummary` and per-call-site resolution
+  state, `nodes[]` with a function index, and typed `edges[]` that add
+  `ParamIn`, `ParamOut`, `Receiver`, `HeapCross` and `Closure` to the local
+  classes; a receiver edge keeps `Receiver` even though it ends at a formal
+  parameter. Suppressed pass-through edges stay in the artifact labelled
+  `Suppressed`, and `suppressed_edges_excluded` says the walker skips them, so a
+  consumer rebuilds the exact edge set of the backward engine.
+  `ProgramArtifact::size` reports nodes and edges by class, matching the
+  `scan` graph-size telemetry. Pinned bytes:
+  `frensense-engine/tests/fixtures/svfg-program-v1-two-fn.pgm`
+  (`FRENSENSE_WRITE_PROGRAM_FIXTURE=1` regenerates).
+
+### Fixed
+
+- **Container elements survive copying calls (#107, #197).** `map`, `filter`,
+  `slice`, `concat`, `flatMap`, `toSorted`, `toReversed`, `sort` and `reverse`
+  return a new container, so an element read of the result (`qs[0]`) matched no
+  store and the flow stopped there. The SVFG heap pass now answers a read from
+  the container the elements came from, following SSA copies and chains of
+  calls. `[req.body.payload].map(x => x)`, `.filter(..)` and
+  `[req.query.q].map(x => "SELECT " + x)` now report, while a literal element
+  stays clean. The `probe_06_array_map_transform` blind-spot probe is enabled.
+
+- **An inline callback keeps its argument slot.** A function value passed
+  straight into a call (`xs.map((n) => "SELECT " + q)`) has no operand of its
+  own: extraction moves its body into a dedicated IR, so the argument vanished
+  and the call lowered one argument short
+  (`CallVirtual { method: "map", args: [] }`). The call graph had no callback
+  to resolve, the callback's result never reached the call's destination, and
+  the flow was lost: `exec(qs[0])` read clean (#197, JavaScript form). The slot
+  now holds the extracted IR's name, the same reference a callback passed by
+  name already used, through one shared rule
+  (`ir::lowering::positional_fn_name`) that the extractor and the call lowering
+  both call. On the reproduction the whole-program graph gains the callback's
+  `ParamOut` edge into the call destination, its `Receiver` edge from the
+  array, and its `Closure` edge from the capturing scope; the scan reports
+  `taint.command-injection` where it printed nothing, and a callback that
+  returns a constant stays clean.
+- **Canonical `Svfg` serialization (#266).** `Svfg`'s `Serialize` /
+  `Deserialize` impls now encode a decoupled canonical DTO sorted by
+  `(block, instr, var)` and `(from, to, class)` with one record per edge
+  instead of emitting duplicate `successors` and `predecessors` hash sets.
+
 ## [0.16.0]
 
 ### Added
@@ -32,6 +374,15 @@ what this crate does.
 
 ### Fixed
 
+- **Call-graph cycles keep their pass-through edges.** The summary pass
+  previously ran once in DFS post-order and suppressed conservative
+  `arg -> result` pass-through edges as soon as any callee had a summary, so
+  a cycle member could hold a stale `false` while a sibling had none and let a
+  caller delete a sound over-approximation. `ProgramSvfg` now condenses the
+  call graph into strongly connected components (iterative Tarjan), iterates
+  each component to a bounded fixpoint, marks cycle members
+  `TaintSummary::partial`, and suppresses pass-through edges only when every
+  resolved callee has a complete (non-partial) summary.
 - **A tuple assignment binds each name to its own element.** `a, b = q, "x"`
   lowered the whole right side once and bound the same value to both targets,
   so both names read the last element (`"x"`) and `a` never carried `q`. Every
@@ -51,6 +402,20 @@ what this crate does.
   `qs = ["SELECT " + q for _ in range(2)]`). The comprehension now binds its
   `for` clause targets and builds a one-element array from the element
   expression. The JavaScript `.map` form of the same issue is not fixed.
+
+### Removed
+
+Narrowed internal helpers and intermediate DTOs from the public surface (since
+`0.11.0`) to what frontends actually call:
+
+- `analysis::taint::engine::{CutSite, SinkFindingBuilder::{cut_sites, sink_span, suppressions}}`
+  and `analysis::value::Value::{interval, join}`
+- `checks::memory_summary::MemorySummaryRegistry::{consumes_params, return_capacity, returns_fresh}`
+- `debug_flags::{DebugFlags::get, rss_kb}` and `dbg_trace!`
+- `ir::{TEMPLATE_SINK_CALL, function::{BasicBlock::phis, Instruction::dest, Phi}, lowering::context::LoweringContext}`
+- `scan::{PreparedProgram::files, ProgramBuilder::add_file, prepare}`
+- `telemetry::PARTIAL_SAMPLE`
+- `analysis::taint::facts::FactTable::{add_class_scoped_sanitizer, is_sink_call_scoped, propagator_blocks_receiver, qualify_sink_base_kinds, qualify_sink_role, sanitizer_classes}`
 
 ## [0.15.0]
 
