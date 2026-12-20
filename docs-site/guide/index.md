@@ -11,28 +11,23 @@ const { theme } = useData()
 
 # Frensense overview
 
-Frensense looks through your source code for security mistakes before the code
-ever runs. It follows the information that comes in from users and keeps track
-of where that information ends up. It reports a problem only when such
-information can actually reach something dangerous, such as a database query,
-a shell command or a page that gets written to the browser. Each report shows
-the route the information took, step by step, with the file and line of every
-step, so you can read it and judge for yourself instead of trusting the tool.
+Frensense is a deterministic static analyser. It follows untrusted input from
+where it enters your program to the dangerous call it reaches, then reports the
+full path with a file and line for every step. You can read the finding and
+judge it yourself.
 
-It is one program that installs once. Scanning a project, watching files as you
-edit them, acting as a helper for an AI coding agent (`frensense mcp`) and
-acting as a helper for your editor (`frensense lsp`) are all commands of the
-same `frensense` program.
+It ships as one binary with three surfaces. `frensense` scans a project,
+`frensense mcp` lets an AI coding agent check its own edits, and `frensense lsp`
+puts the same findings in your editor. All three run the same engine.
 
-::: warning What to expect
-Frensense is young and deliberately conservative about what it reports, which
-means it **misses real vulnerabilities**. The current score, the per-class
-breakdown and the cases it does not cover are published from CI on the
-[benchmark record](/architecture/benchmarks). Treat a scan that reports nothing
-as "nothing found", not "nothing there".
+::: warning Conservative by design
+Frensense is young and deliberately quiet: it **misses real vulnerabilities**.
+Published recall, per-class results and known gaps live in the
+[benchmark record](/architecture/benchmarks). A scan with no findings means
+"nothing found", not "nothing there".
 :::
 
-## Choose your path
+## Start here
 
 | I want to... | Go to |
 | --- | --- |
@@ -79,24 +74,24 @@ on the engine knowing the framework's sources and sinks, which is what
 
 ## How a finding is produced
 
-1. Each file is parsed and converted to a small intermediate form.
+1. Each file is parsed and lowered to a small intermediate form.
 2. The engine builds a graph of how values move between variables, functions
    and objects across the whole project.
-3. It asks one question per dangerous call: can a value from an untrusted
-   source reach this argument without passing through a sanitizer or a guard?
-4. If yes, you get a finding with the path. If the engine cannot tell (for
-   example, a value comes from code it cannot see), it stays quiet rather than
-   guessing. `frensense --explain` lists those silent spots.
+3. For each dangerous call it asks one question: can a value from an untrusted
+   source reach this argument without passing a sanitizer or a guard?
+4. If it can, you get a finding with the path. If the engine cannot tell — for
+   example, the value comes from code it cannot see — it stays quiet rather
+   than guessing. `frensense --explain` lists those silent spots.
 
-The same input always gives the same output. There is no model, no network
+The same input always produces the same output. There is no model, no network
 call and no sampling in the scan. See [Architecture](/architecture/) for the
 details.
 
 ## Status
 
 Frensense is at version <span class="frensense-version">v{{ theme.version }}</span>. The
-documentation for the earlier 1.x line is kept at [/v1/](/v1/). Version 2
-is a rebuild of the engine.
+documentation for the earlier 1.x line is kept at [/v1/](/v1/). Version 2 is a
+rebuild of the engine.
 
 <llm-only>
 

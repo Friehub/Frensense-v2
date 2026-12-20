@@ -183,7 +183,12 @@ function linePoints(key: 'npm' | 'crates'): string {
 
 <template>
   <div class="download-strip">
-    <h2 class="download-strip__title">Download Frensense</h2>
+    <p class="download-strip__eyebrow">Install</p>
+    <h2 class="download-strip__title">One binary. Pick your path.</h2>
+    <p class="download-strip__lede">
+      Install with Cargo or npm, or download a prebuilt binary. No runtime
+      dependencies and no network access during a scan.
+    </p>
 
     <div class="download-strip__grid">
       <div class="dl-card dl-card--registry">
