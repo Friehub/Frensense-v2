@@ -85,6 +85,11 @@ detail and the language changelog carries the rule cards.
 
 ### Changed
 
+- **Bundle format 14.** A learned weak-crypto fact now carries the language it
+  was taught in, so a bundle built by this release needs this release or newer;
+  an older binary refuses it by the envelope version rather than misreading the
+  payload. Existing bundles keep loading, and unscoped facts keep their
+  previous behavior (`frensense-bundler` 0.12.1).
 - **A finding says which call operand it came from, without a magic number.**
   `--explain-json` wrote `arg_slot: 18446744073709551615` for a method's
   receiver, a value that is not an argument position and does not exist on a
