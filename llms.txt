@@ -46,6 +46,7 @@ npm install -g @friehub/frensense    # prebuilt binary, no Rust needed
 ### Start here
 
 - [Overview](https://frensense.friehub.cloud/guide.md): What Frensense is, what it scans, and where to go next.
+- [Built-in rules](https://frensense.friehub.cloud/rules.md): Every built-in taint rule and check rule that ships with Frensense, grouped by language.
 - [Install](https://frensense.friehub.cloud/guide/installation.md): Install the frensense binary with Cargo, npm, or a release download.
 - [Your first scan](https://frensense.friehub.cloud/guide/first-scan.md): Scan a small vulnerable app, read the finding, and learn what the exit code means.
 - [CLI reference](https://frensense.friehub.cloud/guide/cli.md): Every frensense command, flag, output format and exit code.
@@ -80,6 +81,7 @@ npm install -g @friehub/frensense    # prebuilt binary, no Rust needed
 ### Start here
 
 - [Overview](https://frensense.friehub.cloud/guide.md): What Frensense is, what it scans, and where to go next.
+- [Built-in rules](https://frensense.friehub.cloud/rules.md): Every built-in taint rule and check rule that ships with Frensense, grouped by language.
 - [Install](https://frensense.friehub.cloud/guide/installation.md): Install the frensense binary with Cargo, npm, or a release download.
 - [Your first scan](https://frensense.friehub.cloud/guide/first-scan.md): Scan a small vulnerable app, read the finding, and learn what the exit code means.
 - [CLI reference](https://frensense.friehub.cloud/guide/cli.md): Every frensense command, flag, output format and exit code.
@@ -114,6 +116,7 @@ npm install -g @friehub/frensense    # prebuilt binary, no Rust needed
 ### Start here
 
 - [Overview](https://frensense.friehub.cloud/guide.md): What Frensense is, what it scans, and where to go next.
+- [Built-in rules](https://frensense.friehub.cloud/rules.md): Every built-in taint rule and check rule that ships with Frensense, grouped by language.
 - [Install](https://frensense.friehub.cloud/guide/installation.md): Install the frensense binary with Cargo, npm, or a release download.
 - [Your first scan](https://frensense.friehub.cloud/guide/first-scan.md): Scan a small vulnerable app, read the finding, and learn what the exit code means.
 - [CLI reference](https://frensense.friehub.cloud/guide/cli.md): Every frensense command, flag, output format and exit code.
@@ -148,6 +151,7 @@ npm install -g @friehub/frensense    # prebuilt binary, no Rust needed
 ### Start here
 
 - [Overview](https://frensense.friehub.cloud/guide.md): What Frensense is, what it scans, and where to go next.
+- [Built-in rules](https://frensense.friehub.cloud/rules.md): Every built-in taint rule and check rule that ships with Frensense, grouped by language.
 - [Install](https://frensense.friehub.cloud/guide/installation.md): Install the frensense binary with Cargo, npm, or a release download.
 - [Your first scan](https://frensense.friehub.cloud/guide/first-scan.md): Scan a small vulnerable app, read the finding, and learn what the exit code means.
 - [CLI reference](https://frensense.friehub.cloud/guide/cli.md): Every frensense command, flag, output format and exit code.
@@ -182,6 +186,7 @@ npm install -g @friehub/frensense    # prebuilt binary, no Rust needed
 ### Start here
 
 - [Overview](https://frensense.friehub.cloud/guide.md): What Frensense is, what it scans, and where to go next.
+- [Built-in rules](https://frensense.friehub.cloud/rules.md): Every built-in taint rule and check rule that ships with Frensense, grouped by language.
 - [Install](https://frensense.friehub.cloud/guide/installation.md): Install the frensense binary with Cargo, npm, or a release download.
 - [Your first scan](https://frensense.friehub.cloud/guide/first-scan.md): Scan a small vulnerable app, read the finding, and learn what the exit code means.
 - [CLI reference](https://frensense.friehub.cloud/guide/cli.md): Every frensense command, flag, output format and exit code.
@@ -216,6 +221,7 @@ npm install -g @friehub/frensense    # prebuilt binary, no Rust needed
 ### Start here
 
 - [Overview](https://frensense.friehub.cloud/guide.md): What Frensense is, what it scans, and where to go next.
+- [Built-in rules](https://frensense.friehub.cloud/rules.md): Every built-in taint rule and check rule that ships with Frensense, grouped by language.
 - [Install](https://frensense.friehub.cloud/guide/installation.md): Install the frensense binary with Cargo, npm, or a release download.
 - [Your first scan](https://frensense.friehub.cloud/guide/first-scan.md): Scan a small vulnerable app, read the finding, and learn what the exit code means.
 - [CLI reference](https://frensense.friehub.cloud/guide/cli.md): Every frensense command, flag, output format and exit code.

@@ -49,9 +49,10 @@ C++ is not supported. Files in other languages are skipped.
 
 ## What it reports
 
-Every built-in rule has a stable id and a CWE number. Run `frensense explain`
-to list them, or `frensense explain <rule-id>` for the explanation and fix
-advice of one.
+Every built-in rule has a stable id and a CWE number. See
+[Built-in rules](/rules) for the full list per language. Run
+`frensense explain` to list them from the CLI, or `frensense explain <rule-id>`
+for the explanation and fix advice of one.
 
 * **Taint flows (`taint.*`):** untrusted input reaching a dangerous call.
   These include SQL, NoSQL, command, code, template, LDAP and XPath injection,
