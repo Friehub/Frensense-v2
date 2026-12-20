@@ -150,6 +150,7 @@ const DOCS_SIDEBAR = [
     text: 'Start here',
     items: [
       { text: 'Overview', link: '/guide/' },
+      { text: 'Built-in rules', link: '/rules' },
       { text: 'Install', link: '/guide/installation' },
       { text: 'Your first scan', link: '/guide/first-scan' },
       { text: 'CLI reference', link: '/guide/cli' }
@@ -260,6 +261,7 @@ export default withMermaid(defineConfig({
     downloadStats,
     nav: [
       { text: 'Docs', link: '/guide/', activeMatch: '^/(guide|architecture|corpus)/' },
+      { text: 'Rules', link: '/rules', activeMatch: '^/rules' },
       { text: 'Bundles', link: '/bundles', activeMatch: '^/bundles' },
       {
         text: 'Rust API',
