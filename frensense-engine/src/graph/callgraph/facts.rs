@@ -76,6 +76,22 @@ pub(super) fn per_function_facts<'a>(
     facts
 }
 
+/// The formal slot `name` binds in `ir`, when the function has a parameter
+/// spelled that way.
+///
+/// A call to a parameter is a call through a function value even when the
+/// source spells it as a plain name: `function runWith(cb, val) { cb(val); }`
+/// lowers to `CallStatic { func: "cb" }`, so the call graph used to record `cb`
+/// as an external callee and never link the callback its callers pass in.
+pub(super) fn param_slot_by_name(ir: &FunctionIR, name: &str) -> Option<usize> {
+    ir.parameters.iter().position(|v| {
+        ir.var_metadata
+            .get(v)
+            .and_then(|m| m.source_name.as_deref())
+            == Some(name)
+    })
+}
+
 /// Which formal parameters each function CALLS as a function pointer:
 /// `(fn_name, param_slot)`, the two-step higher-order treatment.
 pub(super) fn called_parameters(
@@ -85,6 +101,13 @@ pub(super) fn called_parameters(
     for (fname, ir) in irs {
         for block in ir.blocks.values() {
             for instr in &block.instructions {
+                // A named call to a parameter (`cb(val)`) is the same event as
+                // a pointer call on it.
+                if let Instruction::CallStatic { func, .. } = instr
+                    && let Some(slot) = param_slot_by_name(ir, func)
+                {
+                    called_params.insert(((*fname).clone(), slot));
+                }
                 let func_ptr: Option<&Operand> = match instr {
                     Instruction::CallPointer { func_ptr, .. } => Some(func_ptr),
                     _ => None,

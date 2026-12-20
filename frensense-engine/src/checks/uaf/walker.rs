@@ -169,13 +169,13 @@ impl<'a> Walker<'a> {
                     let NodeKind::ActualArg { arg_index, .. } = sn.kind else {
                         continue;
                     };
-                    if arg_index == usize::MAX {
+                    let crate::graph::svfg::ArgSlot::Arg(slot) = arg_index else {
                         continue;
-                    }
+                    };
                     let Some(callee_fi) = self.single_callee(fi, &s) else {
                         continue;
                     };
-                    let Some(blocks) = self.scan_callee_frees(callee_fi, arg_index) else {
+                    let Some(blocks) = self.scan_callee_frees(callee_fi, slot as usize) else {
                         continue;
                     };
                     if blocks.is_empty() {
@@ -340,7 +340,7 @@ impl<'a> Walker<'a> {
         let fe = &prog.functions[callee_fi];
         let ir = fe.ir;
         let param_var = *ir.parameters.get(param_idx)?;
-        let start = NodeKey::instr(ir.entry_block, usize::MAX - 2 - param_idx, param_var);
+        let start = NodeKey::param(ir.entry_block, param_idx, param_var);
         let svfg = &fe.svfg;
         svfg.node(&start)?;
         let mut seen: FxHashSet<NodeKey> = FxHashSet::default();

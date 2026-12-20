@@ -15,6 +15,26 @@ use super::*;
 /// element).
 #[must_use]
 pub fn distribute_fact_language(entry: &LearnedFactEntry) -> Vec<LearnedFactEntry> {
+    // A weak-crypto rule carries its language on the fact itself rather than
+    // as a `Language*` variant, so it is expanded here: a TypeScript family
+    // arms the whole JS/TS fact-language group, matching the sink/source
+    // behavior. `None` stays unscoped.
+    if let LearnedFactEntry::WeakCrypto(fact) = entry {
+        if let Some(language) = &fact.language {
+            let group = frensense_lang::fact_language_group(language);
+            if !group.is_empty() {
+                return group
+                    .iter()
+                    .map(|language| {
+                        let mut scoped = fact.clone();
+                        scoped.language = Some((*language).to_string());
+                        LearnedFactEntry::WeakCrypto(scoped)
+                    })
+                    .collect();
+            }
+        }
+        return vec![entry.clone()];
+    }
     let Some(language) = entry_language(entry) else {
         return vec![entry.clone()];
     };

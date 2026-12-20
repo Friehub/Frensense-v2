@@ -391,3 +391,55 @@ export function getAccount(req: any, repo: any): void {
         }
     }
 }
+
+#[cfg(test)]
+mod idor_guard_suppression_tests {
+    use crate::analysis::taint::engine::{BackwardVerdict, FindingClass};
+    use crate::analysis::taint::facts::LearnedFactEntry;
+
+    fn idor_findings(src: &str) -> Vec<crate::analysis::taint::engine::SinkFinding> {
+        let files = vec![("t.ts".to_string(), src.to_string(), "ts".to_string())];
+        let (mut config, mut facts) = crate::analysis::taint::facts::seeded_tables(["ts"]);
+        config.sources.insert("req.body".into());
+        config.sources.insert("req".into());
+        let fact = LearnedFactEntry::IdorFinderSink {
+            call: "findUserRecord".to_string(),
+            keys: vec!["account".to_string()],
+        };
+        fact.apply(&mut facts);
+        crate::scan::scan(&files, &config, &facts)
+            .findings
+            .into_iter()
+            .filter(|f| f.verdict == BackwardVerdict::Vulnerable && f.alert.is_some())
+            .collect()
+    }
+
+    #[test]
+    fn scoped_and_principal_keyed_queries_are_not_idor_findings() {
+        let positive = idor_findings(
+            "export function h(req: any, db: any) { return db.findUserRecord({ account: req.body.account }); }",
+        );
+        assert!(
+            positive
+                .iter()
+                .any(|f| f.finding_class == FindingClass::Idor),
+            "an unguarded identity query must report as Idor"
+        );
+
+        let scoped = idor_findings(
+            "export function h(req: any, db: any) { return db.findUserRecord({ account: req.body.account, owner_id: req.user.id }); }",
+        );
+        assert!(
+            scoped.is_empty(),
+            "scoped owner binding must suppress: {scoped:?}"
+        );
+
+        let principal = idor_findings(
+            "export function h(req: any, db: any) { return db.findUserRecord({ account: req.user.account }); }",
+        );
+        assert!(
+            principal.is_empty(),
+            "principal-keyed query must suppress: {principal:?}"
+        );
+    }
+}

@@ -18,6 +18,7 @@ mod sibling_heap_path_tests {
     use crate::analysis::taint::config::TaintConfig;
     use crate::analysis::taint::engine::{BackwardTaintEngine, BackwardVerdict};
     use crate::analysis::taint::path::{PathStep, dedup_by_shape};
+    use crate::graph::svfg::ArgSlot;
     use crate::harness::lower_source;
     use crate::ir::function::FunctionIR;
     use rustc_hash::FxHashMap;
@@ -140,8 +141,8 @@ function handler(req: any): void {
         // The hop into writer (arg slot for `input`).
         assert!(
             p.steps.iter().any(
-                |s| matches!(s, PathStep::CallArgument { function, callee, slot: 1 }
-                    if function == "handler" && callee == "writer")
+                |s| matches!(s, PathStep::CallArgument { function, callee, slot }
+                    if function == "handler" && callee == "writer" && *slot == ArgSlot::Arg(1))
             ),
             "path must pass taint into `writer` via argument slot 1, got {p:?}"
         );

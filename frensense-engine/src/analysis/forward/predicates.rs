@@ -776,7 +776,7 @@ pub(crate) fn sink_alert_with_facts(
         // branch over an auth-vocab call only executes for authenticated
         // callers - not an access-control violation (Idor class only;
         // injection findings are never suppressed here).
-        if idor_suppressed_by_auth_guard(ir, facts, block) {
+        if super::idor_guard::idor_suppressed(ir, facts, block, &b.instructions[idx], slot) {
             return None;
         }
         crate::analysis::taint::engine::FindingClass::Idor
@@ -862,7 +862,7 @@ fn operand_member_path_at(ir: &FunctionIR, op: &Operand, depth: usize) -> String
 
 /// Walk `LoadField`/`LoadGlobal`/`Assign` definitions to rebuild the dotted
 /// path a receiver expression denotes (`security.authenticatedUsers`).
-fn var_member_path(ir: &FunctionIR, v: VarId, depth: usize) -> String {
+pub(crate) fn var_member_path(ir: &FunctionIR, v: VarId, depth: usize) -> String {
     if depth > 16 {
         return String::new();
     }
@@ -893,158 +893,6 @@ fn var_member_path(ir: &FunctionIR, v: VarId, depth: usize) -> String {
         .get(&v)
         .and_then(|m| m.source_name.clone())
         .unwrap_or_default()
-}
-
-/// Push the operand onto the worklist when it is a variable reference.
-fn push_var(work: &mut Vec<VarId>, op: &Operand) {
-    if let Operand::Var(s) = op {
-        work.push(*s);
-    }
-}
-
-/// True when `path` names an auth call per the spec/bundle vocabulary
-/// (`facts.auth_guard_hints`, seeded by the default pack).
-fn auth_path_matches(path: &str, facts: &FactTable) -> bool {
-    let lower = path.to_ascii_lowercase();
-    facts.auth_guard_hints.iter().any(|h| lower.contains(h))
-}
-
-/// Does the branch condition derive (through unary/binary/assign/await/
-/// field chains) from a call to an auth-vocabulary callee?
-fn cond_derives_from_auth_call(ir: &FunctionIR, cond: &Operand, facts: &FactTable) -> bool {
-    let Operand::Var(start) = cond else {
-        return false;
-    };
-    let mut work = vec![*start];
-    let mut seen = FxHashSet::default();
-    while let Some(v) = work.pop() {
-        if !seen.insert(v) || seen.len() > 64 {
-            continue;
-        }
-        let Some(instr) = ir.def_instruction(v) else {
-            continue;
-        };
-        match instr {
-            Instruction::CallStatic { func, dest, .. }
-                if *dest == Some(v) && auth_path_matches(func, facts) =>
-            {
-                return true;
-            }
-            Instruction::CallVirtual {
-                method,
-                receiver,
-                dest,
-                ..
-            } if *dest == Some(v) => {
-                let path = receiver_call_path(ir, receiver, method);
-                if auth_path_matches(&path, facts) {
-                    return true;
-                }
-            }
-            Instruction::UnaryOp { dest, src, .. } if *dest == v => push_var(&mut work, src),
-            Instruction::BinaryOp { dest, lhs, rhs, .. } if *dest == v => {
-                push_var(&mut work, lhs);
-                push_var(&mut work, rhs);
-            }
-            Instruction::Assign { dest, src } if *dest == v => push_var(&mut work, src),
-            Instruction::Cast { dest, src, .. } if *dest == v => push_var(&mut work, src),
-            Instruction::Await { dest, promise, .. } if *dest == v => push_var(&mut work, promise),
-            Instruction::LoadField { dest, base, .. } if *dest == v => {
-                work.push(*base);
-            }
-            _ => {}
-        }
-    }
-    false
-}
-
-/// Can `start` reach a Return/Throw without ever entering `avoid`?
-fn exit_reachable_avoiding(ir: &FunctionIR, start: BlockId, avoid: BlockId) -> bool {
-    if start == avoid {
-        return false;
-    }
-    let mut stack = vec![start];
-    let mut seen = FxHashSet::default();
-    while let Some(b) = stack.pop() {
-        if b == avoid || !seen.insert(b) {
-            continue;
-        }
-        let Some(block) = ir.blocks.get(&b) else {
-            continue;
-        };
-        match &block.terminator {
-            Terminator::Return { .. } | Terminator::Throw { .. } => return true,
-            Terminator::Jump(t) => stack.push(*t),
-            Terminator::Branch {
-                true_block,
-                false_block,
-                ..
-            } => {
-                stack.push(*true_block);
-                stack.push(*false_block);
-            }
-            Terminator::Switch {
-                cases,
-                default_block,
-                ..
-            } => {
-                for (_, t) in cases {
-                    stack.push(*t);
-                }
-                stack.push(*default_block);
-            }
-            _ => {}
-        }
-    }
-    false
-}
-
-/// Suppress an IDOR-class candidate at `sink_block` when the function has
-/// an *auth guard*: a branch whose condition derives from an
-/// auth-vocabulary call, which dominates the sink (the query is only
-/// reachable through the check) and which has a rejecting path
-/// (Return/Throw) that never reaches the sink. Vocabulary:
-/// `facts.auth_guard_hints`.
-pub(crate) fn idor_suppressed_by_auth_guard(
-    ir: &FunctionIR,
-    facts: &FactTable,
-    sink_block: BlockId,
-) -> bool {
-    let doms = crate::ir::control::dominators(ir);
-    for (bid, block) in &ir.blocks {
-        let Terminator::Branch {
-            cond,
-            true_block,
-            false_block,
-        } = &block.terminator
-        else {
-            continue;
-        };
-        // The guard must be a distinct block: a branch in the sink's own
-        // block comes after the sink instruction (terminators end blocks),
-        // so it cannot gate it.
-        if *bid == sink_block {
-            continue;
-        }
-        if !cond_derives_from_auth_call(ir, cond, facts) {
-            continue;
-        }
-        // `dominators[sink]` = blocks that dominate the sink: the guard
-        // block must be one of them (reflexive sets, so the `bid ==
-        // sink_block` case above already excluded).
-        let Some(guard_doms) = doms.get(&sink_block) else {
-            continue;
-        };
-        if !guard_doms.contains(bid) {
-            continue;
-        }
-        if exit_reachable_avoiding(ir, *true_block, sink_block)
-            || exit_reachable_avoiding(ir, *false_block, sink_block)
-        {
-            return true;
-        }
-    }
-    false
 }
 
 /// True when `var` is (an alias or tuple field of) the result of a call the

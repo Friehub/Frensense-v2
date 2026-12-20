@@ -8,9 +8,34 @@
 //! the store/load matching lives beside the helpers it consults.
 
 use crate::ir::function::*;
+use rustc_hash::FxHashMap;
 
 use super::positional::{PositionalLists, mutates_receiver_object};
-use super::{NodeKey, SvfgBuilder, keyed::keyed_load_field, keyed::keyed_store_field};
+use super::{EdgeClass, NodeKey, SvfgBuilder, keyed::keyed_load_field, keyed::keyed_store_field};
+
+/// Free-function append builtins (`append(dst, x)` in Go): argument 0 is the
+/// container, the rest the values it now holds. Go's `append` is a builtin, not
+/// a method, so the receiver-mutating method list never sees it.
+fn appends_to_first_arg(func: &str) -> bool {
+    func.rsplit(['.', ':']).next() == Some("append")
+}
+
+/// Array methods whose result carries the receiver's elements.
+fn copies_receiver_elements(method: &str) -> bool {
+    matches!(
+        method,
+        "map"
+            | "flatMap"
+            | "flat_map"
+            | "filter"
+            | "slice"
+            | "concat"
+            | "toSorted"
+            | "toReversed"
+            | "sort"
+            | "reverse"
+    )
+}
 
 impl<'a> SvfgBuilder<'a> {
     /// Pass 3: field-sensitive heap edges.
@@ -47,6 +72,10 @@ impl<'a> SvfgBuilder<'a> {
         if stores.is_empty() && positional.reads.is_empty() {
             return;
         }
+        // `xs.map(f)`, `xs.filter(f)` and `xs.slice(..)` return a NEW container.
+        // Its elements are the receiver's (or a transforming callback's), so a
+        // read of the result is answered from the receiver's stores.
+        let shapes = self.element_copies(block_ids);
 
         // For every field load, link to every matching store.
         for &block_id in block_ids {
@@ -59,8 +88,11 @@ impl<'a> SvfgBuilder<'a> {
                     if let Some((store_block, store_idx, src_var)) = *answer
                         && let Some((_, _, dest_key)) = Self::heap_load_site(block_id, idx, instr)
                     {
-                        self.graph
-                            .add_edge(NodeKey::instr(store_block, store_idx, src_var), dest_key);
+                        self.graph.add_typed_edge(
+                            NodeKey::instr(store_block, store_idx, src_var),
+                            dest_key,
+                            EdgeClass::Heap,
+                        );
                     }
                     continue;
                 }
@@ -68,14 +100,17 @@ impl<'a> SvfgBuilder<'a> {
                 else {
                     continue;
                 };
-                for (sbase, sfield, src_use_key) in &stores {
-                    if sfield != &field && field != "*" && sfield != "*" {
-                        continue; // field-sensitive: exact match or a wildcard side
+                for read_base in Self::element_source(base, &shapes) {
+                    for (sbase, sfield, src_use_key) in &stores {
+                        if sfield != &field && field != "*" && sfield != "*" {
+                            continue; // field-sensitive: exact match or a wildcard side
+                        }
+                        if *sbase != read_base && !self.may_alias_cached(*sbase, read_base) {
+                            continue;
+                        }
+                        self.graph
+                            .add_typed_edge(*src_use_key, load_dest_key, EdgeClass::Heap);
                     }
-                    if !self.may_alias_cached(*sbase, base) {
-                        continue;
-                    }
-                    self.graph.add_edge(*src_use_key, load_dest_key);
                 }
             }
         }
@@ -115,6 +150,22 @@ impl<'a> SvfgBuilder<'a> {
                         },
                         src,
                     ),
+                    // Go's `append` is a builtin: argument 0 is the container
+                    // and every later argument is a value it now holds.
+                    Instruction::CallStatic { func, args, .. } if appends_to_first_arg(func) => {
+                        if let Some(Operand::Var(base)) = args.first() {
+                            for arg in args.iter().skip(1) {
+                                if let Operand::Var(sv) = arg {
+                                    stores.push((
+                                        *base,
+                                        "*".to_string(),
+                                        NodeKey::instr(block_id, idx, *sv),
+                                    ));
+                                }
+                            }
+                        }
+                        continue;
+                    }
                     Instruction::CallVirtual {
                         receiver: Operand::Var(r),
                         method,
@@ -148,6 +199,32 @@ impl<'a> SvfgBuilder<'a> {
                 }
             }
         }
+        // `Object.assign(dst, src)` copies src's fields onto dst. The call
+        // names no storage, so a later `dst.field` read found nothing. Every
+        // field store the function makes on `src` is repeated on `dst`.
+        let mut copies: Vec<(VarId, String, NodeKey)> = Vec::new();
+        for &block_id in block_ids {
+            let block = &self.ir.blocks[&block_id];
+            for instr in &block.instructions {
+                let Instruction::CallVirtual { method, args, .. } = instr else {
+                    continue;
+                };
+                if method != "assign" {
+                    continue;
+                }
+                let (Some(Operand::Var(dst)), Some(Operand::Var(src))) =
+                    (args.first(), args.get(1))
+                else {
+                    continue;
+                };
+                for (sbase, field, key) in &stores {
+                    if *sbase == *src {
+                        copies.push((*dst, field.clone(), *key));
+                    }
+                }
+            }
+        }
+        stores.extend(copies);
         stores
     }
 
@@ -188,4 +265,111 @@ impl<'a> SvfgBuilder<'a> {
         };
         Some((base, field, NodeKey::instr(block_id, idx, dest)))
     }
+
+    /// Containers whose elements a call result carries: `dest` -> `receiver`.
+    ///
+    /// A transforming library call returns a fresh container, so the result has
+    /// no points-to location holding the receiver's elements and an element
+    /// read of it finds no store (issues #107 and #197). Linking the result to
+    /// the receiver's own stores is exact for `filter`, `slice` and `concat`,
+    /// and an over-approximation for `map`/`sort`/`reverse`: a transforming
+    /// callback keeps the flow, a sanitising one is reported.
+    fn element_copies(&self, block_ids: &[BlockId]) -> FxHashMap<VarId, VarId> {
+        let mut copies = FxHashMap::default();
+        for &block_id in block_ids {
+            let Some(block) = self.ir.blocks.get(&block_id) else {
+                continue;
+            };
+            for instr in &block.instructions {
+                if let Instruction::CallVirtual {
+                    receiver: Operand::Var(receiver),
+                    method,
+                    dest: Some(dest),
+                    ..
+                } = instr
+                    && copies_receiver_elements(method)
+                {
+                    copies.insert(*dest, *receiver);
+                }
+                // `Promise.all([a, b])` resolves to an array with the same
+                // element slots: the callback's element read finds the array's
+                // stores.
+                if let Instruction::CallVirtual {
+                    method,
+                    args,
+                    dest: Some(dest),
+                    ..
+                } = instr
+                    && matches!(method.as_str(), "all" | "allSettled" | "any" | "race")
+                    && let Some(Operand::Var(base)) = args.first()
+                {
+                    copies.insert(*dest, *base);
+                }
+                // `a = append(a, x)` returns a slice holding the old elements
+                // plus the new ones; a read of the result is answered from the
+                // container argument's stores.
+                if let Instruction::CallStatic {
+                    func,
+                    args,
+                    dest: Some(dest),
+                    ..
+                } = instr
+                    && appends_to_first_arg(func)
+                    && let Some(Operand::Var(base)) = args.first()
+                {
+                    copies.insert(*dest, *base);
+                }
+            }
+        }
+        // The result reaches later reads through SSA copies (`const arr = ..`),
+        // so follow them to the container the elements came from.
+        for _ in 0..8 {
+            let mut grew = false;
+            for &block_id in block_ids {
+                let Some(block) = self.ir.blocks.get(&block_id) else {
+                    continue;
+                };
+                for instr in &block.instructions {
+                    if let Instruction::Assign {
+                        dest,
+                        src: Operand::Var(src),
+                    } = instr
+                        && let Some(&source) = copies.get(src)
+                        && copies.insert(*dest, source).is_none()
+                    {
+                        grew = true;
+                    }
+                }
+            }
+            if !grew {
+                break;
+            }
+        }
+        copies
+    }
+
+    /// `var` and the containers its elements come from, nearest first.
+    ///
+    /// `[t].map(f).filter(g)` reads the result of `filter`, whose elements come
+    /// from the `map` result, whose elements come from the literal. The chain
+    /// is capped because a malformed IR could cycle.
+    fn element_source(var: VarId, copies: &FxHashMap<VarId, VarId>) -> Vec<VarId> {
+        let mut out = vec![var];
+        let mut current = var;
+        for _ in 0..8 {
+            let Some(&next) = copies.get(&current) else {
+                break;
+            };
+            if out.contains(&next) {
+                break;
+            }
+            out.push(next);
+            current = next;
+        }
+        out
+    }
 }
+
+#[cfg(test)]
+#[path = "element_copy_tests.rs"]
+mod element_copy_tests;

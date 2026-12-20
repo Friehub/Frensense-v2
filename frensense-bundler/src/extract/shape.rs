@@ -215,6 +215,54 @@ fn push_token(out: &mut String, last: &mut String, token: &str) {
     last.push_str(token);
 }
 
+/// Multiset token delta between two normalized shapes: `(removed, added)`
+/// tokens needed to turn the positive's shape into the negative's.
+///
+/// A corpus twin for a missing-guard rule (IDOR) must differ only by the
+/// guard: the negative is the positive plus an ownership binding, so no
+/// positive token disappears and the added run stays small. A pair that
+/// rewrites the call, drops a branch or renames the flow shows up as removed
+/// tokens and is rejected before any fact is taught. Counts are multisets
+/// because token order is preserved by the normalizer but the delta should
+/// not depend on where an identical token sits.
+#[must_use]
+pub(super) fn shape_delta(pos_source: &str, neg_source: &str) -> (usize, usize) {
+    let pos = shape_of(pos_source);
+    let neg = shape_of(neg_source);
+    let mut counts: std::collections::BTreeMap<&str, isize> = std::collections::BTreeMap::new();
+    for token in pos.split_whitespace() {
+        *counts.entry(token).or_default() += 1;
+    }
+    for token in neg.split_whitespace() {
+        *counts.entry(token).or_default() -= 1;
+    }
+    let (mut removed, mut added) = (0usize, 0usize);
+    for delta in counts.values() {
+        if *delta > 0 {
+            removed += *delta as usize;
+        } else {
+            added += (-*delta) as usize;
+        }
+    }
+    (removed, added)
+}
+
+/// The smallest token delta `(removed, added)` between any positive/negative
+/// pair of the family, or `(usize::MAX, usize::MAX)` when one side is empty.
+#[must_use]
+pub(super) fn family_delta(f: &Family) -> (usize, usize) {
+    let mut best = (usize::MAX, usize::MAX);
+    for (_, pos_src, _) in &f.positives {
+        for (_, neg_src, _) in &f.negatives {
+            let delta = shape_delta(pos_src, neg_src);
+            if delta.0.saturating_add(delta.1) < best.0.saturating_add(best.1) {
+                best = delta;
+            }
+        }
+    }
+    best
+}
+
 /// The family's shape: the sorted normalized variants, hashed.
 ///
 /// Sorted because a family's variant count and file order carry no meaning;

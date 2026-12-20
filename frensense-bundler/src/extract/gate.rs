@@ -51,7 +51,32 @@ pub fn alerts(result: &scan::ScanResult) -> bool {
 /// "gate passes, CLI is silent" disagreement.
 #[must_use]
 pub fn alerts_with_cwe(result: &scan::ScanResult, cwe: Option<&str>) -> bool {
+    alerts_with_cwe_mode(result, cwe, false)
+}
+
+/// The alert predicate for an IDOR (absence/guard) candidate.
+///
+/// The authorization checker is the oracle for object-level access control:
+/// it proves (or fails to prove) an ownership binding before reporting. The
+/// taint engine also emits `Idor`-class findings for the same finder calls,
+/// but without an ownership proof, so a guarded negative still carries one.
+/// When trialing an `IdorFinderSink` fact the gate therefore scores the
+/// checker and non-IDOR taint findings, and ignores the duplicate IDOR taint
+/// emission — the candidate is validated against the rule it teaches.
+#[must_use]
+pub(crate) fn alerts_for_idor(result: &scan::ScanResult, cwe: Option<&str>) -> bool {
+    alerts_with_cwe_mode(result, cwe, true)
+}
+
+fn alerts_with_cwe_mode(
+    result: &scan::ScanResult,
+    cwe: Option<&str>,
+    skip_idor_taint: bool,
+) -> bool {
     result.findings.iter().any(|f| {
+        if skip_idor_taint && matches!(f.finding_class, FindingClass::Idor) {
+            return false;
+        }
         let mut classified;
         let f = match cwe {
             Some(cwe) => {
@@ -127,6 +152,26 @@ impl PreparedFamily {
             source_hash: family_source_hash(f),
             cwe: f.metadata.cwe.clone(),
         })
+    }
+
+    /// Alert flags for an IDOR candidate: the checker is the oracle and the
+    /// duplicate IDOR taint emission is ignored (see [`alerts_for_idor`]).
+    pub(crate) fn idor_alert_flags(&self, config: &TaintConfig, facts: &FactTable) -> (bool, bool) {
+        let pos = scan::scan_prepared(&self.pos, config, facts);
+        let neg = scan::scan_prepared(&self.neg, config, facts);
+        (
+            alerts_for_idor(&pos, self.cwe.as_deref()),
+            alerts_for_idor(&neg, self.cwe.as_deref()),
+        )
+    }
+
+    /// Does the negative alert under this table? Used by the absence-rule
+    /// guard-necessity ablation: clearing the principal vocabulary must make
+    /// the negative alert, or its silence did not come from an ownership
+    /// proof.
+    pub(crate) fn negative_alerts_under(&self, config: &TaintConfig, facts: &FactTable) -> bool {
+        let neg = scan::scan_prepared(&self.neg, config, facts);
+        alerts_for_idor(&neg, self.cwe.as_deref())
     }
 
     /// Alert flags under a fact table: (positive alerts, negative alerts).

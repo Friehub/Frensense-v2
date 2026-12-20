@@ -64,12 +64,28 @@ use crate::graph::callgraph::{CallGraph, CallGraphBuilder};
 use crate::graph::svfg::{NodeKey, NodeKind, Svfg, SvfgBuilder};
 use crate::ir::function::*;
 
+/// Shared authentication-guard condition and principal recognition.
+pub(crate) mod auth_guard;
 /// Call-site bindings: which callees a call reaches and how arguments map to formals.
 pub(crate) mod bindings;
 /// Interprocedural value-flow edges between call sites and callees.
+pub(crate) mod closure;
 pub(crate) mod edges;
+/// The heap model the cross-function passes share.
+pub(crate) mod heap_model;
+#[cfg(test)]
+mod higher_order_tests;
+/// IDOR emitter suppression, mirroring the authorization checker's proofs.
+pub(crate) mod idor_guard;
+/// Keyword arguments that reach a callee's `**kwargs`.
+pub(crate) mod named_args;
 /// Source, sink and sanitizer predicates over the fact table.
 pub(crate) mod predicates;
+/// Whole-program graph export (`svfg/v1`, #260).
+mod program_artifact;
+/// Two methods called on the same object.
+pub(crate) mod receiver_edges;
+pub(crate) mod returned;
 /// Per-function summaries used to cut or pass taint across calls.
 pub(crate) mod summaries;
 #[cfg(test)]
@@ -99,7 +115,11 @@ pub struct FunctionEntry<'a> {
     /// blocks sorted by id, instructions by index).
     pub bindings: Vec<CallBinding>,
     /// Arg use-node key → `(binding index, formal slot)`.
-    pub arg_slots: FxHashMap<NodeKey, (usize, usize)>,
+    pub arg_slots: FxHashMap<NodeKey, (usize, crate::graph::svfg::ArgSlot)>,
+    /// Call result → the receiver it stands for, when the callee returns its
+    /// own receiver (`qb.setCommand(x).build()`: the second call's receiver is
+    /// the first call's result, the same object).
+    pub receiver_alias: FxHashMap<VarId, VarId>,
     /// Filled bottom-up while the program-level value-flow structure is built.
     pub summary: Option<TaintSummary>,
 }
@@ -187,6 +207,7 @@ impl<'a> ProgramSvfg<'a> {
                     def_site,
                     bindings: Vec::new(),
                     arg_slots: FxHashMap::default(),
+                    receiver_alias: FxHashMap::default(),
                     summary: None,
                 }
             })
@@ -258,6 +279,9 @@ impl<'a> ProgramSvfg<'a> {
             );
         }
         prog.install_cross_edges(facts);
+        prog.install_returned_field_edges();
+        prog.install_outparam_edges();
+        prog.install_named_arg_edges();
         if crate::debug_flags::DebugFlags::get().mem {
             eprintln!(
                 "[mem]   cross_edges={} rss_kb={}",
@@ -266,6 +290,7 @@ impl<'a> ProgramSvfg<'a> {
             );
         }
         prog.install_heap_cross_edges();
+        prog.install_receiver_cross_edges();
         if crate::debug_flags::DebugFlags::get().mem {
             eprintln!(
                 "[mem]   heap_cross={} rss_kb={}",

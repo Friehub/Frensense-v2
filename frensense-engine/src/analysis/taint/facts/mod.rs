@@ -97,6 +97,7 @@ pub enum Provenance {
     Learned,
 }
 
+mod auth_hints;
 pub(crate) mod authored;
 /// Seeding a taint config and fact table from language-keyed pack entries.
 pub(crate) mod config;

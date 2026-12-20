@@ -89,13 +89,16 @@ pub(super) fn vote_key(c: &Candidate) -> String {
         Candidate::Policy { rule, call, .. } => format!("policy:{rule}:{call}"),
         Candidate::MemoryContract { name, .. } => format!("mem:{name}"),
         Candidate::WeakCrypto { fact } => format!(
-            "weak_crypto:{}:{}:{:?}",
-            fact.rule_id, fact.call, fact.selector_slot
+            "weak_crypto:{}:{}:{:?}:{:?}",
+            fact.rule_id, fact.call, fact.selector_slot, fact.language
         ),
         Candidate::GuardBypass { fact } => format!(
             "gb:{:?}:{:?}:{:?}",
             fact.containment_callees, fact.credential_sinks, fact.credential_params
         ),
+        Candidate::IdorFinderSink { call, keys } => {
+            format!("idor_sink:{call}:{}", keys.join(","))
+        }
         Candidate::SchemaPolicy { fact } => format!(
             "sp:{:?}:{:?}:{:?}",
             fact.builders, fact.enforcers, fact.bound_keywords

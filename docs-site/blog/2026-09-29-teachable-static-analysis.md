@@ -33,8 +33,6 @@ With Frensense v2, we solved this problem by decoupling the engine into two dist
 - **A Compiler-Grade Analysis Engine** (`frensense-engine`): It understands how data moves through variables, memory, function calls, and branch conditions, but contains zero hardcoded vendor rules.
 - **A Machine-Consumable Knowledge System** (`.frc` bundles): It learns new security facts automatically from pairs of vulnerable and safe code.
 
----
-
 ## The Core Concept: Twin Examples Instead of Rules
 
 In Frensense, you never write rules or YAML configurations. You author a **corpus family** consisting of two files:
@@ -57,8 +55,6 @@ Once the fact is extracted, the bundler runs a **replay verification gate**. It 
 
 If a proposed rule produces false positives on clean code, it is rejected automatically at build time.
 
----
-
 ## What the Engine Actually Learns: The 13 Dimensions
 
 Teachability in Frensense is not just about learning function names. Real-world vulnerabilities manifest in many different ways. The Frensense fact table supports 13 teachable dimensions:
@@ -79,8 +75,6 @@ Teachability in Frensense is not just about learning function names. Real-world 
 | **Grammar Features** | Complex language patterns like destructuring. | Tracking data through object destructuring and template strings. |
 | **IDOR & Multi-Tenancy** | Database queries missing tenant ownership filters. | Flagging lookups that filter by record ID but omit account ID. |
 
----
-
 ## A Real-World Example: Teaching Next.js Server Components
 
 Consider a modern React / Next.js application. In React Server Components (RSC), code inside server components can safely access internal database secrets. However, if that data is passed across the `'use client'` boundary to a client-side component, it leaks sensitive data directly to the user's browser.
@@ -88,6 +82,7 @@ Consider a modern React / Next.js application. In React Server Components (RSC),
 Traditional static analyzers have no built-in concept of Next.js boundaries unless an engineer hardcodes a custom plugin. In Frensense, we taught the engine this rule using twin files:
 
 ### The Vulnerable Case (`rsc_leak_positive.ts`)
+
 ```typescript
 // 'use client' boundary exposes server data to browser
 "use client";
@@ -98,6 +93,7 @@ export function UserProfile({ secretApiKey }: { secretApiKey: string }) {
 ```
 
 ### The Safe Case (`rsc_leak_negative.ts`)
+
 ```typescript
 // SAFE: Public display profile omits server secrets
 "use client";
@@ -108,6 +104,7 @@ export function UserProfile({ publicName }: { publicName: string }) {
 ```
 
 ### The Result
+
 The bundler analyzed the pair, extracted the policy requirement governing data crossing the client boundary, verified that the negative version passed cleanly, and emitted a compiled `.frc` bundle.
 
 When scanned with the bundle:
@@ -125,8 +122,6 @@ shaped like the RSC example above should anchor their trigger on a call
 `provisional` facts (support of one family) ship but should be confirmed by
 a second independently authored family; the bundler prints the status of
 every fact it publishes, and `FXDBG=1` shows why a candidate was rejected.
-
----
 
 ## Why This Changes Static Analysis
 

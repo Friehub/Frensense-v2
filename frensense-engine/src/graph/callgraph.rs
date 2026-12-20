@@ -102,10 +102,14 @@ pub(crate) struct CallGraph {
 }
 
 mod builder;
+mod callback_edges;
+mod element_calls;
+mod events;
 mod facts;
 mod namespace;
 mod query;
 mod receiver;
+mod receiver_chain;
 pub(crate) use builder::CallGraphBuilder;
 
 #[cfg(test)]

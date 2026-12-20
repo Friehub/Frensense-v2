@@ -38,6 +38,7 @@ echo -e "${GREEN}OK Purity debt within baseline${NC}"
 # 1a. File-size ratchet (ci.yml `qa` job): no new Rust file over 500 lines
 echo -e "\n${BLUE}[1a/12] File-size ratchet (no file over 500 lines; existing ones may only shrink)...${NC}"
 python3 .github/scripts/file-size-ratchet.py
+python3 .github/scripts/docs-links.py
 echo -e "${GREEN}OK File sizes within baseline${NC}"
 
 # 1c. Public API snapshots (ci.yml `public-api` job): api/*.txt must match the code

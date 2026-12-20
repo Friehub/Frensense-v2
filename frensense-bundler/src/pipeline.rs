@@ -115,6 +115,13 @@ fn print_published_facts(facts: &[LearnedFact]) {
 /// extension - the surprise this fixes is a `.js` family whose fact looked
 /// JavaScript-only and armed on `.ts` too.
 fn fact_languages(entry: &LearnedFactEntry) -> String {
+    // A learned weak-crypto rule carries its language on the fact itself
+    // (not as a `Language*` variant), so report that key directly.
+    if let LearnedFactEntry::WeakCrypto(fact) = entry {
+        if let Some(language) = &fact.language {
+            return language.clone();
+        }
+    }
     let langs: Vec<String> =
         frensense_engine::analysis::taint::facts::distribute_fact_language(entry)
             .iter()

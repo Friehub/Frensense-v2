@@ -88,7 +88,7 @@ impl<'a> SvfgBuilder<'a> {
                 continue;
             };
             for (idx, instr) in block.instructions.iter().enumerate() {
-                for var in Self::instruction_uses(instr)
+                for var in super::uses::instruction_uses(instr)
                     .into_iter()
                     .chain(instr.defs())
                 {

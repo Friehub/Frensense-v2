@@ -77,6 +77,14 @@ fn classify_go(kind: &str) -> NodeRole {
             object_field: "operand".into(),
             property_field: "field".into(),
         },
+        // `a[0]`, `m["k"]`: the same role C and JS give `subscript_expression`.
+        // Without this the lowering dropped the whole expression, so
+        // `exec.Command("sh", "-c", a[0])` reached the sink with the bare index
+        // and the taint in `a` never arrived.
+        "index_expression" => NodeRole::MemberAccess {
+            object_field: "operand".into(),
+            property_field: "index".into(),
+        },
 
         // ── Control flow ─────────────────────────────────────────────────
         // Go uses a single `for` for loops, range, and while-style
@@ -88,7 +96,14 @@ fn classify_go(kind: &str) -> NodeRole {
         // Go has no try/catch - but defer/recover pattern exists
         "defer_statement" => NodeRole::Await, // closest analogue
         "go_statement" => NodeRole::Await,    // goroutine launch
-        "send_statement" => NodeRole::Other,
+        // `ch <- v` writes v into the channel; a receive reads the channel
+        // back, so modelling the send as a write to the channel variable keeps
+        // the value flowing. Dropped before, the send vanished from the IR and
+        // a channel-fed sink read clean.
+        "send_statement" => NodeRole::Assignment {
+            lhs_field: "channel".into(),
+            rhs_field: "value".into(),
+        },
 
         // ── Structural ───────────────────────────────────────────────────
         "block" => NodeRole::Block,

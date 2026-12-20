@@ -166,12 +166,13 @@ fn trial_pair(
     for family_index in relevant_indices {
         let p = state.prepared.get(family_index)?;
         let (f_config, f_builtin) = state.fam_tables.get(&p.id)?;
-        let (base_pos, base_neg) = state.effective_flags.get(&p.id).copied()?;
-        let mut trial = state
-            .effective_facts
-            .get(&p.id)
-            .unwrap_or(f_builtin)
-            .clone();
+        // Judge the pair against the family's baseline table, not the
+        // accumulated `effective_facts`. Otherwise a fact published earlier
+        // in the replay (a policy, another family's sink) can be the thing
+        // that separates the family, and the pair's members publish as inert
+        // passengers.
+        let (base_pos, base_neg) = p.alert_flags(f_config, f_builtin);
+        let mut trial = f_builtin.clone();
         for candidate in pair {
             apply_candidate(&mut trial, candidate);
         }

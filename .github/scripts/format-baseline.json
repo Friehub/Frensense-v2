@@ -1,4 +1,6 @@
 {
-  "bundle_version": 12,
-  "fact_vocabulary_fingerprint": "0x7f1def55349af0ab"
+  "bundle_version": 13,
+  "fact_vocabulary_fingerprint": "0x87492ee68d3e583d",
+  "svfg_ir_fingerprint": "0x7b6384dcd567cff3",
+  "svfg_schema_version": 1
 }
