@@ -49,16 +49,16 @@ C++ is not supported. Files in other languages are skipped.
 
 ## What it reports
 
-57 built-in rules, each with a stable id and a CWE number. Run
-`frensense explain` to list them, or `frensense explain <rule-id>` for the
-explanation and fix advice of one.
+Every built-in rule has a stable id and a CWE number. Run `frensense explain`
+to list them, or `frensense explain <rule-id>` for the explanation and fix
+advice of one.
 
-* **Taint flows (`taint.*`, 30 rules):** untrusted input reaching a dangerous
-  call. These include SQL, NoSQL, command, code, template, LDAP and XPath
-  injection, path traversal, SSRF, open redirect, XSS, unsafe deserialization,
-  XXE, prototype pollution and regular-expression denial of service.
-* **Checks (`check.*`, 27 rules):** problems that do not need a source, such as
-  weak hashes and ciphers, missing cookie flags, insecure transport, and the
+* **Taint flows (`taint.*`):** untrusted input reaching a dangerous call.
+  These include SQL, NoSQL, command, code, template, LDAP and XPath injection,
+  path traversal, SSRF, open redirect, XSS, unsafe deserialization, XXE,
+  prototype pollution and regular-expression denial of service.
+* **Checks (`check.*`):** problems that do not need a source, such as weak
+  hashes and ciphers, missing cookie flags, insecure transport, and the
   memory-safety checks (use after free, double free, out-of-bounds access,
   integer overflow in an allocation size, memory leaks).
 
@@ -73,8 +73,8 @@ on the engine knowing the framework's sources and sinks, which is what
    and objects across the whole project.
 3. For each dangerous call it asks one question: can a value from an untrusted
    source reach this argument without passing a sanitizer or a guard?
-4. If it can, you get a finding with the path. If the engine cannot tell — for
-   example, the value comes from code it cannot see — it stays quiet rather
+4. If it can, you get a finding with the path. If the engine cannot tell (for
+   example, the value comes from code it cannot see), it stays quiet rather
    than guessing. `frensense --explain` lists those silent spots.
 
 The same input always produces the same output. There is no model, no network
