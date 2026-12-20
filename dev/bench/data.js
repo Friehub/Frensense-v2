@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797785246971,
+  "lastUpdate": 1797787000538,
   "repoUrl": "https://github.com/Friehub/Frensense-v2",
   "entries": {
     "Benchmark": [
@@ -3946,6 +3946,55 @@ window.BENCHMARK_DATA = {
           "url": "https://github.com/Friehub/Frensense-v2/commit/869ce9996856038dd4f5f0d22f04f5c2161e5fd6"
         },
         "date": 1797785244950,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "OWASP Benchmark Score (TPR - FPR)",
+            "value": 46.1,
+            "unit": "%"
+          },
+          {
+            "name": "OWASP Benchmark True Positive Rate (TPR)",
+            "value": 48.5,
+            "unit": "%"
+          },
+          {
+            "name": "OWASP Benchmark False Positive Rate (FPR)",
+            "value": 2.3,
+            "unit": "%"
+          },
+          {
+            "name": "OWASP Benchmark True Positives (TP)",
+            "value": 219,
+            "unit": "cases"
+          },
+          {
+            "name": "OWASP Benchmark False Positives (FP)",
+            "value": 18,
+            "unit": "cases"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "76975899+0xademola@users.noreply.github.com",
+            "name": "0xademola",
+            "username": "0xademola"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "4fe01e8d74404dc78a9d360a934b0f723bbdde7d",
+          "message": "Merge pull request #307 from Friehub/fix/docs-bundle-format-14\n\ndocs: record bundle format 14 for the 0.10.0 release",
+          "timestamp": "2026-12-20T18:05:22+01:00",
+          "tree_id": "e0476c853fb3a01dfb7693d1a78e9d8ecad0e0a4",
+          "url": "https://github.com/Friehub/Frensense-v2/commit/4fe01e8d74404dc78a9d360a934b0f723bbdde7d"
+        },
+        "date": 1797786998003,
         "tool": "customBiggerIsBetter",
         "benches": [
           {
