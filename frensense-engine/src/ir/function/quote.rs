@@ -4,8 +4,6 @@
 
 //! Helpers split out of `function.rs` to keep that module readable.
 
-use super::*;
-
 /// Strips one pair of matching `'`, `"` or `` ` `` quotes from a string
 /// literal's source text, after trimming. Unmatched or lone quotes are left as is.
 pub(crate) fn strip_quotes(lit: &str) -> &str {

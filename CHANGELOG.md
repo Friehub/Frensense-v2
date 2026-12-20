@@ -19,9 +19,78 @@ Sections below `0.8.0` predate that split and are the combined release
 narrative of the tagged binaries. `frensense-devtools` is an unpublished
 harness and keeps no changelog.
 
-## [0.9.5]
+## [0.10.0]
+
+This release ships `frensense-engine` 0.18.2, `frensense-lang` 0.10.2,
+`frensense-bundler` 0.12.1 and `frensense-packgen` 0.8.4. The detectors below
+are new in those crates; the engine changelog carries the implementation
+detail and the language changelog carries the rule cards.
+
+### Added
+
+#### Money and finance
+
+- **Six monetary-precision checks across TypeScript, Python, Go, Rust and C.**
+  The new `money_precision` checker targets the arithmetic mistakes that
+  AI-written finance code repeats. `money_float_storage`
+  (`check.money-float-storage`, CWE-682) reports money declared or parsed as a
+  binary float; `money_float_equality` (`check.money-float-equality`,
+  CWE-697) reports exact equality between monetary values;
+  `money_currency_mixing` (`check.money-currency-mixing`, CWE-682) reports
+  arithmetic or comparison between different ISO currencies
+  (`usdAmount + eurAmount`); `money_integer_division`
+  (`check.money-integer-division`, CWE-682) reports integer division of a
+  monetary amount while leaving unit-scale divisors (`1`, `10`, `100`,
+  `1000`) alone; `money_rounding_drift` (`check.money-rounding-drift`,
+  CWE-682) reports a rounded monetary division whose parts no longer sum to
+  the total (`round(total / parts, 2)`); and `money_truncation`
+  (`check.money-truncation`, CWE-681) reports floor/trunc/int conversion of a
+  fractional amount. Money-ness and currency propagate through copies,
+  arithmetic and calls, and explicit minor-unit names (`amountCents`,
+  `price_minor`) and integer comparisons stay silent. No rule branches on the
+  language; one lowering plus one checker covers all five (`frensense-engine`
+  0.18.2, `frensense-lang` 0.10.2).
+
+#### Route authentication
+
+- **A TypeScript route handler with no effective login check is reported.**
+  `route_auth_missing` (`check.route-auth-missing`, CWE-306 / CWE-862)
+  reports a handler that performs a sensitive action without an
+  authentication guard. Sensitivity is structural — a mutating HTTP method, a
+  DB/ORM finder, a sink signature, a privileged route name, or request-field
+  access — and a guard counts when it is an entry middleware (`router.use`,
+  the Express middleware argument), a NestJS decorator such as
+  `@UseGuards(AuthGuard)`, a Next.js/Express auth middleware, or an
+  auth-conditioned branch that rejects and exits before the action. Login,
+  signup, password-reset and health routes stay silent because they are
+  intentionally public. The check reads the default pack's
+  `auth_guard_hints` / `credential_context_hints` through the shared
+  `FactTable` matcher (`frensense-engine` 0.18.2, `frensense-lang` 0.10.2,
+  `frensense-packgen` 0.8.4).
+
+#### AI-mistake pack
+
+- **Predictable randomness in authentication code is reported.** `Math.random()`
+  in JS/TS and the Python `random` module are now `weak_random` (CWE-330,
+  `high`) when the enclosing function or parameter names a credential, so a
+  reset token or session id built from a PRNG is flagged and a UI jitter is
+  not (`frensense-packgen` 0.8.4, `frensense-lang` 0.10.2,
+  `frensense-engine` 0.18.1).
+- **IDOR corpus families can now be taught and replay-certified.** The bundle
+  gate rejects passenger voters, non-attributable twin rewrites and guards
+  that are not proved against the authenticated principal, and proposes
+  language-scoped IDOR finder facts for `authz.*` corpus families
+  (`frensense-bundler` 0.12.1). A guarded negative no longer carries a
+  duplicate `Idor` taint finding (`frensense-engine` 0.18.2).
 
 ### Changed
+
+- **A finding says which call operand it came from, without a magic number.**
+  `--explain-json` wrote `arg_slot: 18446744073709551615` for a method's
+  receiver, a value that is not an argument position and does not exist on a
+  32-bit host (#282). The field is now `null` for a receiver and the argument
+  position otherwise, and `--explain` prints `(receiver)` next to the operand.
+  `frensense-engine` 0.17.0 carries the type change (`ArgSlot`).
 
 #### Repository & Release Tooling
 
@@ -40,32 +109,29 @@ harness and keeps no changelog.
   file-size baseline entries from 944 to 637 lines and from 1233 to 1217
   lines, with no new file over the 500-line cap.
 
-- **A finding says which call operand it came from, without a magic number.**
-  `--explain-json` wrote `arg_slot: 18446744073709551615` for a method's
-  receiver, a value that is not an argument position and does not exist on a
-  32-bit host (#282). The field is now `null` for a receiver and the argument
-  position otherwise, and `--explain` prints `(receiver)` next to it.
-  `frensense-engine` 0.17.0 carries the type change (`ArgSlot`).
+- **AI-code and agent-skill failure modes are mapped to default-pack
+  candidates.** `docs/AI_CODE_BUG_CLASS_REPORT.md` collects the measured
+  evidence (real-world vibe-coded app audits, model benchmarks, package
+  hallucination, and agent-skill/harness studies), separates what the current
+  default pack already covers from the gaps, and ranks the next detector
+  classes — route auth coverage, insecure security defaults, mass assignment,
+  client-side DB/RLS, LLM output to sink, and Zip Slip — plus the separate
+  agent-artifact track that needs a Markdown/YAML/shell frontend.
 
-### Added
+### Fixed
 
-- **IDOR corpus families can now be taught and replay-certified.** The bundle
-  gate rejects passenger voters, non-attributable twin rewrites and guards
-  that are not proved against the authenticated principal, and proposes
-  language-scoped IDOR finder facts for `authz.*` corpus families
-  (`frensense-bundler` 0.12.1). A guarded negative no longer carries a
-  duplicate `Idor` taint finding (`frensense-engine` 0.18.2).
-
-- **Predictable randomness in authentication code is reported.** `Math.random()`
-  in JS/TS and the Python `random` module are now `weak_random` (CWE-330,
-  `high`) when the enclosing function or parameter names a credential, so a
-  reset token or session id built from a PRNG is flagged and a UI jitter is
-  not (`frensense-packgen` 0.8.4, `frensense-lang` 0.10.2,
-  `frensense-engine` 0.18.1). First rule of the AI-mistake pack: the pattern
-  AI-written scaffolds hit most often.
+- **Learned weak-crypto rules no longer fire across languages.** A fact
+  learned from a Python corpus family (`fast_hash`, `app.run`) no longer
+  reports on a TypeScript call with the same name; the rule carries the
+  learning language (`frensense-engine` 0.18.0, `frensense-bundler` 0.12.0).
+  Older bundles that carry no language keep their previous unscoped behavior.
 - **A policy rule name can no longer collapse to its last segment.** A pack
   entry for `Math.random` no longer fires on an unrelated `rng.random()`
   (`frensense-engine` 0.18.1).
+
+## [0.9.5]
+
+### Added
 
 - **A finished scan says what it could not conclude.** The text report now
   ends with two lists, printed by every complete scan whether or not it
@@ -98,25 +164,7 @@ harness and keeps no changelog.
   route handlers now seed taint for their handler bodies (`frensense-engine`
   0.12.0).
 
-#### Repository & Release Tooling
-
-- **AI-code and agent-skill failure modes are mapped to default-pack
-  candidates.** `docs/AI_CODE_BUG_CLASS_REPORT.md` collects the measured
-  evidence (real-world vibe-coded app audits, model benchmarks, package
-  hallucination, and agent-skill/harness studies), separates what the current
-  59-class default pack already covers from the gaps, and ranks the next
-  detector classes — route auth coverage, insecure security defaults, mass
-  assignment, client-side DB/RLS, LLM output to sink, and Zip Slip — plus the
-  separate agent-artifact track that needs a Markdown/YAML/shell frontend.
-  No detector behavior changes in this entry.
-
 ### Fixed
-
-- **Learned weak-crypto rules no longer fire across languages.** A fact
-  learned from a Python corpus family (`fast_hash`, `app.run`) no longer
-  reports on a TypeScript call with the same name; the rule carries the
-  learning language (`frensense-engine` 0.18.0, `frensense-bundler` 0.12.0).
-  Older bundles that carry no language keep their previous unscoped behavior.
 
 Three false negatives reported with exact reproducers are closed
 (`frensense-engine` 0.16.0, `frensense-lang` 0.10.1).

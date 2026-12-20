@@ -4,8 +4,6 @@
 
 //! Helpers split out of `reporting.rs` to keep that module readable.
 
-use super::*;
-
 #[must_use]
 pub fn explain_rule(id: &str) -> Option<String> {
     use frensense_lang::rule_card::{RuleCard, card_by_id, checker_key, cwe_url};

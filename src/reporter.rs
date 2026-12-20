@@ -6,7 +6,6 @@ use crate::Advisory;
 use crate::explain::slot_label;
 use crate::policy::Coverage;
 use frensense_engine::analysis::taint::path::{PathStep, TaintPath};
-use frensense_engine::graph::svfg::ArgSlot;
 use std::collections::HashMap;
 use std::fmt::Write;
 use std::path::Path;
