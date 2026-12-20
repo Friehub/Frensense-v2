@@ -255,6 +255,7 @@ export default withMermaid(defineConfig({
   buildEnd: writePostsManifest,
   themeConfig: {
     siteTitle: 'Frensense',
+    logo: { src: '/logo-mark.png', alt: 'Frensense' },
     version: currentVersion,
     downloadStats,
     nav: [
