@@ -1,22 +1,13 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- Copyright (c) 2024-2026 Friehub -->
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useData, withBase } from 'vitepress'
-
-const { theme } = useData()
-const version = computed(() => (theme.value as { version?: string }).version ?? '')
+import { withBase } from 'vitepress'
 </script>
 
 <template>
   <section class="home-hero">
     <div class="home-hero__inner">
       <div class="home-hero__copy">
-        <p class="home-hero__eyebrow">
-          <span class="home-hero__dot" aria-hidden="true" />
-          Deterministic static analysis<span v-if="version"> · v{{ version }}</span>
-        </p>
-
         <h1 class="home-hero__title">
           Code scanning that
           <span class="home-hero__accent">shows its work.</span>
@@ -106,25 +97,6 @@ const version = computed(() => (theme.value as { version?: string }).version ?? 
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
   align-items: center;
   gap: 64px;
-}
-
-.home-hero__eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 20px;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--vp-c-text-2);
-}
-
-.home-hero__dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--vp-c-brand-1);
-  box-shadow: 0 0 0 3px var(--vp-c-brand-soft);
 }
 
 .home-hero__title {
